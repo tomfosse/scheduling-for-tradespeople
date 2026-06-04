@@ -141,6 +141,13 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 
 function uid() { return crypto.randomBytes(6).toString('hex'); }
 
+const PALETTE = [
+  '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
+  '#3498db','#2980b9','#9b59b6','#8e44ad','#16a085',
+  '#27ae60','#d35400','#c0392b','#2c3e50','#7f8c8d',
+];
+function randomColor() { return PALETTE[Math.floor(Math.random() * PALETTE.length)]; }
+
 // ── Companies ────────────────────────────────────────────────────
 
 app.get('/api/companies', (req, res) => {
@@ -148,19 +155,19 @@ app.get('/api/companies', (req, res) => {
 });
 
 app.post('/api/companies', (req, res) => {
-  const { name, address = '', color = '#3498db', notes = '' } = req.body;
+  const { name, address = '', notes = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
   db.prepare('INSERT INTO companies (id, name, address, color, notes) VALUES (?, ?, ?, ?, ?)')
-    .run(id, name.trim(), address.trim(), color, notes.trim());
+    .run(id, name.trim(), address.trim(), randomColor(), notes.trim());
   res.status(201).json(db.prepare('SELECT * FROM companies WHERE id = ?').get(id));
 });
 
 app.put('/api/companies/:id', (req, res) => {
-  const { name, address = '', color = '#3498db', notes = '' } = req.body;
+  const { name, address = '', notes = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE companies SET name=?, address=?, color=?, notes=? WHERE id=?')
-    .run(name.trim(), address.trim(), color, notes.trim(), req.params.id);
+  const info = db.prepare('UPDATE companies SET name=?, address=?, notes=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
   res.json(db.prepare('SELECT * FROM companies WHERE id = ?').get(req.params.id));
 });
@@ -178,18 +185,18 @@ app.get('/api/clients', (req, res) => {
 });
 
 app.post('/api/clients', (req, res) => {
-  const { name, color = '#3498db' } = req.body;
+  const { name } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color) VALUES (?, ?, ?)').run(id, name.trim(), color);
+  db.prepare('INSERT INTO clients (id, name, color) VALUES (?, ?, ?)').run(id, name.trim(), randomColor());
   res.status(201).json(db.prepare('SELECT * FROM clients WHERE id = ?').get(id));
 });
 
 app.put('/api/clients/:id', (req, res) => {
-  const { name, color = '#3498db' } = req.body;
+  const { name } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=?, color=? WHERE id=?')
-    .run(name.trim(), color, req.params.id);
+  const info = db.prepare('UPDATE clients SET name=? WHERE id=?')
+    .run(name.trim(), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   res.json(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id));
 });
