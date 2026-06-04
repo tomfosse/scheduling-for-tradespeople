@@ -125,9 +125,9 @@ app.post('/api/change-password', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Servir login.html sans auth ───────────────────────────────────
+// ── Servir login sans auth ────────────────────────────────────────
 
-app.get('/login.html', (req, res) => {
+app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
 });
 
@@ -135,9 +135,9 @@ app.get('/login.html', (req, res) => {
 
 app.use('/api', requireAuth);
 
-// ── Static (après login guard sur /api) ──────────────────────────
+// ── Static sans extension .html ───────────────────────────────────
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 function uid() { return crypto.randomBytes(6).toString('hex'); }
 
@@ -242,5 +242,5 @@ app.delete('/api/items/:id', (req, res) => {
 // ── Start ────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {
-  console.log(`Assist Pros Planning démarré sur http://localhost:${PORT}`);
+  console.log(`Assist Renov Planning démarré sur http://localhost:${PORT}`);
 });

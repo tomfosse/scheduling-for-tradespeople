@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Connexion — Assist Pros</title>
+  <title>Connexion — Assist Renov</title>
   <link rel="stylesheet" href="style.css">
   <style>
     body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
@@ -18,7 +18,7 @@
 <div class="card login-box">
   <div class="login-logo">
     <div class="icon">📋</div>
-    <h1>Assist Pros<br><span style="font-weight:400;font-size:.9rem;color:var(--muted)">Planning interne</span></h1>
+    <h1>Assist Renov<br><span style="font-weight:400;font-size:.9rem;color:var(--muted)">Planning interne</span></h1>
   </div>
 
   <div class="alert" id="alert"></div>
@@ -44,7 +44,7 @@
 
 <script>
   // Déjà connecté → rediriger
-  fetch('/api/me').then(r => { if (r.ok) location.replace('/index.html'); });
+  fetch('/api/me').then(r => { if (r.ok) location.replace('/'); });
 
   function showAlert(msg, type='error') {
     const el = document.getElementById('alert');
@@ -69,7 +69,7 @@
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
-      location.replace('/index.html');
+      location.replace('/');
     } catch(err) {
       showAlert(err.message);
       btn.disabled = false;

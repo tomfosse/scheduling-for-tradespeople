@@ -1,7 +1,7 @@
 // Vérifie la session au chargement de chaque page protégée
 (async function checkAuth() {
   const r = await fetch('/api/me');
-  if (!r.ok) { location.replace('/login.html'); return; }
+  if (!r.ok) { location.replace('/login'); return; }
   const { username, isAdmin } = await r.json();
 
   // Injecter l'utilisateur + bouton déconnexion dans la nav
@@ -13,10 +13,10 @@
     // Lien "Utilisateurs" visible uniquement pour les admins
     if (isAdmin) {
       const linkUsers = document.createElement('a');
-      linkUsers.href = '/users.html';
+      linkUsers.href = '/users';
       linkUsers.textContent = 'Utilisateurs';
       const page = location.pathname.split('/').pop();
-      if (page === 'users.html') linkUsers.classList.add('active');
+      if (page === 'users') linkUsers.classList.add('active');
       nav.appendChild(linkUsers);
     }
 
@@ -37,7 +37,7 @@
     btnLogout.style.cssText = 'margin-left:4px';
     btnLogout.onclick = async () => {
       await fetch('/api/logout', { method: 'POST' });
-      location.replace('/login.html');
+      location.replace('/login');
     };
 
     nav.appendChild(userEl);
