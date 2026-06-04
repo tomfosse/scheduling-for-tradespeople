@@ -12,7 +12,7 @@
   <span class="logo">📋 Assist Pros — Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
-  <a href="intervenants.html">Intervenants</a>
+  <a href="clients.html">Clients</a>
   <a href="add-item.html">+ Élément</a>
 </nav>
 
@@ -87,7 +87,7 @@
 
   function renderBody() {
     const companies = DB.getCompanies();
-    const workers   = DB.getWorkers();
+    const clients   = DB.getClients();
     const items     = DB.getItems();
     const days      = daysInMonth(currentYear, currentMonth);
     const today     = toYMD(new Date());
@@ -118,10 +118,10 @@
 
         let inner = '';
         for (const it of cellItems) {
-          const w = workers.find(x => x.id === it.workerId);
-          const label = w ? w.name.slice(0,3) : '?';
-          const color = w ? w.color : '#999';
-          inner += `<span class="plan-block" style="background:${color}" data-id="${it.id}" title="${w?.name||'?'}">${label}</span>`;
+          const cl    = clients.find(x => x.id === it.clientId);
+          const label = cl ? cl.name.slice(0,3) : '?';
+          const color = cl ? cl.color : '#999';
+          inner += `<span class="plan-block" style="background:${color}" data-id="${it.id}" title="${cl?.name||'?'}">${label}</span>`;
         }
 
         html += `<td class="${cls}">${inner}</td>`;
@@ -130,7 +130,6 @@
     }
     document.getElementById('planBody').innerHTML = html;
 
-    // Click on a block → modal
     document.querySelectorAll('.plan-block').forEach(el => {
       el.addEventListener('click', e => {
         e.stopPropagation();
@@ -140,14 +139,14 @@
   }
 
   function renderLegend() {
-    const workers = DB.getWorkers();
-    if (!workers.length) { document.getElementById('legend').innerHTML = ''; return; }
+    const clients = DB.getClients();
+    if (!clients.length) { document.getElementById('legend').innerHTML = ''; return; }
 
-    let html = '<strong style="align-self:center;font-size:.85rem">Intervenants :</strong>';
-    for (const w of workers) {
+    let html = '<strong style="align-self:center;font-size:.85rem">Clients :</strong>';
+    for (const cl of clients) {
       html += `<div class="legend-item">
-        <span class="legend-dot" style="background:${w.color}"></span>
-        ${esc(w.name)}
+        <span class="legend-dot" style="background:${cl.color}"></span>
+        ${esc(cl.name)}
       </div>`;
     }
     document.getElementById('legend').innerHTML = html;
@@ -159,20 +158,20 @@
   function openDetail(itemId) {
     const items     = DB.getItems();
     const companies = DB.getCompanies();
-    const workers   = DB.getWorkers();
+    const clients   = DB.getClients();
     const item      = items.find(i => i.id === itemId);
     if (!item) return;
 
     const co = companies.find(c => c.id === item.companyId);
-    const w  = workers.find(x => x.id === item.workerId);
+    const cl = clients.find(x => x.id === item.clientId);
 
-    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' — ' + (w?.name || '?');
+    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' — ' + (cl?.name || '?');
     document.getElementById('modalBody').innerHTML = `
       <table style="font-size:.9rem;line-height:2">
         <tr><td style="color:var(--muted);padding-right:12px">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
-        <tr><td style="color:var(--muted)">Intervenant</td><td>
-          <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${w?.color||'#999'};margin-right:4px;vertical-align:middle"></span>
-          <strong>${esc(w?.name||'?')}</strong></td></tr>
+        <tr><td style="color:var(--muted)">Client</td><td>
+          <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl?.color||'#999'};margin-right:4px;vertical-align:middle"></span>
+          <strong>${esc(cl?.name||'?')}</strong></td></tr>
         <tr><td style="color:var(--muted)">Début</td><td>${item.start}</td></tr>
         <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
         ${item.notes ? `<tr><td style="color:var(--muted)">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
@@ -197,7 +196,6 @@
     }
   });
 
-  // ── Nav buttons ──
   document.getElementById('prevMonth').addEventListener('click', () => {
     if (--currentMonth < 0) { currentMonth = 11; currentYear--; }
     render();

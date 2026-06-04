@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Intervenants — Assist Pros</title>
+  <title>Clients — Assist Pros</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,26 +12,26 @@
   <span class="logo">📋 Assist Pros — Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
-  <a href="intervenants.html">Intervenants</a>
+  <a href="clients.html">Clients</a>
   <a href="add-item.html">+ Élément</a>
 </nav>
 
 <main>
-  <h1>Intervenants</h1>
+  <h1>Clients</h1>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
 
     <!-- Form -->
     <div class="card">
-      <h2 id="formTitle">Ajouter un intervenant</h2>
+      <h2 id="formTitle">Ajouter un client</h2>
       <div class="alert" id="alert"></div>
 
-      <form id="workerForm">
+      <form id="clientForm">
         <input type="hidden" id="editId">
         <div class="form-grid single">
           <div class="field">
             <label>Prénom / Nom *</label>
-            <input type="text" id="name" placeholder="Ex : Tanguy, Tamimé…" required>
+            <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
           </div>
           <div class="field">
             <label>Couleur d'affichage</label>
@@ -48,7 +48,7 @@
     <!-- List -->
     <div class="card" style="padding:0">
       <div style="padding:20px 20px 0">
-        <h2>Liste des intervenants</h2>
+        <h2>Liste des clients</h2>
       </div>
       <div id="listContainer"></div>
     </div>
@@ -70,25 +70,25 @@
   }
 
   function renderList() {
-    const workers = DB.getWorkers();
+    const clients = DB.getClients();
     const items   = DB.getItems();
 
-    if (!workers.length) {
+    if (!clients.length) {
       document.getElementById('listContainer').innerHTML =
-        '<div class="empty"><p>Aucun intervenant enregistré.</p></div>';
+        '<div class="empty"><p>Aucun client enregistré.</p></div>';
       return;
     }
 
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
-    for (const w of workers) {
-      const count = items.filter(i => i.workerId === w.id).length;
+    for (const cl of clients) {
+      const count = items.filter(i => i.clientId === cl.id).length;
       html += `<tr>
-        <td><span class="color-chip" style="background:${w.color}"></span></td>
-        <td><strong>${esc(w.name)}</strong></td>
+        <td><span class="color-chip" style="background:${cl.color}"></span></td>
+        <td><strong>${esc(cl.name)}</strong></td>
         <td>${count} mission${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
-          <button class="btn btn-ghost btn-sm" onclick="editWorker('${w.id}')">Modifier</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteWorker('${w.id}')">Supprimer</button>
+          <button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteClient('${cl.id}')">Supprimer</button>
         </td>
       </tr>`;
     }
@@ -96,50 +96,50 @@
     document.getElementById('listContainer').innerHTML = html;
   }
 
-  function editWorker(id) {
-    const w = DB.getWorkers().find(x => x.id === id);
-    if (!w) return;
-    document.getElementById('editId').value = w.id;
-    document.getElementById('name').value   = w.name;
-    document.getElementById('color').value  = w.color;
-    document.getElementById('formTitle').textContent = 'Modifier l\'intervenant';
+  function editClient(id) {
+    const cl = DB.getClients().find(x => x.id === id);
+    if (!cl) return;
+    document.getElementById('editId').value = cl.id;
+    document.getElementById('name').value   = cl.name;
+    document.getElementById('color').value  = cl.color;
+    document.getElementById('formTitle').textContent = 'Modifier le client';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function deleteWorker(id) {
-    const w = DB.getWorkers().find(x => x.id === id);
-    if (!w) return;
-    if (!confirm(`Supprimer l'intervenant « ${w.name} » ? Toutes ses missions seront aussi supprimées.`)) return;
-    DB.deleteWorker(id);
-    showAlert(`Intervenant « ${w.name} » supprimé.`);
+  function deleteClient(id) {
+    const cl = DB.getClients().find(x => x.id === id);
+    if (!cl) return;
+    if (!confirm(`Supprimer le client « ${cl.name} » ? Toutes ses missions seront aussi supprimées.`)) return;
+    DB.deleteClient(id);
+    showAlert(`Client « ${cl.name} » supprimé.`);
     renderList();
   }
 
   document.getElementById('cancelBtn').addEventListener('click', () => {
-    document.getElementById('workerForm').reset();
+    document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
     document.getElementById('color').value = '#3498db';
-    document.getElementById('formTitle').textContent = 'Ajouter un intervenant';
+    document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
   });
 
-  document.getElementById('workerForm').addEventListener('submit', e => {
+  document.getElementById('clientForm').addEventListener('submit', e => {
     e.preventDefault();
     const id = document.getElementById('editId').value;
-    const w = {
+    const cl = {
       id:    id || uid(),
       name:  document.getElementById('name').value.trim(),
       color: document.getElementById('color').value,
     };
-    DB.saveWorker(w);
-    showAlert(id ? 'Intervenant mis à jour.' : 'Intervenant ajouté avec succès.');
-    document.getElementById('workerForm').reset();
+    DB.saveClient(cl);
+    showAlert(id ? 'Client mis à jour.' : 'Client ajouté avec succès.');
+    document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
     document.getElementById('color').value = '#3498db';
-    document.getElementById('formTitle').textContent = 'Ajouter un intervenant';
+    document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
     renderList();

@@ -12,7 +12,7 @@
   <span class="logo">📋 Assist Pros — Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
-  <a href="intervenants.html">Intervenants</a>
+  <a href="clients.html">Clients</a>
   <a href="add-item.html">+ Élément</a>
 </nav>
 
@@ -39,12 +39,12 @@
           </div>
 
           <div class="field">
-            <label>Intervenant *</label>
-            <select id="workerId" required>
-              <option value="">— Choisir un intervenant —</option>
+            <label>Client *</label>
+            <select id="clientId" required>
+              <option value="">— Choisir un client —</option>
             </select>
             <small style="color:var(--muted);font-size:.8rem">
-              Intervenant manquant ? <a href="intervenants.html">Ajouter un intervenant</a>
+              Client manquant ? <a href="clients.html">Ajouter un client</a>
             </small>
           </div>
 
@@ -102,26 +102,24 @@
     setTimeout(() => el.classList.remove('show'), 4000);
   }
 
-  // Populate selects
   function populateSelects() {
     const companies = DB.getCompanies();
-    const workers   = DB.getWorkers();
+    const clients   = DB.getClients();
 
-    const cSel = document.getElementById('companyId');
-    const wSel = document.getElementById('workerId');
+    const cSel  = document.getElementById('companyId');
+    const clSel = document.getElementById('clientId');
 
     cSel.innerHTML = '<option value="">— Choisir une société —</option>';
     for (const co of companies) {
       cSel.innerHTML += `<option value="${co.id}">${esc(co.name)}</option>`;
     }
 
-    wSel.innerHTML = '<option value="">— Choisir un intervenant —</option>';
-    for (const w of workers) {
-      wSel.innerHTML += `<option value="${w.id}">${esc(w.name)}</option>`;
+    clSel.innerHTML = '<option value="">— Choisir un client —</option>';
+    for (const cl of clients) {
+      clSel.innerHTML += `<option value="${cl.id}">${esc(cl.name)}</option>`;
     }
   }
 
-  // Default dates to today / today+5
   function setDefaultDates() {
     const today = new Date();
     const end   = new Date(today); end.setDate(end.getDate() + 5);
@@ -129,24 +127,23 @@
     document.getElementById('end').value   = toYMD(end);
   }
 
-  // Live preview
   function updatePreview() {
     const companies = DB.getCompanies();
-    const workers   = DB.getWorkers();
+    const clients   = DB.getClients();
 
     const coId  = document.getElementById('companyId').value;
-    const wId   = document.getElementById('workerId').value;
+    const clId  = document.getElementById('clientId').value;
     const start = document.getElementById('start').value;
     const end   = document.getElementById('end').value;
 
-    if (!coId && !wId) {
+    if (!coId && !clId) {
       document.getElementById('previewBody').innerHTML =
         '<span style="color:var(--muted)">Remplissez le formulaire pour voir un aperçu.</span>';
       return;
     }
 
     const co = companies.find(c => c.id === coId);
-    const w  = workers.find(x => x.id === wId);
+    const cl = clients.find(x => x.id === clId);
 
     let days = 0;
     if (start && end) {
@@ -163,9 +160,9 @@
           </td>
         </tr>
         <tr>
-          <td style="color:var(--muted)">Intervenant</td>
+          <td style="color:var(--muted)">Client</td>
           <td>
-            ${w ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${w.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(w.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionné</em>'}
+            ${cl ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(cl.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionné</em>'}
           </td>
         </tr>
         <tr>
@@ -179,11 +176,10 @@
       </table>`;
   }
 
-  // Recent items
   function renderRecent() {
     const items     = DB.getItems().slice(-8).reverse();
     const companies = DB.getCompanies();
-    const workers   = DB.getWorkers();
+    const clients   = DB.getClients();
 
     if (!items.length) {
       document.getElementById('recentList').innerHTML =
@@ -191,16 +187,16 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Société</th><th>Intervenant</th><th>Début</th><th>Fin</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th>Société</th><th>Client</th><th>Début</th><th>Fin</th><th></th></tr></thead><tbody>';
     for (const it of items) {
       const co = companies.find(c => c.id === it.companyId);
-      const w  = workers.find(x => x.id === it.workerId);
+      const cl = clients.find(x => x.id === it.clientId);
       html += `<tr>
         <td>
           ${co ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:4px;vertical-align:middle"></span>${esc(co.name)}` : '<em>?</em>'}
         </td>
         <td>
-          ${w ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${w.color};margin-right:4px;vertical-align:middle"></span>${esc(w.name)}` : '<em>?</em>'}
+          ${cl ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:4px;vertical-align:middle"></span>${esc(cl.name)}` : '<em>?</em>'}
         </td>
         <td style="color:var(--muted)">${it.start}</td>
         <td style="color:var(--muted)">${it.end}</td>
@@ -219,7 +215,6 @@
     renderRecent();
   }
 
-  // Form submit
   document.getElementById('itemForm').addEventListener('submit', e => {
     e.preventDefault();
     const start = document.getElementById('start').value;
@@ -233,7 +228,7 @@
     const item = {
       id:        uid(),
       companyId: document.getElementById('companyId').value,
-      workerId:  document.getElementById('workerId').value,
+      clientId:  document.getElementById('clientId').value,
       start,
       end,
       notes:     document.getElementById('notes').value.trim(),
@@ -247,8 +242,7 @@
     renderRecent();
   });
 
-  // Live update preview on any change
-  ['companyId','workerId','start','end'].forEach(id => {
+  ['companyId','clientId','start','end'].forEach(id => {
     document.getElementById(id).addEventListener('change', updatePreview);
   });
 

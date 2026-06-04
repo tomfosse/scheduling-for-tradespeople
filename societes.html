@@ -12,7 +12,7 @@
   <span class="logo">📋 Assist Pros — Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
-  <a href="intervenants.html">Intervenants</a>
+  <a href="clients.html">Clients</a>
   <a href="add-item.html">+ Élément</a>
 </nav>
 
@@ -87,7 +87,7 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Adresse</th><th>En cours</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Adresse</th><th>Éléments</th><th></th></tr></thead><tbody>';
     for (const co of companies) {
       const count = items.filter(i => i.companyId === co.id).length;
       html += `<tr>
