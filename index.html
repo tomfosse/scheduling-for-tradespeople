@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planning — Assist Pros</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <span class="logo">📋 Assist Pros — Planning</span>
+  <a href="index.html">Planning</a>
+  <a href="societes.html">Sociétés</a>
+  <a href="intervenants.html">Intervenants</a>
+  <a href="add-item.html">+ Élément</a>
+</nav>
+
+<main>
+  <div class="planning-controls">
+    <div class="month-nav">
+      <button class="btn btn-ghost btn-sm" id="prevMonth">&#8592;</button>
+      <span class="month-label" id="monthLabel"></span>
+      <button class="btn btn-ghost btn-sm" id="nextMonth">&#8594;</button>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
+    <a href="add-item.html" class="btn btn-primary btn-sm" style="margin-left:auto">+ Ajouter un élément</a>
+  </div>
+
+  <div class="card" style="padding:0">
+    <div class="planning-wrap">
+      <table class="planning" id="planTable">
+        <thead id="planHead"></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+</main>
+
+<!-- Detail modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <h3 id="modalTitle">Détail</h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" id="modalDelete">Supprimer</button>
+      <button class="btn btn-ghost btn-sm" id="modalClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  const DAYS_FR   = ['D','L','M','M','J','V','S'];
+
+  let currentYear  = new Date().getFullYear();
+  let currentMonth = new Date().getMonth();
+
+  function render() {
+    renderHeader();
+    renderBody();
+    renderLegend();
+  }
+
+  function renderHeader() {
+    document.getElementById('monthLabel').textContent =
+      MONTHS_FR[currentMonth] + ' ' + currentYear;
+
+    const days = daysInMonth(currentYear, currentMonth);
+    const today = toYMD(new Date());
+
+    let th = '<tr><th class="col-company">Société</th>';
+    for (let d = 1; d <= days; d++) {
+      const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const we  = isWeekend(currentYear, currentMonth, d);
+      const tod = ymd === today;
+      const cls = [we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+      const dayName = DAYS_FR[new Date(currentYear, currentMonth, d).getDay()];
+      th += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span></th>`;
+    }
+    th += '</tr>';
+    document.getElementById('planHead').innerHTML = th;
+  }
+
+  function renderBody() {
+    const companies = DB.getCompanies();
+    const workers   = DB.getWorkers();
+    const items     = DB.getItems();
+    const days      = daysInMonth(currentYear, currentMonth);
+    const today     = toYMD(new Date());
+
+    if (!companies.length) {
+      document.getElementById('planBody').innerHTML =
+        '<tr><td colspan="99" class="empty">Aucune société. <a href="societes.html">Ajouter une société</a>.</td></tr>';
+      return;
+    }
+
+    let html = '';
+    for (const co of companies) {
+      html += `<tr>`;
+      html += `<td class="col-company">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
+        ${esc(co.name)}
+      </td>`;
+
+      for (let d = 1; d <= days; d++) {
+        const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const we  = isWeekend(currentYear, currentMonth, d);
+        const tod = ymd === today;
+        const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+
+        const cellItems = items.filter(it =>
+          it.companyId === co.id && it.start <= ymd && it.end >= ymd
+        );
+
+        let inner = '';
+        for (const it of cellItems) {
+          const w = workers.find(x => x.id === it.workerId);
+          const label = w ? w.name.slice(0,3) : '?';
+          const color = w ? w.color : '#999';
+          inner += `<span class="plan-block" style="background:${color}" data-id="${it.id}" title="${w?.name||'?'}">${label}</span>`;
+        }
+
+        html += `<td class="${cls}">${inner}</td>`;
+      }
+      html += `</tr>`;
+    }
+    document.getElementById('planBody').innerHTML = html;
+
+    // Click on a block → modal
+    document.querySelectorAll('.plan-block').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        openDetail(el.dataset.id);
+      });
+    });
+  }
+
+  function renderLegend() {
+    const workers = DB.getWorkers();
+    if (!workers.length) { document.getElementById('legend').innerHTML = ''; return; }
+
+    let html = '<strong style="align-self:center;font-size:.85rem">Intervenants :</strong>';
+    for (const w of workers) {
+      html += `<div class="legend-item">
+        <span class="legend-dot" style="background:${w.color}"></span>
+        ${esc(w.name)}
+      </div>`;
+    }
+    document.getElementById('legend').innerHTML = html;
+  }
+
+  // ── Modal ──
+  let activeItemId = null;
+
+  function openDetail(itemId) {
+    const items     = DB.getItems();
+    const companies = DB.getCompanies();
+    const workers   = DB.getWorkers();
+    const item      = items.find(i => i.id === itemId);
+    if (!item) return;
+
+    const co = companies.find(c => c.id === item.companyId);
+    const w  = workers.find(x => x.id === item.workerId);
+
+    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' — ' + (w?.name || '?');
+    document.getElementById('modalBody').innerHTML = `
+      <table style="font-size:.9rem;line-height:2">
+        <tr><td style="color:var(--muted);padding-right:12px">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
+        <tr><td style="color:var(--muted)">Intervenant</td><td>
+          <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${w?.color||'#999'};margin-right:4px;vertical-align:middle"></span>
+          <strong>${esc(w?.name||'?')}</strong></td></tr>
+        <tr><td style="color:var(--muted)">Début</td><td>${item.start}</td></tr>
+        <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
+        ${item.notes ? `<tr><td style="color:var(--muted)">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
+      </table>`;
+
+    activeItemId = itemId;
+    document.getElementById('detailModal').classList.add('open');
+  }
+
+  document.getElementById('modalClose').addEventListener('click', () => {
+    document.getElementById('detailModal').classList.remove('open');
+  });
+  document.getElementById('detailModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('modalDelete').addEventListener('click', () => {
+    if (!activeItemId) return;
+    if (confirm('Supprimer cet élément du planning ?')) {
+      DB.deleteItem(activeItemId);
+      document.getElementById('detailModal').classList.remove('open');
+      renderBody();
+    }
+  });
+
+  // ── Nav buttons ──
+  document.getElementById('prevMonth').addEventListener('click', () => {
+    if (--currentMonth < 0) { currentMonth = 11; currentYear--; }
+    render();
+  });
+  document.getElementById('nextMonth').addEventListener('click', () => {
+    if (++currentMonth > 11) { currentMonth = 0; currentYear++; }
+    render();
+  });
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    currentYear  = new Date().getFullYear();
+    currentMonth = new Date().getMonth();
+    render();
+  });
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  render();
+</script>
+</body>
+</html>

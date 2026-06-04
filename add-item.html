@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajouter un élément — Assist Pros</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <span class="logo">📋 Assist Pros — Planning</span>
+  <a href="index.html">Planning</a>
+  <a href="societes.html">Sociétés</a>
+  <a href="intervenants.html">Intervenants</a>
+  <a href="add-item.html">+ Élément</a>
+</nav>
+
+<main>
+  <h1>Ajouter un élément au planning</h1>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+
+    <!-- Form -->
+    <div class="card">
+      <div class="alert" id="alert"></div>
+      <form id="itemForm">
+
+        <div class="form-grid single">
+
+          <div class="field">
+            <label>Société *</label>
+            <select id="companyId" required>
+              <option value="">— Choisir une société —</option>
+            </select>
+            <small style="color:var(--muted);font-size:.8rem">
+              Société non listée ? <a href="societes.html">Ajouter une société</a>
+            </small>
+          </div>
+
+          <div class="field">
+            <label>Intervenant *</label>
+            <select id="workerId" required>
+              <option value="">— Choisir un intervenant —</option>
+            </select>
+            <small style="color:var(--muted);font-size:.8rem">
+              Intervenant manquant ? <a href="intervenants.html">Ajouter un intervenant</a>
+            </small>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:1fr 1fr">
+            <div class="field">
+              <label>Date de début *</label>
+              <input type="date" id="start" required>
+            </div>
+            <div class="field">
+              <label>Date de fin *</label>
+              <input type="date" id="end" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Notes</label>
+            <textarea id="notes" placeholder="Informations complémentaires, remarques…"></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-success">Enregistrer dans le planning</button>
+          <a href="index.html" class="btn btn-ghost">Annuler</a>
+        </div>
+      </form>
+    </div>
+
+    <!-- Recap -->
+    <div>
+      <div class="card" id="previewCard">
+        <h2>Aperçu</h2>
+        <div id="previewBody" style="margin-top:8px;color:var(--muted);font-size:.9rem">
+          Remplissez le formulaire pour voir un aperçu.
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;padding:0">
+        <div style="padding:16px 20px 0"><h2>Éléments récents</h2></div>
+        <div id="recentList"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function showAlert(msg, type='success') {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = `alert alert-${type} show`;
+    setTimeout(() => el.classList.remove('show'), 4000);
+  }
+
+  // Populate selects
+  function populateSelects() {
+    const companies = DB.getCompanies();
+    const workers   = DB.getWorkers();
+
+    const cSel = document.getElementById('companyId');
+    const wSel = document.getElementById('workerId');
+
+    cSel.innerHTML = '<option value="">— Choisir une société —</option>';
+    for (const co of companies) {
+      cSel.innerHTML += `<option value="${co.id}">${esc(co.name)}</option>`;
+    }
+
+    wSel.innerHTML = '<option value="">— Choisir un intervenant —</option>';
+    for (const w of workers) {
+      wSel.innerHTML += `<option value="${w.id}">${esc(w.name)}</option>`;
+    }
+  }
+
+  // Default dates to today / today+5
+  function setDefaultDates() {
+    const today = new Date();
+    const end   = new Date(today); end.setDate(end.getDate() + 5);
+    document.getElementById('start').value = toYMD(today);
+    document.getElementById('end').value   = toYMD(end);
+  }
+
+  // Live preview
+  function updatePreview() {
+    const companies = DB.getCompanies();
+    const workers   = DB.getWorkers();
+
+    const coId  = document.getElementById('companyId').value;
+    const wId   = document.getElementById('workerId').value;
+    const start = document.getElementById('start').value;
+    const end   = document.getElementById('end').value;
+
+    if (!coId && !wId) {
+      document.getElementById('previewBody').innerHTML =
+        '<span style="color:var(--muted)">Remplissez le formulaire pour voir un aperçu.</span>';
+      return;
+    }
+
+    const co = companies.find(c => c.id === coId);
+    const w  = workers.find(x => x.id === wId);
+
+    let days = 0;
+    if (start && end) {
+      const s = parseYMD(start), e = parseYMD(end);
+      days = Math.max(0, Math.round((e - s) / 86400000) + 1);
+    }
+
+    document.getElementById('previewBody').innerHTML = `
+      <table style="font-size:.9rem;line-height:2.2">
+        <tr>
+          <td style="color:var(--muted);padding-right:16px">Société</td>
+          <td>
+            ${co ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${co.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(co.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionnée</em>'}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--muted)">Intervenant</td>
+          <td>
+            ${w ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${w.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(w.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionné</em>'}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--muted)">Période</td>
+          <td>${start || '—'} → ${end || '—'}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--muted)">Durée</td>
+          <td>${days ? `<strong>${days} jour${days>1?'s':''}</strong>` : '—'}</td>
+        </tr>
+      </table>`;
+  }
+
+  // Recent items
+  function renderRecent() {
+    const items     = DB.getItems().slice(-8).reverse();
+    const companies = DB.getCompanies();
+    const workers   = DB.getWorkers();
+
+    if (!items.length) {
+      document.getElementById('recentList').innerHTML =
+        '<div class="empty"><p>Aucun élément pour l\'instant.</p></div>';
+      return;
+    }
+
+    let html = '<table class="list-table"><thead><tr><th>Société</th><th>Intervenant</th><th>Début</th><th>Fin</th><th></th></tr></thead><tbody>';
+    for (const it of items) {
+      const co = companies.find(c => c.id === it.companyId);
+      const w  = workers.find(x => x.id === it.workerId);
+      html += `<tr>
+        <td>
+          ${co ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:4px;vertical-align:middle"></span>${esc(co.name)}` : '<em>?</em>'}
+        </td>
+        <td>
+          ${w ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${w.color};margin-right:4px;vertical-align:middle"></span>${esc(w.name)}` : '<em>?</em>'}
+        </td>
+        <td style="color:var(--muted)">${it.start}</td>
+        <td style="color:var(--muted)">${it.end}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button>
+        </td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('recentList').innerHTML = html;
+  }
+
+  function removeItem(id) {
+    if (!confirm('Supprimer cet élément ?')) return;
+    DB.deleteItem(id);
+    renderRecent();
+  }
+
+  // Form submit
+  document.getElementById('itemForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const start = document.getElementById('start').value;
+    const end   = document.getElementById('end').value;
+
+    if (end < start) {
+      showAlert('La date de fin doit être après la date de début.', 'error');
+      return;
+    }
+
+    const item = {
+      id:        uid(),
+      companyId: document.getElementById('companyId').value,
+      workerId:  document.getElementById('workerId').value,
+      start,
+      end,
+      notes:     document.getElementById('notes').value.trim(),
+    };
+
+    DB.saveItem(item);
+    showAlert('Élément ajouté au planning avec succès !');
+    document.getElementById('notes').value = '';
+    setDefaultDates();
+    updatePreview();
+    renderRecent();
+  });
+
+  // Live update preview on any change
+  ['companyId','workerId','start','end'].forEach(id => {
+    document.getElementById(id).addEventListener('change', updatePreview);
+  });
+
+  populateSelects();
+  setDefaultDates();
+  updatePreview();
+  renderRecent();
+</script>
+</body>
+</html>

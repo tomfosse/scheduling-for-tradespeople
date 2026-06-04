@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Intervenants — Assist Pros</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <span class="logo">📋 Assist Pros — Planning</span>
+  <a href="index.html">Planning</a>
+  <a href="societes.html">Sociétés</a>
+  <a href="intervenants.html">Intervenants</a>
+  <a href="add-item.html">+ Élément</a>
+</nav>
+
+<main>
+  <h1>Intervenants</h1>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+
+    <!-- Form -->
+    <div class="card">
+      <h2 id="formTitle">Ajouter un intervenant</h2>
+      <div class="alert" id="alert"></div>
+
+      <form id="workerForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid single">
+          <div class="field">
+            <label>Prénom / Nom *</label>
+            <input type="text" id="name" placeholder="Ex : Tanguy, Tamimé…" required>
+          </div>
+          <div class="field">
+            <label>Couleur d'affichage</label>
+            <input type="color" id="color" value="#3498db">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-success" id="submitBtn">Enregistrer</button>
+          <button type="button" class="btn btn-ghost" id="cancelBtn" style="display:none">Annuler</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- List -->
+    <div class="card" style="padding:0">
+      <div style="padding:20px 20px 0">
+        <h2>Liste des intervenants</h2>
+      </div>
+      <div id="listContainer"></div>
+    </div>
+
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function showAlert(msg, type='success') {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = `alert alert-${type} show`;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  function renderList() {
+    const workers = DB.getWorkers();
+    const items   = DB.getItems();
+
+    if (!workers.length) {
+      document.getElementById('listContainer').innerHTML =
+        '<div class="empty"><p>Aucun intervenant enregistré.</p></div>';
+      return;
+    }
+
+    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
+    for (const w of workers) {
+      const count = items.filter(i => i.workerId === w.id).length;
+      html += `<tr>
+        <td><span class="color-chip" style="background:${w.color}"></span></td>
+        <td><strong>${esc(w.name)}</strong></td>
+        <td>${count} mission${count!==1?'s':''}</td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-ghost btn-sm" onclick="editWorker('${w.id}')">Modifier</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteWorker('${w.id}')">Supprimer</button>
+        </td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('listContainer').innerHTML = html;
+  }
+
+  function editWorker(id) {
+    const w = DB.getWorkers().find(x => x.id === id);
+    if (!w) return;
+    document.getElementById('editId').value = w.id;
+    document.getElementById('name').value   = w.name;
+    document.getElementById('color').value  = w.color;
+    document.getElementById('formTitle').textContent = 'Modifier l\'intervenant';
+    document.getElementById('submitBtn').textContent = 'Mettre à jour';
+    document.getElementById('cancelBtn').style.display = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function deleteWorker(id) {
+    const w = DB.getWorkers().find(x => x.id === id);
+    if (!w) return;
+    if (!confirm(`Supprimer l'intervenant « ${w.name} » ? Toutes ses missions seront aussi supprimées.`)) return;
+    DB.deleteWorker(id);
+    showAlert(`Intervenant « ${w.name} » supprimé.`);
+    renderList();
+  }
+
+  document.getElementById('cancelBtn').addEventListener('click', () => {
+    document.getElementById('workerForm').reset();
+    document.getElementById('editId').value = '';
+    document.getElementById('color').value = '#3498db';
+    document.getElementById('formTitle').textContent = 'Ajouter un intervenant';
+    document.getElementById('submitBtn').textContent = 'Enregistrer';
+    document.getElementById('cancelBtn').style.display = 'none';
+  });
+
+  document.getElementById('workerForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = document.getElementById('editId').value;
+    const w = {
+      id:    id || uid(),
+      name:  document.getElementById('name').value.trim(),
+      color: document.getElementById('color').value,
+    };
+    DB.saveWorker(w);
+    showAlert(id ? 'Intervenant mis à jour.' : 'Intervenant ajouté avec succès.');
+    document.getElementById('workerForm').reset();
+    document.getElementById('editId').value = '';
+    document.getElementById('color').value = '#3498db';
+    document.getElementById('formTitle').textContent = 'Ajouter un intervenant';
+    document.getElementById('submitBtn').textContent = 'Enregistrer';
+    document.getElementById('cancelBtn').style.display = 'none';
+    renderList();
+  });
+
+  renderList();
+</script>
+</body>
+</html>
