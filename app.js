@@ -1,6 +1,6 @@
 // ── Storage helpers ──────────────────────────────────────────────
 const KEY_COMPANIES = 'planner_companies';
-const KEY_WORKERS   = 'planner_workers';
+const KEY_CLIENTS   = 'planner_clients';
 const KEY_ITEMS     = 'planner_items';
 
 function load(key) {
@@ -31,17 +31,17 @@ const DB = {
     save(KEY_ITEMS, load(KEY_ITEMS).filter(i => i.companyId !== id));
   },
 
-  // Workers
-  getWorkers() { return load(KEY_WORKERS); },
-  saveWorker(w) {
-    const list = load(KEY_WORKERS);
-    const idx  = list.findIndex(x => x.id === w.id);
-    if (idx >= 0) list[idx] = w; else list.push(w);
-    save(KEY_WORKERS, list);
+  // Clients
+  getClients() { return load(KEY_CLIENTS); },
+  saveClient(c) {
+    const list = load(KEY_CLIENTS);
+    const idx  = list.findIndex(x => x.id === c.id);
+    if (idx >= 0) list[idx] = c; else list.push(c);
+    save(KEY_CLIENTS, list);
   },
-  deleteWorker(id) {
-    save(KEY_WORKERS, load(KEY_WORKERS).filter(w => w.id !== id));
-    save(KEY_ITEMS, load(KEY_ITEMS).filter(i => i.workerId !== id));
+  deleteClient(id) {
+    save(KEY_CLIENTS, load(KEY_CLIENTS).filter(c => c.id !== id));
+    save(KEY_ITEMS, load(KEY_ITEMS).filter(i => i.clientId !== id));
   },
 
   // Planning items
@@ -97,13 +97,13 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   save(KEY_COMPANIES, companies);
 
-  const workers = [
+  const clients = [
     { id: uid(), name: 'Tanguy', color: '#3498db' },
     { id: uid(), name: 'Tamimé', color: '#9b59b6' },
     { id: uid(), name: 'Nick', color: '#f1c40f' },
     { id: uid(), name: 'Ben', color: '#2ecc71' },
   ];
-  save(KEY_WORKERS, workers);
+  save(KEY_CLIENTS, clients);
 
   const now = new Date();
   const y = now.getFullYear();
@@ -114,11 +114,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const items = [
-    { id: uid(), companyId: companies[0].id, workerId: workers[0].id, start: fmt(1),  end: fmt(6),  notes: '' },
-    { id: uid(), companyId: companies[0].id, workerId: workers[1].id, start: fmt(8),  end: fmt(12), notes: '' },
-    { id: uid(), companyId: companies[1].id, workerId: workers[2].id, start: fmt(3),  end: fmt(7),  notes: '' },
-    { id: uid(), companyId: companies[2].id, workerId: workers[3].id, start: fmt(5),  end: fmt(10), notes: '' },
-    { id: uid(), companyId: companies[3].id, workerId: workers[0].id, start: fmt(9),  end: fmt(15), notes: '' },
+    { id: uid(), companyId: companies[0].id, clientId: clients[0].id, start: fmt(1),  end: fmt(6),  notes: '' },
+    { id: uid(), companyId: companies[0].id, clientId: clients[1].id, start: fmt(8),  end: fmt(12), notes: '' },
+    { id: uid(), companyId: companies[1].id, clientId: clients[2].id, start: fmt(3),  end: fmt(7),  notes: '' },
+    { id: uid(), companyId: companies[2].id, clientId: clients[3].id, start: fmt(5),  end: fmt(10), notes: '' },
+    { id: uid(), companyId: companies[3].id, clientId: clients[0].id, start: fmt(9),  end: fmt(15), notes: '' },
   ];
   save(KEY_ITEMS, items);
 })();
