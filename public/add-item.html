@@ -83,7 +83,7 @@
 
       <div class="card" style="margin-top:16px;padding:0">
         <div style="padding:16px 20px 0"><h2>Éléments récents</h2></div>
-        <div id="recentList"></div>
+        <div id="recentList">Chargement…</div>
       </div>
     </div>
   </div>
@@ -91,6 +91,8 @@
 
 <script src="app.js"></script>
 <script>
+  let _companies = [], _clients = [], _items = [];
+
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
@@ -102,20 +104,19 @@
     setTimeout(() => el.classList.remove('show'), 4000);
   }
 
-  function populateSelects() {
-    const companies = DB.getCompanies();
-    const clients   = DB.getClients();
+  async function populateSelects() {
+    [_companies, _clients] = await Promise.all([DB.getCompanies(), DB.getClients()]);
 
     const cSel  = document.getElementById('companyId');
     const clSel = document.getElementById('clientId');
 
     cSel.innerHTML = '<option value="">— Choisir une société —</option>';
-    for (const co of companies) {
+    for (const co of _companies) {
       cSel.innerHTML += `<option value="${co.id}">${esc(co.name)}</option>`;
     }
 
     clSel.innerHTML = '<option value="">— Choisir un client —</option>';
-    for (const cl of clients) {
+    for (const cl of _clients) {
       clSel.innerHTML += `<option value="${cl.id}">${esc(cl.name)}</option>`;
     }
   }
@@ -128,9 +129,6 @@
   }
 
   function updatePreview() {
-    const companies = DB.getCompanies();
-    const clients   = DB.getClients();
-
     const coId  = document.getElementById('companyId').value;
     const clId  = document.getElementById('clientId').value;
     const start = document.getElementById('start').value;
@@ -142,8 +140,8 @@
       return;
     }
 
-    const co = companies.find(c => c.id === coId);
-    const cl = clients.find(x => x.id === clId);
+    const co = _companies.find(c => c.id === coId);
+    const cl = _clients.find(x => x.id === clId);
 
     let days = 0;
     if (start && end) {
@@ -155,15 +153,11 @@
       <table style="font-size:.9rem;line-height:2.2">
         <tr>
           <td style="color:var(--muted);padding-right:16px">Société</td>
-          <td>
-            ${co ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${co.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(co.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionnée</em>'}
-          </td>
+          <td>${co ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${co.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(co.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionnée</em>'}</td>
         </tr>
         <tr>
           <td style="color:var(--muted)">Client</td>
-          <td>
-            ${cl ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(cl.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionné</em>'}
-          </td>
+          <td>${cl ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:6px;vertical-align:middle"></span><strong>${esc(cl.name)}</strong>` : '<em style="color:var(--muted)">Non sélectionné</em>'}</td>
         </tr>
         <tr>
           <td style="color:var(--muted)">Période</td>
@@ -176,46 +170,41 @@
       </table>`;
   }
 
-  function renderRecent() {
-    const items     = DB.getItems().slice(-8).reverse();
-    const companies = DB.getCompanies();
-    const clients   = DB.getClients();
+  async function renderRecent() {
+    _items = await DB.getItems();
+    const recent = _items.slice(-8).reverse();
 
-    if (!items.length) {
+    if (!recent.length) {
       document.getElementById('recentList').innerHTML =
         '<div class="empty"><p>Aucun élément pour l\'instant.</p></div>';
       return;
     }
 
     let html = '<table class="list-table"><thead><tr><th>Société</th><th>Client</th><th>Début</th><th>Fin</th><th></th></tr></thead><tbody>';
-    for (const it of items) {
-      const co = companies.find(c => c.id === it.companyId);
-      const cl = clients.find(x => x.id === it.clientId);
+    for (const it of recent) {
+      const co = _companies.find(c => c.id === it.companyId);
+      const cl = _clients.find(x => x.id === it.clientId);
       html += `<tr>
-        <td>
-          ${co ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:4px;vertical-align:middle"></span>${esc(co.name)}` : '<em>?</em>'}
-        </td>
-        <td>
-          ${cl ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:4px;vertical-align:middle"></span>${esc(cl.name)}` : '<em>?</em>'}
-        </td>
+        <td>${co ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:4px;vertical-align:middle"></span>${esc(co.name)}` : '<em>?</em>'}</td>
+        <td>${cl ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:4px;vertical-align:middle"></span>${esc(cl.name)}` : '<em>?</em>'}</td>
         <td style="color:var(--muted)">${it.start}</td>
         <td style="color:var(--muted)">${it.end}</td>
-        <td>
-          <button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button>
-        </td>
+        <td><button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button></td>
       </tr>`;
     }
     html += '</tbody></table>';
     document.getElementById('recentList').innerHTML = html;
   }
 
-  function removeItem(id) {
+  async function removeItem(id) {
     if (!confirm('Supprimer cet élément ?')) return;
-    DB.deleteItem(id);
-    renderRecent();
+    try {
+      await DB.deleteItem(id);
+      renderRecent();
+    } catch(e) { showAlert(e.message, 'error'); }
   }
 
-  document.getElementById('itemForm').addEventListener('submit', e => {
+  document.getElementById('itemForm').addEventListener('submit', async e => {
     e.preventDefault();
     const start = document.getElementById('start').value;
     const end   = document.getElementById('end').value;
@@ -226,30 +215,34 @@
     }
 
     const item = {
-      id:        uid(),
       companyId: document.getElementById('companyId').value,
       clientId:  document.getElementById('clientId').value,
-      start,
-      end,
-      notes:     document.getElementById('notes').value.trim(),
+      start, end,
+      notes: document.getElementById('notes').value.trim(),
     };
 
-    DB.saveItem(item);
-    showAlert('Élément ajouté au planning avec succès !');
-    document.getElementById('notes').value = '';
-    setDefaultDates();
-    updatePreview();
-    renderRecent();
+    try {
+      await DB.saveItem(item);
+      showAlert('Élément ajouté au planning avec succès !');
+      document.getElementById('notes').value = '';
+      setDefaultDates();
+      updatePreview();
+      renderRecent();
+    } catch(e) { showAlert(e.message, 'error'); }
   });
 
   ['companyId','clientId','start','end'].forEach(id => {
     document.getElementById(id).addEventListener('change', updatePreview);
   });
 
-  populateSelects();
-  setDefaultDates();
-  updatePreview();
-  renderRecent();
+  async function init() {
+    await populateSelects();
+    setDefaultDates();
+    updatePreview();
+    renderRecent();
+  }
+
+  init();
 </script>
 </body>
 </html>

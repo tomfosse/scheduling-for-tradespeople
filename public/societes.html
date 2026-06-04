@@ -58,7 +58,7 @@
       <div style="padding:20px 20px 0">
         <h2>Liste des sociétés</h2>
       </div>
-      <div id="listContainer"></div>
+      <div id="listContainer">Chargement…</div>
     </div>
 
   </div>
@@ -66,6 +66,8 @@
 
 <script src="app.js"></script>
 <script>
+  let _companies = [], _items = [];
+
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
@@ -77,19 +79,18 @@
     setTimeout(() => el.classList.remove('show'), 3000);
   }
 
-  function renderList() {
-    const companies = DB.getCompanies();
-    const items     = DB.getItems();
+  async function renderList() {
+    [_companies, _items] = await Promise.all([DB.getCompanies(), DB.getItems()]);
 
-    if (!companies.length) {
+    if (!_companies.length) {
       document.getElementById('listContainer').innerHTML =
         '<div class="empty"><p>Aucune société enregistrée.</p></div>';
       return;
     }
 
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Adresse</th><th>Éléments</th><th></th></tr></thead><tbody>';
-    for (const co of companies) {
-      const count = items.filter(i => i.companyId === co.id).length;
+    for (const co of _companies) {
+      const count = _items.filter(i => i.companyId === co.id).length;
       html += `<tr>
         <td><span class="color-chip" style="background:${co.color}"></span></td>
         <td><strong>${esc(co.name)}</strong></td>
@@ -106,7 +107,7 @@
   }
 
   function editCompany(id) {
-    const co = DB.getCompanies().find(c => c.id === id);
+    const co = _companies.find(c => c.id === id);
     if (!co) return;
     document.getElementById('editId').value  = co.id;
     document.getElementById('name').value    = co.name;
@@ -119,43 +120,44 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function deleteCompany(id) {
-    const co = DB.getCompanies().find(c => c.id === id);
+  async function deleteCompany(id) {
+    const co = _companies.find(c => c.id === id);
     if (!co) return;
     if (!confirm(`Supprimer la société « ${co.name} » ? Tous ses éléments planning seront aussi supprimés.`)) return;
-    DB.deleteCompany(id);
-    showAlert(`Société « ${co.name} » supprimée.`);
-    renderList();
+    try {
+      await DB.deleteCompany(id);
+      showAlert(`Société « ${co.name} » supprimée.`);
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
   }
 
-  document.getElementById('cancelBtn').addEventListener('click', () => {
+  function resetForm() {
     document.getElementById('companyForm').reset();
     document.getElementById('editId').value = '';
     document.getElementById('color').value = '#3498db';
     document.getElementById('formTitle').textContent = 'Ajouter une société';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
-  });
+  }
 
-  document.getElementById('companyForm').addEventListener('submit', e => {
+  document.getElementById('cancelBtn').addEventListener('click', resetForm);
+
+  document.getElementById('companyForm').addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('editId').value;
     const co = {
-      id:      id || uid(),
+      id:      id || undefined,
       name:    document.getElementById('name').value.trim(),
       address: document.getElementById('address').value.trim(),
       color:   document.getElementById('color').value,
       notes:   document.getElementById('notes').value.trim(),
     };
-    DB.saveCompany(co);
-    showAlert(id ? 'Société mise à jour.' : 'Société ajoutée avec succès.');
-    document.getElementById('companyForm').reset();
-    document.getElementById('editId').value = '';
-    document.getElementById('color').value = '#3498db';
-    document.getElementById('formTitle').textContent = 'Ajouter une société';
-    document.getElementById('submitBtn').textContent = 'Enregistrer';
-    document.getElementById('cancelBtn').style.display = 'none';
-    renderList();
+    try {
+      await DB.saveCompany(co);
+      showAlert(id ? 'Société mise à jour.' : 'Société ajoutée avec succès.');
+      resetForm();
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
   });
 
   renderList();
