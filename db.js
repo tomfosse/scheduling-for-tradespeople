@@ -39,21 +39,4 @@ db.exec(`
   );
 `);
 
-// Seed default admin user if no users exist
-const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
-if (!userCount) {
-  const defaultPassword = 'admin123';
-  const hash = bcrypt.hashSync(defaultPassword, 10);
-  db.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)')
-    .run(crypto.randomBytes(6).toString('hex'), 'admin', hash);
-  console.log('');
-  console.log('========================================');
-  console.log('  Utilisateur créé :');
-  console.log('  Login    : admin');
-  console.log('  Mot de passe : admin123');
-  console.log('  ⚠️  Changez ce mot de passe !');
-  console.log('========================================');
-  console.log('');
-}
-
 module.exports = db;
