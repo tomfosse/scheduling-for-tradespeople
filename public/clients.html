@@ -50,7 +50,7 @@
       <div style="padding:20px 20px 0">
         <h2>Liste des clients</h2>
       </div>
-      <div id="listContainer"></div>
+      <div id="listContainer">Chargement…</div>
     </div>
 
   </div>
@@ -58,6 +58,8 @@
 
 <script src="app.js"></script>
 <script>
+  let _clients = [], _items = [];
+
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
@@ -69,19 +71,18 @@
     setTimeout(() => el.classList.remove('show'), 3000);
   }
 
-  function renderList() {
-    const clients = DB.getClients();
-    const items   = DB.getItems();
+  async function renderList() {
+    [_clients, _items] = await Promise.all([DB.getClients(), DB.getItems()]);
 
-    if (!clients.length) {
+    if (!_clients.length) {
       document.getElementById('listContainer').innerHTML =
         '<div class="empty"><p>Aucun client enregistré.</p></div>';
       return;
     }
 
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
-    for (const cl of clients) {
-      const count = items.filter(i => i.clientId === cl.id).length;
+    for (const cl of _clients) {
+      const count = _items.filter(i => i.clientId === cl.id).length;
       html += `<tr>
         <td><span class="color-chip" style="background:${cl.color}"></span></td>
         <td><strong>${esc(cl.name)}</strong></td>
@@ -97,7 +98,7 @@
   }
 
   function editClient(id) {
-    const cl = DB.getClients().find(x => x.id === id);
+    const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     document.getElementById('editId').value = cl.id;
     document.getElementById('name').value   = cl.name;
@@ -108,41 +109,42 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function deleteClient(id) {
-    const cl = DB.getClients().find(x => x.id === id);
+  async function deleteClient(id) {
+    const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     if (!confirm(`Supprimer le client « ${cl.name} » ? Toutes ses missions seront aussi supprimées.`)) return;
-    DB.deleteClient(id);
-    showAlert(`Client « ${cl.name} » supprimé.`);
-    renderList();
+    try {
+      await DB.deleteClient(id);
+      showAlert(`Client « ${cl.name} » supprimé.`);
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
   }
 
-  document.getElementById('cancelBtn').addEventListener('click', () => {
+  function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
     document.getElementById('color').value = '#3498db';
     document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
-  });
+  }
 
-  document.getElementById('clientForm').addEventListener('submit', e => {
+  document.getElementById('cancelBtn').addEventListener('click', resetForm);
+
+  document.getElementById('clientForm').addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('editId').value;
     const cl = {
-      id:    id || uid(),
+      id:    id || undefined,
       name:  document.getElementById('name').value.trim(),
       color: document.getElementById('color').value,
     };
-    DB.saveClient(cl);
-    showAlert(id ? 'Client mis à jour.' : 'Client ajouté avec succès.');
-    document.getElementById('clientForm').reset();
-    document.getElementById('editId').value = '';
-    document.getElementById('color').value = '#3498db';
-    document.getElementById('formTitle').textContent = 'Ajouter un client';
-    document.getElementById('submitBtn').textContent = 'Enregistrer';
-    document.getElementById('cancelBtn').style.display = 'none';
-    renderList();
+    try {
+      await DB.saveClient(cl);
+      showAlert(id ? 'Client mis à jour.' : 'Client ajouté avec succès.');
+      resetForm();
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
   });
 
   renderList();

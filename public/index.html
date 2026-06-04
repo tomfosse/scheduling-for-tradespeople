@@ -31,7 +31,7 @@
     <div class="planning-wrap">
       <table class="planning" id="planTable">
         <thead id="planHead"></thead>
-        <tbody id="planBody"></tbody>
+        <tbody id="planBody"><tr><td colspan="99" class="empty">Chargement…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -59,7 +59,13 @@
   let currentYear  = new Date().getFullYear();
   let currentMonth = new Date().getMonth();
 
-  function render() {
+  // Cache data loaded once per render
+  let _companies = [], _clients = [], _items = [];
+
+  async function render() {
+    [_companies, _clients, _items] = await Promise.all([
+      DB.getCompanies(), DB.getClients(), DB.getItems()
+    ]);
     renderHeader();
     renderBody();
     renderLegend();
@@ -69,7 +75,7 @@
     document.getElementById('monthLabel').textContent =
       MONTHS_FR[currentMonth] + ' ' + currentYear;
 
-    const days = daysInMonth(currentYear, currentMonth);
+    const days  = daysInMonth(currentYear, currentMonth);
     const today = toYMD(new Date());
 
     let th = '<tr><th class="col-company">Société</th>';
@@ -86,26 +92,22 @@
   }
 
   function renderBody() {
-    const companies = DB.getCompanies();
-    const clients   = DB.getClients();
-    const items     = DB.getItems();
-    const days      = daysInMonth(currentYear, currentMonth);
-    const today     = toYMD(new Date());
-    const pad       = n => String(n).padStart(2,'0');
-    const ymd       = d => `${currentYear}-${pad(currentMonth+1)}-${pad(d)}`;
-    const firstDay  = ymd(1);
-    const lastDay   = ymd(days);
+    const days     = daysInMonth(currentYear, currentMonth);
+    const today    = toYMD(new Date());
+    const pad      = n => String(n).padStart(2,'0');
+    const ymd      = d => `${currentYear}-${pad(currentMonth+1)}-${pad(d)}`;
+    const firstDay = ymd(1);
+    const lastDay  = ymd(days);
 
-    if (!companies.length) {
+    if (!_companies.length) {
       document.getElementById('planBody').innerHTML =
         '<tr><td colspan="99" class="empty">Aucune société. <a href="societes.html">Ajouter une société</a>.</td></tr>';
       return;
     }
 
     let html = '';
-    for (const co of companies) {
-      // Clip items to current month and sort by start
-      const coItems = items
+    for (const co of _companies) {
+      const coItems = _items
         .filter(it => it.companyId === co.id && it.start <= lastDay && it.end >= firstDay)
         .map(it => ({
           ...it,
@@ -124,8 +126,8 @@
       while (d <= days) {
         const item = coItems.find(it => it.s <= d && it.e >= d);
         if (item) {
-          const span = item.e - d + 1;
-          const cl   = clients.find(x => x.id === item.clientId);
+          const span  = item.e - d + 1;
+          const cl    = _clients.find(x => x.id === item.clientId);
           const color = cl ? cl.color : '#999';
           const name  = cl ? cl.name : '?';
           html += `<td colspan="${span}" class="day-cell" style="padding:3px">
@@ -145,23 +147,15 @@
     document.getElementById('planBody').innerHTML = html;
 
     document.querySelectorAll('.plan-block').forEach(el => {
-      el.addEventListener('click', e => {
-        e.stopPropagation();
-        openDetail(el.dataset.id);
-      });
+      el.addEventListener('click', e => { e.stopPropagation(); openDetail(el.dataset.id); });
     });
   }
 
   function renderLegend() {
-    const clients = DB.getClients();
-    if (!clients.length) { document.getElementById('legend').innerHTML = ''; return; }
-
+    if (!_clients.length) { document.getElementById('legend').innerHTML = ''; return; }
     let html = '<strong style="align-self:center;font-size:.85rem">Clients :</strong>';
-    for (const cl of clients) {
-      html += `<div class="legend-item">
-        <span class="legend-dot" style="background:${cl.color}"></span>
-        ${esc(cl.name)}
-      </div>`;
+    for (const cl of _clients) {
+      html += `<div class="legend-item"><span class="legend-dot" style="background:${cl.color}"></span>${esc(cl.name)}</div>`;
     }
     document.getElementById('legend').innerHTML = html;
   }
@@ -170,14 +164,10 @@
   let activeItemId = null;
 
   function openDetail(itemId) {
-    const items     = DB.getItems();
-    const companies = DB.getCompanies();
-    const clients   = DB.getClients();
-    const item      = items.find(i => i.id === itemId);
+    const item = _items.find(i => i.id === itemId);
     if (!item) return;
-
-    const co = companies.find(c => c.id === item.companyId);
-    const cl = clients.find(x => x.id === item.clientId);
+    const co = _companies.find(c => c.id === item.companyId);
+    const cl = _clients.find(x => x.id === item.clientId);
 
     document.getElementById('modalTitle').textContent = (co?.name || '?') + ' — ' + (cl?.name || '?');
     document.getElementById('modalBody').innerHTML = `
@@ -201,27 +191,26 @@
   document.getElementById('detailModal').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
   });
-  document.getElementById('modalDelete').addEventListener('click', () => {
+  document.getElementById('modalDelete').addEventListener('click', async () => {
     if (!activeItemId) return;
-    if (confirm('Supprimer cet élément du planning ?')) {
-      DB.deleteItem(activeItemId);
-      document.getElementById('detailModal').classList.remove('open');
-      renderBody();
-    }
+    if (!confirm('Supprimer cet élément du planning ?')) return;
+    await DB.deleteItem(activeItemId);
+    document.getElementById('detailModal').classList.remove('open');
+    await render();
   });
 
-  document.getElementById('prevMonth').addEventListener('click', () => {
+  document.getElementById('prevMonth').addEventListener('click', async () => {
     if (--currentMonth < 0) { currentMonth = 11; currentYear--; }
-    render();
+    await render();
   });
-  document.getElementById('nextMonth').addEventListener('click', () => {
+  document.getElementById('nextMonth').addEventListener('click', async () => {
     if (++currentMonth > 11) { currentMonth = 0; currentYear++; }
-    render();
+    await render();
   });
-  document.getElementById('todayBtn').addEventListener('click', () => {
+  document.getElementById('todayBtn').addEventListener('click', async () => {
     currentYear  = new Date().getFullYear();
     currentMonth = new Date().getMonth();
-    render();
+    await render();
   });
 
   function esc(s) {
