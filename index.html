@@ -91,6 +91,10 @@
     const items     = DB.getItems();
     const days      = daysInMonth(currentYear, currentMonth);
     const today     = toYMD(new Date());
+    const pad       = n => String(n).padStart(2,'0');
+    const ymd       = d => `${currentYear}-${pad(currentMonth+1)}-${pad(d)}`;
+    const firstDay  = ymd(1);
+    const lastDay   = ymd(days);
 
     if (!companies.length) {
       document.getElementById('planBody').innerHTML =
@@ -100,31 +104,41 @@
 
     let html = '';
     for (const co of companies) {
+      // Clip items to current month and sort by start
+      const coItems = items
+        .filter(it => it.companyId === co.id && it.start <= lastDay && it.end >= firstDay)
+        .map(it => ({
+          ...it,
+          s: Math.max(1, it.start < firstDay ? 1 : parseInt(it.start.slice(8))),
+          e: Math.min(days, it.end > lastDay ? days : parseInt(it.end.slice(8))),
+        }))
+        .sort((a, b) => a.s - b.s);
+
       html += `<tr>`;
       html += `<td class="col-company">
         <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
         ${esc(co.name)}
       </td>`;
 
-      for (let d = 1; d <= days; d++) {
-        const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-        const we  = isWeekend(currentYear, currentMonth, d);
-        const tod = ymd === today;
-        const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
-
-        const cellItems = items.filter(it =>
-          it.companyId === co.id && it.start <= ymd && it.end >= ymd
-        );
-
-        let inner = '';
-        for (const it of cellItems) {
-          const cl    = clients.find(x => x.id === it.clientId);
-          const label = cl ? cl.name.slice(0,3) : '?';
+      let d = 1;
+      while (d <= days) {
+        const item = coItems.find(it => it.s <= d && it.e >= d);
+        if (item) {
+          const span = item.e - d + 1;
+          const cl   = clients.find(x => x.id === item.clientId);
           const color = cl ? cl.color : '#999';
-          inner += `<span class="plan-block" style="background:${color}" data-id="${it.id}" title="${cl?.name||'?'}">${label}</span>`;
+          const name  = cl ? cl.name : '?';
+          html += `<td colspan="${span}" class="day-cell" style="padding:3px">
+            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem" data-id="${item.id}" title="${esc(name)}">${esc(name)}</span>
+          </td>`;
+          d = item.e + 1;
+        } else {
+          const tod = ymd(d) === today;
+          const we  = isWeekend(currentYear, currentMonth, d);
+          const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+          html += `<td class="${cls}"></td>`;
+          d++;
         }
-
-        html += `<td class="${cls}">${inner}</td>`;
       }
       html += `</tr>`;
     }
