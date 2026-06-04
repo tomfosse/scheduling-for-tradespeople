@@ -1,17 +1,91 @@
-const express = require('express');
-const db      = require('./db');
-const path    = require('path');
-const crypto  = require('crypto');
+const express  = require('express');
+const session  = require('express-session');
+const bcrypt   = require('bcryptjs');
+const db       = require('./db');
+const path     = require('path');
+const crypto   = require('crypto');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
 
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
 app.use(express.json());
+
+app.use(session({
+  secret: SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 8 * 60 * 60 * 1000, // 8 heures
+  },
+}));
+
+// ── Auth middleware ───────────────────────────────────────────────
+
+function requireAuth(req, res, next) {
+  if (req.session?.userId) return next();
+  res.status(401).json({ error: 'Non authentifié.' });
+}
+
+// ── Auth routes (publiques) ───────────────────────────────────────
+
+app.post('/api/login', (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password)
+    return res.status(400).json({ error: 'Identifiants requis.' });
+
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim());
+  if (!user || !bcrypt.compareSync(password, user.password_hash))
+    return res.status(401).json({ error: 'Identifiant ou mot de passe incorrect.' });
+
+  req.session.userId   = user.id;
+  req.session.username = user.username;
+  res.json({ ok: true, username: user.username });
+});
+
+app.post('/api/logout', (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
+});
+
+app.get('/api/me', (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
+  res.json({ username: req.session.username });
+});
+
+app.post('/api/change-password', requireAuth, (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword)
+    return res.status(400).json({ error: 'Les deux mots de passe sont requis.' });
+  if (newPassword.length < 6)
+    return res.status(400).json({ error: 'Le nouveau mot de passe doit faire au moins 6 caractères.' });
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.userId);
+  if (!bcrypt.compareSync(currentPassword, user.password_hash))
+    return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+
+  const hash = bcrypt.hashSync(newPassword, 10);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+  res.json({ ok: true });
+});
+
+// ── Servir login.html sans auth ───────────────────────────────────
+
+app.get('/login.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+// ── Toutes les routes API protégées ──────────────────────────────
+
+app.use('/api', requireAuth);
+
+// ── Static (après login guard sur /api) ──────────────────────────
+
 app.use(express.static(path.join(__dirname, 'public')));
 
-function uid() {
-  return crypto.randomBytes(6).toString('hex');
-}
+function uid() { return crypto.randomBytes(6).toString('hex'); }
 
 // ── Companies ────────────────────────────────────────────────────
 

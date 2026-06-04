@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion — Assist Pros</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
+    .login-box { width: 100%; max-width: 380px; padding: 40px 36px; }
+    .login-logo { text-align: center; margin-bottom: 28px; }
+    .login-logo h1 { font-size: 1.4rem; color: var(--primary); margin-top: 8px; }
+    .login-logo .icon { font-size: 2.5rem; }
+  </style>
+</head>
+<body>
+
+<div class="card login-box">
+  <div class="login-logo">
+    <div class="icon">📋</div>
+    <h1>Assist Pros<br><span style="font-weight:400;font-size:.9rem;color:var(--muted)">Planning interne</span></h1>
+  </div>
+
+  <div class="alert" id="alert"></div>
+
+  <form id="loginForm">
+    <div class="form-grid single">
+      <div class="field">
+        <label>Identifiant</label>
+        <input type="text" id="username" placeholder="admin" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Mot de passe</label>
+        <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password">
+      </div>
+    </div>
+    <div class="form-actions" style="margin-top:24px">
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center" id="submitBtn">
+        Se connecter
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // Déjà connecté → rediriger
+  fetch('/api/me').then(r => { if (r.ok) location.replace('/index.html'); });
+
+  function showAlert(msg, type='error') {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = `alert alert-${type} show`;
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Connexion…';
+
+    try {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      location.replace('/index.html');
+    } catch(err) {
+      showAlert(err.message);
+      btn.disabled = false;
+      btn.textContent = 'Se connecter';
+    }
+  });
+</script>
+</body>
+</html>
