@@ -33,10 +33,6 @@
             <label>Prénom / Nom *</label>
             <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
           </div>
-          <div class="field">
-            <label>Couleur d'affichage</label>
-            <input type="color" id="color" value="#3498db">
-          </div>
         </div>
         <div class="form-actions">
           <button type="submit" class="btn btn-success" id="submitBtn">Enregistrer</button>
@@ -103,7 +99,7 @@
     if (!cl) return;
     document.getElementById('editId').value = cl.id;
     document.getElementById('name').value   = cl.name;
-    document.getElementById('color').value  = cl.color;
+    
     document.getElementById('formTitle').textContent = 'Modifier le client';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
@@ -124,7 +120,7 @@
   function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
-    document.getElementById('color').value = '#3498db';
+    
     document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -138,7 +134,7 @@
     const cl = {
       id:    id || undefined,
       name:  document.getElementById('name').value.trim(),
-      color: document.getElementById('color').value,
+
     };
     try {
       await DB.saveClient(cl);

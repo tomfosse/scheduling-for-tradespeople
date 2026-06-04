@@ -38,10 +38,6 @@
             <input type="text" id="address" placeholder="Adresse (optionnel)">
           </div>
           <div class="field">
-            <label>Couleur d'affichage</label>
-            <input type="color" id="color" value="#3498db">
-          </div>
-          <div class="field">
             <label>Notes</label>
             <textarea id="notes" placeholder="Informations complémentaires…"></textarea>
           </div>
@@ -113,7 +109,7 @@
     document.getElementById('editId').value  = co.id;
     document.getElementById('name').value    = co.name;
     document.getElementById('address').value = co.address || '';
-    document.getElementById('color').value   = co.color;
+    
     document.getElementById('notes').value   = co.notes || '';
     document.getElementById('formTitle').textContent = 'Modifier la société';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
@@ -135,7 +131,7 @@
   function resetForm() {
     document.getElementById('companyForm').reset();
     document.getElementById('editId').value = '';
-    document.getElementById('color').value = '#3498db';
+    
     document.getElementById('formTitle').textContent = 'Ajouter une société';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -150,7 +146,7 @@
       id:      id || undefined,
       name:    document.getElementById('name').value.trim(),
       address: document.getElementById('address').value.trim(),
-      color:   document.getElementById('color').value,
+
       notes:   document.getElementById('notes').value.trim(),
     };
     try {
