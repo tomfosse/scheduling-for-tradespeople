@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Planning - Assist Pros</title>
+  <title>Planning - Assist Renov</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <nav>
-  <span class="logo">Assist Pros - Planning</span>
-  <a href="index.html">Planning</a>
-  <a href="societes.html">Sociétés</a>
-  <a href="clients.html">Clients</a>
-  <a href="add-item.html">+ Élément</a>
+  <span class="logo">Assist Renov - Planning</span>
+  <a href="/">Planning</a>
+  <a href="/societes">Sociétés</a>
+  <a href="/clients">Clients</a>
+  <a href="/add-item">+ Élément</a>
 </nav>
 
 <main>
@@ -24,7 +24,7 @@
       <button class="btn btn-ghost btn-sm" id="nextMonth">&#8594;</button>
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
-    <a href="add-item.html" class="btn btn-primary btn-sm" style="margin-left:auto">+ Ajouter un élément</a>
+    <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto">+ Ajouter un élément</a>
   </div>
 
   <div class="card" style="padding:0">
@@ -102,7 +102,7 @@
 
     if (!_companies.length) {
       document.getElementById('planBody').innerHTML =
-        '<tr><td colspan="99" class="empty">Aucune société. <a href="societes.html">Ajouter une société</a>.</td></tr>';
+        '<tr><td colspan="99" class="empty">Aucune société. <a href="/societes">Ajouter une société</a>.</td></tr>';
       return;
     }
 
