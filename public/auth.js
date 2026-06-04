@@ -5,7 +5,8 @@
   const { username } = await r.json();
 
   // Injecter l'utilisateur + bouton déconnexion dans la nav
-  document.addEventListener('DOMContentLoaded', () => {
+  // DOMContentLoaded peut déjà avoir tiré quand le fetch revient → exécuter directement si prêt
+  function injectNav() {
     const nav = document.querySelector('nav');
     if (!nav) return;
 
@@ -32,7 +33,13 @@
     nav.appendChild(userEl);
     nav.appendChild(btnPwd);
     nav.appendChild(btnLogout);
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectNav);
+  } else {
+    injectNav();
+  }
 })();
 
 // ── Modal changement de mot de passe ─────────────────────────────
