@@ -2,7 +2,7 @@
 (async function checkAuth() {
   const r = await fetch('/api/me');
   if (!r.ok) { location.replace('/login.html'); return; }
-  const { username } = await r.json();
+  const { username, isAdmin } = await r.json();
 
   // Injecter l'utilisateur + bouton déconnexion dans la nav
   // DOMContentLoaded peut déjà avoir tiré quand le fetch revient → exécuter directement si prêt
@@ -10,9 +10,19 @@
     const nav = document.querySelector('nav');
     if (!nav) return;
 
+    // Lien "Utilisateurs" visible uniquement pour les admins
+    if (isAdmin) {
+      const linkUsers = document.createElement('a');
+      linkUsers.href = '/users.html';
+      linkUsers.textContent = 'Utilisateurs';
+      const page = location.pathname.split('/').pop();
+      if (page === 'users.html') linkUsers.classList.add('active');
+      nav.appendChild(linkUsers);
+    }
+
     const userEl = document.createElement('span');
     userEl.style.cssText = 'color:rgba(255,255,255,.6);font-size:.85rem;margin-left:8px';
-    userEl.textContent = username;
+    userEl.textContent = username + (isAdmin ? ' ⭐' : '');
 
     const btnPwd = document.createElement('button');
     btnPwd.textContent = '🔑';

@@ -33,10 +33,39 @@ db.exec(`
   );
 
   CREATE TABLE IF NOT EXISTS users (
-    id           TEXT PRIMARY KEY,
-    username     TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL
+    id            TEXT PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    is_admin      INTEGER NOT NULL DEFAULT 0
   );
 `);
+
+// Migration : ajouter is_admin si la colonne n'existe pas encore (DB existante sans cette colonne)
+try {
+  db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0').run();
+} catch {}
+
+// Seed default admin user if no users exist
+const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
+if (!userCount) {
+  const defaultPassword = 'admin123';
+  const hash = bcrypt.hashSync(defaultPassword, 10);
+  db.prepare('INSERT INTO users (id, username, password_hash, is_admin) VALUES (?, ?, ?, 1)')
+    .run(crypto.randomBytes(6).toString('hex'), 'admin', hash);
+  console.log('');
+  console.log('========================================');
+  console.log('  Utilisateur créé :');
+  console.log('  Login    : admin');
+  console.log('  Mot de passe : admin123');
+  console.log('  ⚠️  Changez ce mot de passe !');
+  console.log('========================================');
+  console.log('');
+}
+
+// Migration : s'assurer qu'il existe toujours au moins un admin
+const adminCount = db.prepare("SELECT COUNT(*) as n FROM users WHERE is_admin = 1").get().n;
+if (!adminCount) {
+  db.prepare("UPDATE users SET is_admin = 1 WHERE username = 'admin'").run();
+}
 
 module.exports = db;
