@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ajouter un élément — Assist Pros</title>
+  <title>Ajouter un élément - Assist Pros</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <nav>
-  <span class="logo">📋 Assist Pros — Planning</span>
+  <span class="logo">📋 Assist Pros - Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
   <a href="clients.html">Clients</a>
@@ -31,7 +31,7 @@
           <div class="field">
             <label>Société *</label>
             <select id="companyId" required>
-              <option value="">— Choisir une société —</option>
+              <option value="">- Choisir une société -</option>
             </select>
             <small style="color:var(--muted);font-size:.8rem">
               Société non listée ? <a href="societes.html">Ajouter une société</a>
@@ -41,7 +41,7 @@
           <div class="field">
             <label>Client *</label>
             <select id="clientId" required>
-              <option value="">— Choisir un client —</option>
+              <option value="">- Choisir un client -</option>
             </select>
             <small style="color:var(--muted);font-size:.8rem">
               Client manquant ? <a href="clients.html">Ajouter un client</a>
@@ -110,12 +110,12 @@
     const cSel  = document.getElementById('companyId');
     const clSel = document.getElementById('clientId');
 
-    cSel.innerHTML = '<option value="">— Choisir une société —</option>';
+    cSel.innerHTML = '<option value="">- Choisir une société -</option>';
     for (const co of _companies) {
       cSel.innerHTML += `<option value="${co.id}">${esc(co.name)}</option>`;
     }
 
-    clSel.innerHTML = '<option value="">— Choisir un client —</option>';
+    clSel.innerHTML = '<option value="">- Choisir un client -</option>';
     for (const cl of _clients) {
       clSel.innerHTML += `<option value="${cl.id}">${esc(cl.name)}</option>`;
     }
@@ -161,11 +161,11 @@
         </tr>
         <tr>
           <td style="color:var(--muted)">Période</td>
-          <td>${start || '—'} → ${end || '—'}</td>
+          <td>${start || '-'} → ${end || '-'}</td>
         </tr>
         <tr>
           <td style="color:var(--muted)">Durée</td>
-          <td>${days ? `<strong>${days} jour${days>1?'s':''}</strong>` : '—'}</td>
+          <td>${days ? `<strong>${days} jour${days>1?'s':''}</strong>` : '-'}</td>
         </tr>
       </table>`;
   }

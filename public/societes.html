@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sociétés — Assist Pros</title>
+  <title>Sociétés - Assist Pros</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <nav>
-  <span class="logo">📋 Assist Pros — Planning</span>
+  <span class="logo">📋 Assist Pros - Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
   <a href="clients.html">Clients</a>
@@ -94,7 +94,7 @@
       html += `<tr>
         <td><span class="color-chip" style="background:${co.color}"></span></td>
         <td><strong>${esc(co.name)}</strong></td>
-        <td style="color:var(--muted)">${esc(co.address || '—')}</td>
+        <td style="color:var(--muted)">${esc(co.address || '-')}</td>
         <td>${count} élément${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="editCompany('${co.id}')">Modifier</button>

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Planning — Assist Pros</title>
+  <title>Planning - Assist Pros</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <nav>
-  <span class="logo">📋 Assist Pros — Planning</span>
+  <span class="logo">Assist Pros - Planning</span>
   <a href="index.html">Planning</a>
   <a href="societes.html">Sociétés</a>
   <a href="clients.html">Clients</a>
@@ -169,7 +169,7 @@
     const co = _companies.find(c => c.id === item.companyId);
     const cl = _clients.find(x => x.id === item.clientId);
 
-    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' — ' + (cl?.name || '?');
+    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' - ' + (cl?.name || '?');
     document.getElementById('modalBody').innerHTML = `
       <table style="font-size:.9rem;line-height:2">
         <tr><td style="color:var(--muted);padding-right:12px">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
