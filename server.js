@@ -43,7 +43,8 @@ app.post('/api/login', (req, res) => {
 
   req.session.userId   = user.id;
   req.session.username = user.username;
-  res.json({ ok: true, username: user.username });
+  req.session.isAdmin  = !!user.is_admin;
+  res.json({ ok: true, username: user.username, isAdmin: !!user.is_admin });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -52,7 +53,60 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
-  res.json({ username: req.session.username });
+  res.json({ username: req.session.username, isAdmin: !!req.session.isAdmin });
+});
+
+function requireAdmin(req, res, next) {
+  if (req.session?.isAdmin) return next();
+  res.status(403).json({ error: 'Accès réservé aux administrateurs.' });
+}
+
+// ── Users (admin only) ───────────────────────────────────────────
+
+app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
+  res.json(db.prepare('SELECT id, username, is_admin FROM users ORDER BY username').all()
+    .map(u => ({ ...u, isAdmin: !!u.is_admin })));
+});
+
+app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
+  const { username, password, isAdmin = false } = req.body;
+  if (!username?.trim() || !password)
+    return res.status(400).json({ error: 'Nom d\'utilisateur et mot de passe requis.' });
+  if (password.length < 6)
+    return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
+  if (db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim()))
+    return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
+  const id   = uid();
+  const hash = bcrypt.hashSync(password, 10);
+  db.prepare('INSERT INTO users (id, username, password_hash, is_admin) VALUES (?, ?, ?, ?)')
+    .run(id, username.trim(), hash, isAdmin ? 1 : 0);
+  res.status(201).json({ id, username: username.trim(), isAdmin: !!isAdmin });
+});
+
+app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
+  const { username, password, isAdmin } = req.body;
+  if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
+  const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username.trim(), req.params.id);
+  if (existing) return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
+
+  if (password) {
+    if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
+    const hash = bcrypt.hashSync(password, 10);
+    db.prepare('UPDATE users SET username=?, password_hash=?, is_admin=? WHERE id=?')
+      .run(username.trim(), hash, isAdmin ? 1 : 0, req.params.id);
+  } else {
+    db.prepare('UPDATE users SET username=?, is_admin=? WHERE id=?')
+      .run(username.trim(), isAdmin ? 1 : 0, req.params.id);
+  }
+  res.json({ id: req.params.id, username: username.trim(), isAdmin: !!isAdmin });
+});
+
+app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
+  if (req.params.id === req.session.userId)
+    return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte.' });
+  const info = db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  if (!info.changes) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+  res.json({ ok: true });
 });
 
 app.post('/api/change-password', requireAuth, (req, res) => {

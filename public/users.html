@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utilisateurs — Assist Pros</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <span class="logo">Assist Pros - Planning</span>
+  <a href="index.html">Planning</a>
+  <a href="societes.html">Sociétés</a>
+  <a href="clients.html">Clients</a>
+  <a href="add-item.html">+ Élément</a>
+</nav>
+
+<main>
+  <h1>Gestion des utilisateurs</h1>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+
+    <!-- Form -->
+    <div class="card">
+      <h2 id="formTitle">Ajouter un utilisateur</h2>
+      <div class="alert" id="alert"></div>
+
+      <form id="userForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid single">
+          <div class="field">
+            <label>Nom d'utilisateur *</label>
+            <input type="text" id="username" placeholder="Ex : pierre, marie…" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label id="passwordLabel">Mot de passe * <span style="font-weight:400;color:var(--muted)">(min. 6 caractères)</span></label>
+            <input type="password" id="password" placeholder="••••••••" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500">
+              <input type="checkbox" id="isAdmin" style="width:16px;height:16px">
+              Administrateur (peut gérer les utilisateurs)
+            </label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-success" id="submitBtn">Créer l'utilisateur</button>
+          <button type="button" class="btn btn-ghost" id="cancelBtn" style="display:none">Annuler</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- List -->
+    <div class="card" style="padding:0">
+      <div style="padding:20px 20px 0">
+        <h2>Utilisateurs existants</h2>
+      </div>
+      <div id="listContainer">Chargement…</div>
+    </div>
+
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script src="auth.js"></script>
+<script>
+  let _users = [];
+  let _meId  = null;
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function showAlert(msg, type='success') {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = `alert alert-${type} show`;
+    setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  async function renderList() {
+    _users = await DB.getUsers();
+    const me = await fetch('/api/me').then(r => r.json());
+    _meId = me.id;
+
+    if (!_users.length) {
+      document.getElementById('listContainer').innerHTML =
+        '<div class="empty"><p>Aucun utilisateur.</p></div>';
+      return;
+    }
+
+    let html = '<table class="list-table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th></th></tr></thead><tbody>';
+    for (const u of _users) {
+      const isMe = u.id === _meId;
+      html += `<tr>
+        <td><strong>${esc(u.username)}</strong> ${isMe ? '<span style="color:var(--muted);font-size:.8rem">(vous)</span>' : ''}</td>
+        <td>
+          <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:.8rem;font-weight:600;background:${u.isAdmin ? '#dbeafe' : '#f1f5f9'};color:${u.isAdmin ? '#1d4ed8' : '#64748b'}">
+            ${u.isAdmin ? '⭐ Admin' : '👤 Utilisateur'}
+          </span>
+        </td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-ghost btn-sm" onclick="editUser('${u.id}')">Modifier</button>
+          ${!isMe ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}')">Supprimer</button>` : ''}
+        </td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('listContainer').innerHTML = html;
+  }
+
+  function editUser(id) {
+    const u = _users.find(x => x.id === id);
+    if (!u) return;
+    document.getElementById('editId').value    = u.id;
+    document.getElementById('username').value  = u.username;
+    document.getElementById('password').value  = '';
+    document.getElementById('isAdmin').checked = u.isAdmin;
+    document.getElementById('formTitle').textContent  = 'Modifier l\'utilisateur';
+    document.getElementById('submitBtn').textContent  = 'Mettre à jour';
+    document.getElementById('cancelBtn').style.display = '';
+    document.getElementById('passwordLabel').innerHTML =
+      'Nouveau mot de passe <span style="font-weight:400;color:var(--muted)">(laisser vide pour ne pas changer)</span>';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function deleteUser(id) {
+    const u = _users.find(x => x.id === id);
+    if (!u) return;
+    if (!confirm(`Supprimer l'utilisateur « ${u.username} » ?`)) return;
+    try {
+      await DB.deleteUser(id);
+      showAlert(`Utilisateur « ${u.username} » supprimé.`);
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
+  }
+
+  function resetForm() {
+    document.getElementById('userForm').reset();
+    document.getElementById('editId').value = '';
+    document.getElementById('formTitle').textContent  = 'Ajouter un utilisateur';
+    document.getElementById('submitBtn').textContent  = 'Créer l\'utilisateur';
+    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('passwordLabel').innerHTML =
+      'Mot de passe * <span style="font-weight:400;color:var(--muted)">(min. 6 caractères)</span>';
+  }
+
+  document.getElementById('cancelBtn').addEventListener('click', resetForm);
+
+  document.getElementById('userForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id       = document.getElementById('editId').value;
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const isAdmin  = document.getElementById('isAdmin').checked;
+
+    if (!id && !password) return showAlert('Le mot de passe est requis pour un nouvel utilisateur.', 'error');
+
+    try {
+      if (id) {
+        await DB.updateUser(id, { username, password: password || undefined, isAdmin });
+        showAlert('Utilisateur mis à jour.');
+      } else {
+        await DB.createUser({ username, password, isAdmin });
+        showAlert('Utilisateur créé avec succès.');
+      }
+      resetForm();
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
+  });
+
+  renderList();
+</script>
+</body>
+</html>

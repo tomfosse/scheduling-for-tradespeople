@@ -35,6 +35,11 @@ const DB = {
   getItems:     () => API.get('/api/items'),
   saveItem:     (i) => i.id ? API.put(`/api/items/${i.id}`, i) : API.post('/api/items', i),
   deleteItem:   (id) => API.del(`/api/items/${id}`),
+
+  getUsers:     () => API.get('/api/users'),
+  createUser:   (u) => API.post('/api/users', u),
+  updateUser:   (id, u) => API.put(`/api/users/${id}`, u),
+  deleteUser:   (id) => API.del(`/api/users/${id}`),
 };
 
 // ── Date helpers ─────────────────────────────────────────────────
