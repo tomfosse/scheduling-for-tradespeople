@@ -60,6 +60,17 @@
   </div>
 </div>
 
+<!-- Fiche client modal -->
+<div class="modal-overlay" id="ficheModal" style="z-index:1100">
+  <div class="modal" style="max-width:520px">
+    <h3 id="ficheTitle">Fiche client</h3>
+    <div id="ficheBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" id="ficheClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -193,7 +204,7 @@
           <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${statusColor};margin-right:4px;vertical-align:middle"></span>
           <strong>${esc(statusLabel)}</strong></td></tr>
         <tr><td style="color:var(--muted)">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
-        <tr><td style="color:var(--muted)">Client</td><td>${esc(cl?.name||'?')}</td></tr>
+        <tr><td style="color:var(--muted)">Client</td><td>${cl ? `<a href="#" onclick="openFiche('${cl.id}');return false;" style="font-weight:600">${esc(cl.name)}</a>` : '?'}</td></tr>
         <tr><td style="color:var(--muted)">Début</td><td>${item.start}</td></tr>
         <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
         ${item.description ? `<tr><td style="color:var(--muted);vertical-align:top">Description</td><td>${esc(item.description)}</td></tr>` : ''}
@@ -204,6 +215,54 @@
     document.getElementById('modalStatus').value = item.status || 'devis_signe';
     document.getElementById('detailModal').classList.add('open');
   }
+
+  // ── Fiche client ──
+  function openFiche(clientId) {
+    const cl = _clients.find(x => x.id === clientId);
+    if (!cl) return;
+    const missions = _items.filter(i => i.clientId === clientId);
+
+    document.getElementById('ficheTitle').innerHTML =
+      `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
+
+    let rows = '';
+    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
+    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
+    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
+    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+
+    let missionsHtml = `<div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <strong style="font-size:.9rem">Missions (${missions.length})</strong>`;
+    if (missions.length) {
+      missionsHtml += `<table class="list-table" style="margin-top:8px">
+        <thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
+      for (const it of missions.sort((a,b) => b.start.localeCompare(a.start))) {
+        const sc = STATUS_COLORS[it.status] || '#999';
+        const sl = STATUS_LABELS[it.status] || it.status;
+        missionsHtml += `<tr>
+          <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
+        </tr>`;
+      }
+      missionsHtml += '</tbody></table>';
+    } else {
+      missionsHtml += '<p style="color:var(--muted);margin-top:8px;font-size:.9rem">Aucune mission pour ce client.</p>';
+    }
+    missionsHtml += '</div>';
+
+    document.getElementById('ficheBody').innerHTML =
+      `<table style="font-size:.9rem;margin-top:12px">${rows}</table>${missionsHtml}`;
+
+    document.getElementById('ficheModal').classList.add('open');
+  }
+
+  document.getElementById('ficheClose').onclick = () =>
+    document.getElementById('ficheModal').classList.remove('open');
+  document.getElementById('ficheModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
 
   document.getElementById('modalClose').addEventListener('click', () => {
     document.getElementById('detailModal').classList.remove('open');
