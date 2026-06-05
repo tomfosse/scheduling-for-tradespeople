@@ -140,35 +140,57 @@
         }))
         .sort((a, b) => a.s - b.s);
 
-      html += `<tr>`;
-      html += `<td class="col-company">
-        <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
-        ${esc(co.name)}
-      </td>`;
-
-      let d = 1;
-      while (d <= days) {
-        const item = coItems.find(it => it.s <= d && it.e >= d);
-        if (item) {
-          const span  = item.e - d + 1;
-          const cl    = _clients.find(x => x.id === item.clientId);
-          const color = STATUS_COLORS[item.status] || '#999';
-          const clientName = cl ? cl.name : '?';
-          const displayName = item.label ? `${clientName} - ${item.label}` : clientName;
-          const tooltip = displayName;
-          html += `<td colspan="${span}" class="day-cell" style="padding:3px">
-            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(tooltip)}">${esc(displayName)}</span>
-          </td>`;
-          d = item.e + 1;
-        } else {
-          const tod = ymd(d) === today;
-          const we  = isWeekend(currentYear, currentMonth, d);
-          const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
-          html += `<td class="${cls}"></td>`;
-          d++;
+      // Répartir les items sur des lanes pour éviter les chevauchements
+      const lanes = []; // lanes[i] = tableau d'items affectés à la lane i
+      for (const item of coItems) {
+        let placed = false;
+        for (const lane of lanes) {
+          if (lane.every(it => it.e < item.s || it.s > item.e)) {
+            lane.push(item);
+            placed = true;
+            break;
+          }
         }
+        if (!placed) lanes.push([item]);
       }
-      html += `</tr>`;
+      if (!lanes.length) lanes.push([]);
+
+      const rowspan = lanes.length;
+
+      lanes.forEach((lane, laneIdx) => {
+        html += `<tr>`;
+
+        // Cellule société uniquement sur la première lane
+        if (laneIdx === 0) {
+          html += `<td class="col-company" rowspan="${rowspan}">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
+            ${esc(co.name)}
+          </td>`;
+        }
+
+        let d = 1;
+        while (d <= days) {
+          const item = lane.find(it => it.s <= d && it.e >= d);
+          if (item) {
+            const span = item.e - d + 1;
+            const cl = _clients.find(x => x.id === item.clientId);
+            const color = STATUS_COLORS[item.status] || '#999';
+            const clientName = cl ? cl.name : '?';
+            const displayName = item.label ? `${clientName} - ${item.label}` : clientName;
+            html += `<td colspan="${span}" class="day-cell" style="padding:3px">
+              <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${esc(displayName)}</span>
+            </td>`;
+            d = item.e + 1;
+          } else {
+            const tod = ymd(d) === today;
+            const we  = isWeekend(currentYear, currentMonth, d);
+            const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+            html += `<td class="${cls}"></td>`;
+            d++;
+          }
+        }
+        html += `</tr>`;
+      });
     }
     document.getElementById('planBody').innerHTML = html;
 
