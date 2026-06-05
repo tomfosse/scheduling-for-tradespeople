@@ -50,6 +50,12 @@ try { db.prepare("ALTER TABLE items ADD COLUMN label TEXT NOT NULL DEFAULT ''").
 try { db.prepare("ALTER TABLE items ADD COLUMN description TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT 'devis_signe'").run(); } catch {}
 
+// Migrations clients : phone, email, address, notes
+try { db.prepare("ALTER TABLE clients ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN email TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN address TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN notes TEXT NOT NULL DEFAULT ''").run(); } catch {}
+
 // Seed default admin user if no users exist
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
 if (!userCount) {

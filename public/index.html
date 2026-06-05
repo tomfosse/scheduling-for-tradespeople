@@ -142,10 +142,11 @@
           const span  = item.e - d + 1;
           const cl    = _clients.find(x => x.id === item.clientId);
           const color = STATUS_COLORS[item.status] || '#999';
-          const displayName = item.label || (cl ? cl.name : '?');
-          const tooltip = [item.label, cl?.name].filter(Boolean).join(' — ');
+          const clientName = cl ? cl.name : '?';
+          const displayName = item.label ? `${clientName} - ${item.label}` : clientName;
+          const tooltip = displayName;
           html += `<td colspan="${span}" class="day-cell" style="padding:3px">
-            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem" data-id="${item.id}" title="${esc(tooltip)}">${esc(displayName)}</span>
+            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(tooltip)}">${esc(displayName)}</span>
           </td>`;
           d = item.e + 1;
         } else {
