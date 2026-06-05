@@ -136,36 +136,52 @@
     document.getElementById('ficheTitle').innerHTML =
       `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
 
+    // Onglet Infos
     let rows = '';
-    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
-    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
-    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
-    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:10px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
+    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
+    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
+    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:10px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+    const infosPanel = rows
+      ? `<table style="font-size:.9rem">${rows}</table>`
+      : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
-    let missionsHtml = `<div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
-      <strong style="font-size:.9rem">Missions (${missions.length})</strong>`;
-
+    // Onglet Historique
+    let histPanel = '';
     if (missions.length) {
-      missionsHtml += `<table class="list-table" style="margin-top:8px">
+      histPanel = `<table class="list-table">
         <thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
       for (const it of missions.sort((a,b) => b.start.localeCompare(a.start))) {
         const sc = STATUS_COLORS[it.status] || '#999';
         const sl = STATUS_LABELS[it.status] || it.status;
-        missionsHtml += `<tr>
+        histPanel += `<tr>
           <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
           <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
           <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
           <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
         </tr>`;
       }
-      missionsHtml += '</tbody></table>';
+      histPanel += '</tbody></table>';
     } else {
-      missionsHtml += '<p style="color:var(--muted);margin-top:8px;font-size:.9rem">Aucune mission pour ce client.</p>';
+      histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucune mission pour ce client.</p>`;
     }
-    missionsHtml += '</div>';
 
-    document.getElementById('ficheBody').innerHTML =
-      `<table style="font-size:.9rem;margin-top:12px">${rows}</table>${missionsHtml}`;
+    document.getElementById('ficheBody').innerHTML = `
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="infos">Infos</button>
+        <button class="tab-btn" data-tab="historique">Historique (${missions.length})</button>
+      </div>
+      <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
+      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>`;
+
+    document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('ficheBody').querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`fiche-tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
 
     document.getElementById('ficheModal').classList.add('open');
   }
