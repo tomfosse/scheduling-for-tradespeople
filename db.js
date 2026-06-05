@@ -45,6 +45,11 @@ try {
   db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0').run();
 } catch {}
 
+// Migrations items : label, description, status
+try { db.prepare("ALTER TABLE items ADD COLUMN label TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN description TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT 'devis_signe'").run(); } catch {}
+
 // Seed default admin user if no users exist
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
 if (!userCount) {
