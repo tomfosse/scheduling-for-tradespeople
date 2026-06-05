@@ -215,26 +215,26 @@ app.get('/api/items', (req, res) => {
 });
 
 app.post('/api/items', (req, res) => {
-  const { companyId, clientId, start, end, notes = '' } = req.body;
+  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
   const id = uid();
-  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, companyId, clientId, start, end, notes.trim());
+  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status);
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
 app.put('/api/items/:id', (req, res) => {
-  const { companyId, clientId, start, end, notes = '' } = req.body;
+  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
-  const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=? WHERE id=?')
-    .run(companyId, clientId, start, end, notes.trim(), req.params.id);
+  const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=? WHERE id=?')
+    .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });

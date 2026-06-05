@@ -55,6 +55,9 @@
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
+  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
+  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+
   const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   const DAYS_FR   = ['D','L','M','M','J','V','S'];
 
@@ -130,10 +133,11 @@
         if (item) {
           const span  = item.e - d + 1;
           const cl    = _clients.find(x => x.id === item.clientId);
-          const color = cl ? cl.color : '#999';
-          const name  = cl ? cl.name : '?';
+          const color = STATUS_COLORS[item.status] || '#999';
+          const displayName = item.label || (cl ? cl.name : '?');
+          const tooltip = [item.label, cl?.name].filter(Boolean).join(' — ');
           html += `<td colspan="${span}" class="day-cell" style="padding:3px">
-            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem" data-id="${item.id}" title="${esc(name)}">${esc(name)}</span>
+            <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem" data-id="${item.id}" title="${esc(tooltip)}">${esc(displayName)}</span>
           </td>`;
           d = item.e + 1;
         } else {
@@ -154,10 +158,9 @@
   }
 
   function renderLegend() {
-    if (!_clients.length) { document.getElementById('legend').innerHTML = ''; return; }
-    let html = '<strong style="align-self:center;font-size:.85rem">Clients :</strong>';
-    for (const cl of _clients) {
-      html += `<div class="legend-item"><span class="legend-dot" style="background:${cl.color}"></span>${esc(cl.name)}</div>`;
+    let html = '<strong style="align-self:center;font-size:.85rem">États :</strong>';
+    for (const [key, label] of Object.entries(STATUS_LABELS)) {
+      html += `<div class="legend-item"><span class="legend-dot" style="background:${STATUS_COLORS[key]}"></span>${label}</div>`;
     }
     document.getElementById('legend').innerHTML = html;
   }
@@ -171,16 +174,21 @@
     const co = _companies.find(c => c.id === item.companyId);
     const cl = _clients.find(x => x.id === item.clientId);
 
-    document.getElementById('modalTitle').textContent = (co?.name || '?') + ' - ' + (cl?.name || '?');
+    const statusColor = STATUS_COLORS[item.status] || '#999';
+    const statusLabel = STATUS_LABELS[item.status] || item.status;
+    document.getElementById('modalTitle').textContent = item.label || ((co?.name || '?') + ' — ' + (cl?.name || '?'));
     document.getElementById('modalBody').innerHTML = `
       <table style="font-size:.9rem;line-height:2">
-        <tr><td style="color:var(--muted);padding-right:12px">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
-        <tr><td style="color:var(--muted)">Client</td><td>
-          <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl?.color||'#999'};margin-right:4px;vertical-align:middle"></span>
-          <strong>${esc(cl?.name||'?')}</strong></td></tr>
+        ${item.label ? `<tr><td style="color:var(--muted);padding-right:12px">Nom</td><td><strong>${esc(item.label)}</strong></td></tr>` : ''}
+        <tr><td style="color:var(--muted);padding-right:12px">État</td><td>
+          <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${statusColor};margin-right:4px;vertical-align:middle"></span>
+          <strong>${esc(statusLabel)}</strong></td></tr>
+        <tr><td style="color:var(--muted)">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
+        <tr><td style="color:var(--muted)">Client</td><td>${esc(cl?.name||'?')}</td></tr>
         <tr><td style="color:var(--muted)">Début</td><td>${item.start}</td></tr>
         <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
-        ${item.notes ? `<tr><td style="color:var(--muted)">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
+        ${item.description ? `<tr><td style="color:var(--muted);vertical-align:top">Description</td><td>${esc(item.description)}</td></tr>` : ''}
+        ${item.notes ? `<tr><td style="color:var(--muted);vertical-align:top">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
       </table>`;
 
     activeItemId = itemId;

@@ -61,6 +61,25 @@
           </div>
 
           <div class="field">
+            <label>Nom du chantier</label>
+            <input type="text" id="label" placeholder="Ex : Rénovation salle de bain…">
+          </div>
+
+          <div class="field">
+            <label>État *</label>
+            <select id="status">
+              <option value="devis_signe">Devis signé</option>
+              <option value="chantier_en_cours">Chantier en cours</option>
+              <option value="chantier_termine">Chantier terminé</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Description</label>
+            <textarea id="description" placeholder="Détails du chantier…"></textarea>
+          </div>
+
+          <div class="field">
             <label>Notes</label>
             <textarea id="notes" placeholder="Informations complémentaires, remarques…"></textarea>
           </div>
@@ -217,15 +236,21 @@
     }
 
     const item = {
-      companyId: document.getElementById('companyId').value,
-      clientId:  document.getElementById('clientId').value,
+      companyId:   document.getElementById('companyId').value,
+      clientId:    document.getElementById('clientId').value,
       start, end,
-      notes: document.getElementById('notes').value.trim(),
+      label:       document.getElementById('label').value.trim(),
+      description: document.getElementById('description').value.trim(),
+      status:      document.getElementById('status').value,
+      notes:       document.getElementById('notes').value.trim(),
     };
 
     try {
       await DB.saveItem(item);
       showAlert('Élément ajouté au planning avec succès !');
+      document.getElementById('label').value = '';
+      document.getElementById('description').value = '';
+      document.getElementById('status').value = 'devis_signe';
       document.getElementById('notes').value = '';
       setDefaultDates();
       updatePreview();
