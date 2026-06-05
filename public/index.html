@@ -45,6 +45,14 @@
   <div class="modal">
     <h3 id="modalTitle">Détail</h3>
     <div id="modalBody"></div>
+    <div style="margin-top:16px;display:flex;align-items:center;gap:8px">
+      <select id="modalStatus" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:.9rem">
+        <option value="devis_signe">Devis signé</option>
+        <option value="chantier_en_cours">Chantier en cours</option>
+        <option value="chantier_termine">Chantier terminé</option>
+      </select>
+      <button class="btn btn-success btn-sm" id="modalSaveStatus">Mettre à jour</button>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-danger btn-sm" id="modalDelete">Supprimer</button>
       <button class="btn btn-ghost btn-sm" id="modalClose">Fermer</button>
@@ -192,6 +200,7 @@
       </table>`;
 
     activeItemId = itemId;
+    document.getElementById('modalStatus').value = item.status || 'devis_signe';
     document.getElementById('detailModal').classList.add('open');
   }
 
@@ -201,6 +210,14 @@
   document.getElementById('detailModal').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
   });
+  document.getElementById('modalSaveStatus').addEventListener('click', async () => {
+    if (!activeItemId) return;
+    const status = document.getElementById('modalStatus').value;
+    await DB.updateItemStatus(activeItemId, status);
+    document.getElementById('detailModal').classList.remove('open');
+    await render();
+  });
+
   document.getElementById('modalDelete').addEventListener('click', async () => {
     if (!activeItemId) return;
     if (!confirm('Supprimer cet élément du planning ?')) return;
