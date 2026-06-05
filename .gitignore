@@ -2,4 +2,3 @@ node_modules/
 planner.db
 planner.db-shm
 planner.db-wal
-backups/
