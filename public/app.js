@@ -32,9 +32,13 @@ const DB = {
   saveClient:   (c) => c.id ? API.put(`/api/clients/${c.id}`, c) : API.post('/api/clients', c),
   deleteClient: (id) => API.del(`/api/clients/${id}`),
 
-  getItems:     () => API.get('/api/items'),
-  saveItem:     (i) => i.id ? API.put(`/api/items/${i.id}`, i) : API.post('/api/items', i),
-  deleteItem:   (id) => API.del(`/api/items/${id}`),
+  getItems:       () => API.get('/api/items'),
+  saveItem:       (i) => i.id ? API.put(`/api/items/${i.id}`, i) : API.post('/api/items', i),
+  updateItemStatus:(id, status) => {
+    return fetch(`/api/items/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+      .then(r => r.json());
+  },
+  deleteItem:     (id) => API.del(`/api/items/${id}`),
 
   getUsers:     () => API.get('/api/users'),
   createUser:   (u) => API.post('/api/users', u),

@@ -4,6 +4,8 @@ const bcrypt   = require('bcryptjs');
 const db       = require('./db');
 const path     = require('path');
 const crypto   = require('crypto');
+const fs       = require('fs');
+const cron     = require('node-cron');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -240,9 +242,61 @@ app.put('/api/items/:id', (req, res) => {
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
+app.patch('/api/items/:id/status', (req, res) => {
+  const { status } = req.body;
+  const valid = ['devis_signe', 'chantier_en_cours', 'chantier_termine'];
+  if (!valid.includes(status)) return res.status(400).json({ error: 'Statut invalide.' });
+  const info = db.prepare('UPDATE items SET status=? WHERE id=?').run(status, req.params.id);
+  if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  res.json({ ok: true });
+});
+
 app.delete('/api/items/:id', (req, res) => {
   const info = db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  res.json({ ok: true });
+});
+
+// ── Backup automatique ───────────────────────────────────────────
+
+const BACKUP_DIR  = path.join(__dirname, 'backups');
+const DB_PATH     = path.join(__dirname, 'planner.db');
+const BACKUP_KEEP = 30; // jours à conserver
+
+function runBackup() {
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
+    fs.copyFileSync(DB_PATH, dest);
+    console.log(`[backup] ${dest}`);
+
+    // Supprimer les backups plus anciens que BACKUP_KEEP jours
+    const cutoff = Date.now() - BACKUP_KEEP * 24 * 60 * 60 * 1000;
+    for (const f of fs.readdirSync(BACKUP_DIR)) {
+      const fp = path.join(BACKUP_DIR, f);
+      if (fs.statSync(fp).mtimeMs < cutoff) { fs.unlinkSync(fp); console.log(`[backup] supprimé ${f}`); }
+    }
+  } catch (e) {
+    console.error('[backup] erreur :', e.message);
+  }
+}
+
+// Tous les jours à 03h00
+cron.schedule('0 3 * * *', runBackup, { timezone: 'Europe/Paris' });
+
+// API admin : liste + déclenchement manuel
+app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
+  if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
+  const files = fs.readdirSync(BACKUP_DIR)
+    .filter(f => f.endsWith('.db'))
+    .sort().reverse()
+    .map(f => ({ name: f, size: fs.statSync(path.join(BACKUP_DIR, f)).size }));
+  res.json(files);
+});
+
+app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
+  runBackup();
   res.json({ ok: true });
 });
 
