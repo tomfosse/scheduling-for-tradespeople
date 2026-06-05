@@ -187,18 +187,19 @@ app.get('/api/clients', (req, res) => {
 });
 
 app.post('/api/clients', (req, res) => {
-  const { name } = req.body;
+  const { name, phone = '', email = '', address = '', notes = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color) VALUES (?, ?, ?)').run(id, name.trim(), randomColor());
+  db.prepare('INSERT INTO clients (id, name, color, phone, email, address, notes) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), randomColor(), phone.trim(), email.trim(), address.trim(), notes.trim());
   res.status(201).json(db.prepare('SELECT * FROM clients WHERE id = ?').get(id));
 });
 
 app.put('/api/clients/:id', (req, res) => {
-  const { name } = req.body;
+  const { name, phone = '', email = '', address = '', notes = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=? WHERE id=?')
-    .run(name.trim(), req.params.id);
+  const info = db.prepare('UPDATE clients SET name=?, phone=?, email=?, address=?, notes=? WHERE id=?')
+    .run(name.trim(), phone.trim(), email.trim(), address.trim(), notes.trim(), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   res.json(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id));
 });

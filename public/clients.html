@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Clients - Assist Renov</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
 </head>
 <body>
 
@@ -34,6 +33,22 @@
             <label>Prénom / Nom *</label>
             <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
           </div>
+          <div class="field">
+            <label>Téléphone</label>
+            <input type="tel" id="phone" placeholder="06 00 00 00 00">
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="email" placeholder="client@example.com">
+          </div>
+          <div class="field">
+            <label>Adresse</label>
+            <input type="text" id="address" placeholder="Adresse du client">
+          </div>
+          <div class="field">
+            <label>Notes</label>
+            <textarea id="notes" placeholder="Informations complémentaires…"></textarea>
+          </div>
         </div>
         <div class="form-actions">
           <button type="submit" class="btn btn-success" id="submitBtn">Enregistrer</button>
@@ -53,10 +68,24 @@
   </div>
 </main>
 
+<!-- Fiche client modal -->
+<div class="modal-overlay" id="ficheModal">
+  <div class="modal" style="max-width:520px">
+    <h3 id="ficheTitle">Fiche client</h3>
+    <div id="ficheBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" id="ficheClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
   let _clients = [], _items = [];
+
+  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé' };
+  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -83,9 +112,13 @@
       const count = _items.filter(i => i.clientId === cl.id).length;
       html += `<tr>
         <td><span class="color-chip" style="background:${cl.color}"></span></td>
-        <td><strong>${esc(cl.name)}</strong></td>
+        <td>
+          <strong>${esc(cl.name)}</strong>
+          ${cl.phone ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(cl.phone)}</span>` : ''}
+        </td>
         <td>${count} mission${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
+          <button class="btn btn-ghost btn-sm" onclick="openFiche('${cl.id}')">Fiche</button>
           <button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
           <button class="btn btn-danger btn-sm" onclick="deleteClient('${cl.id}')">Supprimer</button>
         </td>
@@ -95,12 +128,63 @@
     document.getElementById('listContainer').innerHTML = html;
   }
 
+  function openFiche(id) {
+    const cl = _clients.find(x => x.id === id);
+    if (!cl) return;
+    const missions = _items.filter(i => i.clientId === id);
+
+    document.getElementById('ficheTitle').innerHTML =
+      `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
+
+    let rows = '';
+    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
+    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
+    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
+    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+
+    let missionsHtml = `<div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <strong style="font-size:.9rem">Missions (${missions.length})</strong>`;
+
+    if (missions.length) {
+      missionsHtml += `<table class="list-table" style="margin-top:8px">
+        <thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
+      for (const it of missions.sort((a,b) => b.start.localeCompare(a.start))) {
+        const sc = STATUS_COLORS[it.status] || '#999';
+        const sl = STATUS_LABELS[it.status] || it.status;
+        missionsHtml += `<tr>
+          <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
+        </tr>`;
+      }
+      missionsHtml += '</tbody></table>';
+    } else {
+      missionsHtml += '<p style="color:var(--muted);margin-top:8px;font-size:.9rem">Aucune mission pour ce client.</p>';
+    }
+    missionsHtml += '</div>';
+
+    document.getElementById('ficheBody').innerHTML =
+      `<table style="font-size:.9rem;margin-top:12px">${rows}</table>${missionsHtml}`;
+
+    document.getElementById('ficheModal').classList.add('open');
+  }
+
+  document.getElementById('ficheClose').onclick = () =>
+    document.getElementById('ficheModal').classList.remove('open');
+  document.getElementById('ficheModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
   function editClient(id) {
     const cl = _clients.find(x => x.id === id);
     if (!cl) return;
-    document.getElementById('editId').value = cl.id;
-    document.getElementById('name').value   = cl.name;
-    
+    document.getElementById('editId').value   = cl.id;
+    document.getElementById('name').value     = cl.name;
+    document.getElementById('phone').value    = cl.phone || '';
+    document.getElementById('email').value    = cl.email || '';
+    document.getElementById('address').value  = cl.address || '';
+    document.getElementById('notes').value    = cl.notes || '';
     document.getElementById('formTitle').textContent = 'Modifier le client';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
@@ -121,7 +205,6 @@
   function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
-    
     document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -133,9 +216,12 @@
     e.preventDefault();
     const id = document.getElementById('editId').value;
     const cl = {
-      id:    id || undefined,
-      name:  document.getElementById('name').value.trim(),
-
+      id:      id || undefined,
+      name:    document.getElementById('name').value.trim(),
+      phone:   document.getElementById('phone').value.trim(),
+      email:   document.getElementById('email').value.trim(),
+      address: document.getElementById('address').value.trim(),
+      notes:   document.getElementById('notes').value.trim(),
     };
     try {
       await DB.saveClient(cl);
