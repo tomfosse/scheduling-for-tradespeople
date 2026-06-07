@@ -45,18 +45,67 @@
   <div class="modal">
     <h3 id="modalTitle">Détail</h3>
     <div id="modalBody"></div>
-    <div style="margin-top:16px;display:flex;align-items:center;gap:8px">
-      <select id="modalStatus" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:.9rem">
-        <option value="devis_signe">Devis signé</option>
-        <option value="chantier_en_cours">Chantier en cours</option>
-        <option value="chantier_termine">Chantier terminé</option>
-      </select>
-      <button class="btn btn-success btn-sm" id="modalSaveStatus">Mettre à jour</button>
-    </div>
     <div class="modal-actions">
-      <button class="btn btn-danger btn-sm" id="modalDelete">Supprimer</button>
+      <button class="btn btn-danger btn-sm" id="modalDelete" style="margin-right:auto">Supprimer</button>
+      <button class="btn btn-primary btn-sm" id="modalEdit">Modifier</button>
       <button class="btn btn-ghost btn-sm" id="modalClose">Fermer</button>
     </div>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modal-overlay" id="editModal" style="z-index:1050">
+  <div class="modal" style="max-width:560px">
+    <h3>Modifier l'élément</h3>
+    <div class="alert" id="editAlert"></div>
+    <form id="editForm">
+      <div class="form-grid single" style="margin-top:8px">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="field">
+            <label>Société *</label>
+            <select id="editCompanyId" required></select>
+          </div>
+          <div class="field">
+            <label>Client *</label>
+            <select id="editClientId" required></select>
+          </div>
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="field">
+            <label>Date de début *</label>
+            <input type="date" id="editStart" required>
+          </div>
+          <div class="field">
+            <label>Date de fin *</label>
+            <input type="date" id="editEnd" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Nom du chantier</label>
+          <input type="text" id="editLabel" placeholder="Ex : Rénovation salle de bain…">
+        </div>
+        <div class="field">
+          <label>État</label>
+          <select id="editStatus">
+            <option value="devis_signe">Devis signé</option>
+            <option value="chantier_en_cours">Chantier en cours</option>
+            <option value="chantier_termine">Chantier terminé</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <textarea id="editDescription" placeholder="Détails du chantier…"></textarea>
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <textarea id="editNotes" placeholder="Informations complémentaires…"></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-success">Enregistrer</button>
+        <button type="button" class="btn btn-ghost" id="editCancel">Annuler</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -83,8 +132,11 @@
   let currentYear  = new Date().getFullYear();
   let currentMonth = new Date().getMonth();
 
-  // Cache data loaded once per render
   let _companies = [], _clients = [], _items = [];
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
 
   async function render() {
     [_companies, _clients, _items] = await Promise.all([
@@ -140,8 +192,7 @@
         }))
         .sort((a, b) => a.s - b.s);
 
-      // Répartir les items sur des lanes pour éviter les chevauchements
-      const lanes = []; // lanes[i] = tableau d'items affectés à la lane i
+      const lanes = [];
       for (const item of coItems) {
         let placed = false;
         for (const lane of lanes) {
@@ -160,7 +211,6 @@
       lanes.forEach((lane, laneIdx) => {
         html += `<tr>`;
 
-        // Cellule société uniquement sur la première lane
         if (laneIdx === 0) {
           html += `<td class="col-company" rowspan="${rowspan}">
             <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
@@ -200,14 +250,14 @@
   }
 
   function renderLegend() {
-    let html = '<strong style="align-self:center;font-size:.85rem">États :</strong>';
+    let html = '<strong style="align-self:center;font-size:.85rem">États (automatiques) :</strong>';
     for (const [key, label] of Object.entries(STATUS_LABELS)) {
       html += `<div class="legend-item"><span class="legend-dot" style="background:${STATUS_COLORS[key]}"></span>${label}</div>`;
     }
     document.getElementById('legend').innerHTML = html;
   }
 
-  // ── Modal ──
+  // ── Modal détail ──────────────────────────────────────────────────
   let activeItemId = null;
 
   function openDetail(itemId) {
@@ -234,11 +284,93 @@
       </table>`;
 
     activeItemId = itemId;
-    document.getElementById('modalStatus').value = item.status || 'devis_signe';
+
+    const isViewer = window._userRole === 'viewer';
+    document.getElementById('modalDelete').style.display = isViewer ? 'none' : '';
+    document.getElementById('modalEdit').style.display   = isViewer ? 'none' : '';
+
     document.getElementById('detailModal').classList.add('open');
   }
 
-  // ── Fiche client ──
+  // ── Modal édition ─────────────────────────────────────────────────
+
+  function openEditModal(itemId) {
+    const item = _items.find(i => i.id === itemId);
+    if (!item) return;
+
+    const cSel  = document.getElementById('editCompanyId');
+    const clSel = document.getElementById('editClientId');
+
+    cSel.innerHTML = '';
+    for (const co of _companies) {
+      const opt = new Option(co.name, co.id, false, co.id === item.companyId);
+      cSel.appendChild(opt);
+    }
+
+    clSel.innerHTML = '';
+    for (const cl of _clients) {
+      const opt = new Option(cl.name, cl.id, false, cl.id === item.clientId);
+      clSel.appendChild(opt);
+    }
+
+    document.getElementById('editStart').value       = item.start;
+    document.getElementById('editEnd').value         = item.end;
+    document.getElementById('editLabel').value       = item.label || '';
+    document.getElementById('editStatus').value      = item.status || 'devis_signe';
+    document.getElementById('editDescription').value = item.description || '';
+    document.getElementById('editNotes').value       = item.notes || '';
+    document.getElementById('editAlert').className   = 'alert';
+
+    document.getElementById('detailModal').classList.remove('open');
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  document.getElementById('editCancel').addEventListener('click', () => {
+    document.getElementById('editModal').classList.remove('open');
+  });
+
+  document.getElementById('editForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!activeItemId) return;
+
+    const start = document.getElementById('editStart').value;
+    const end   = document.getElementById('editEnd').value;
+
+    if (end < start) {
+      const al = document.getElementById('editAlert');
+      al.textContent = 'La date de fin doit être après la date de début.';
+      al.className = 'alert alert-error show';
+      return;
+    }
+
+    const item = {
+      id:          activeItemId,
+      companyId:   document.getElementById('editCompanyId').value,
+      clientId:    document.getElementById('editClientId').value,
+      start, end,
+      label:       document.getElementById('editLabel').value.trim(),
+      status:      document.getElementById('editStatus').value,
+      description: document.getElementById('editDescription').value.trim(),
+      notes:       document.getElementById('editNotes').value.trim(),
+    };
+
+    try {
+      await DB.saveItem(item);
+      document.getElementById('editModal').classList.remove('open');
+      await render();
+    } catch(err) {
+      const al = document.getElementById('editAlert');
+      al.textContent = err.message;
+      al.className = 'alert alert-error show';
+    }
+  });
+
+  document.getElementById('modalEdit').addEventListener('click', () => {
+    if (activeItemId) openEditModal(activeItemId);
+  });
+
+  // ── Fiche client ──────────────────────────────────────────────────
+
   function openFiche(clientId) {
     const cl = _clients.find(x => x.id === clientId);
     if (!cl) return;
@@ -247,17 +379,24 @@
     document.getElementById('ficheTitle').innerHTML =
       `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
 
-    // Onglet Infos
     let rows = '';
-    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:10px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
-    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
-    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
-    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:10px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+    if (cl.phones && cl.phones.length) {
+      cl.phones.forEach((p, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+      });
+    }
+    if (cl.emails && cl.emails.length) {
+      cl.emails.forEach((em, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Email':''}</td><td><a href="mailto:${esc(em)}">${esc(em)}</a></td></tr>`;
+      });
+    }
+    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
+    if (cl.revenue) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">CA</td><td><strong style="color:var(--success)">${formatRevenue(cl.revenue)}</strong></td></tr>`;
+    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
     const infosPanel = rows
       ? `<table style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
-    // Onglet Historique
     let histPanel = '';
     if (missions.length) {
       histPanel = `<table class="list-table">
@@ -303,18 +442,10 @@
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
   });
 
-  document.getElementById('modalClose').addEventListener('click', () => {
-    document.getElementById('detailModal').classList.remove('open');
-  });
+  document.getElementById('modalClose').addEventListener('click', () =>
+    document.getElementById('detailModal').classList.remove('open'));
   document.getElementById('detailModal').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
-  });
-  document.getElementById('modalSaveStatus').addEventListener('click', async () => {
-    if (!activeItemId) return;
-    const status = document.getElementById('modalStatus').value;
-    await DB.updateItemStatus(activeItemId, status);
-    document.getElementById('detailModal').classList.remove('open');
-    await render();
   });
 
   document.getElementById('modalDelete').addEventListener('click', async () => {
@@ -338,10 +469,6 @@
     currentMonth = new Date().getMonth();
     await render();
   });
-
-  function esc(s) {
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
 
   render();
 </script>

@@ -20,6 +20,13 @@
 <main>
   <h1>Gestion des utilisateurs</h1>
 
+  <div style="margin-bottom:20px;padding:16px;background:#eef4ff;border:1px solid #bcd;border-radius:8px;font-size:.9rem">
+    <strong>Rôles disponibles :</strong>
+    <span style="margin-left:12px">⭐ <strong>Admin</strong> — accès complet + gestion des utilisateurs</span>
+    <span style="margin-left:12px">✏️ <strong>Modifier</strong> — peut créer / modifier / supprimer les données</span>
+    <span style="margin-left:12px">👁 <strong>Lecteur</strong> — consultation uniquement, aucune modification</span>
+  </div>
+
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
 
     <!-- Form -->
@@ -39,10 +46,12 @@
             <input type="password" id="password" placeholder="••••••••" autocomplete="new-password">
           </div>
           <div class="field">
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500">
-              <input type="checkbox" id="isAdmin" style="width:16px;height:16px">
-              Administrateur (peut gérer les utilisateurs)
-            </label>
+            <label>Rôle</label>
+            <select id="role">
+              <option value="modifier">✏️ Modifier — peut créer / éditer / supprimer</option>
+              <option value="viewer">👁 Lecteur — consultation uniquement</option>
+              <option value="admin">⭐ Admin — accès complet</option>
+            </select>
           </div>
         </div>
         <div class="form-actions">
@@ -67,7 +76,10 @@
 <script src="auth.js"></script>
 <script>
   let _users = [];
-  let _meId  = null;
+  let _me    = null;
+
+  const ROLE_LABELS = { admin: '⭐ Admin', modifier: '✏️ Modifier', viewer: '👁 Lecteur' };
+  const ROLE_COLORS = { admin: '#dbeafe:#1d4ed8', modifier: '#dcfce7:#166534', viewer: '#f1f5f9:#64748b' };
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -81,9 +93,7 @@
   }
 
   async function renderList() {
-    _users = await DB.getUsers();
-    const me = await fetch('/api/me').then(r => r.json());
-    _meId = me.id;
+    [_users, _me] = await Promise.all([DB.getUsers(), DB.getMe()]);
 
     if (!_users.length) {
       document.getElementById('listContainer').innerHTML =
@@ -91,14 +101,21 @@
       return;
     }
 
+    const roleStyle = {
+      admin:    'background:#dbeafe;color:#1d4ed8',
+      modifier: 'background:#dcfce7;color:#166534',
+      viewer:   'background:#f1f5f9;color:#64748b',
+    };
+
     let html = '<table class="list-table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th></th></tr></thead><tbody>';
     for (const u of _users) {
-      const isMe = u.id === _meId;
+      const isMe = u.username === _me.username;
+      const rs   = roleStyle[u.role] || roleStyle.modifier;
       html += `<tr>
         <td><strong>${esc(u.username)}</strong> ${isMe ? '<span style="color:var(--muted);font-size:.8rem">(vous)</span>' : ''}</td>
         <td>
-          <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:.8rem;font-weight:600;background:${u.isAdmin ? '#dbeafe' : '#f1f5f9'};color:${u.isAdmin ? '#1d4ed8' : '#64748b'}">
-            ${u.isAdmin ? '⭐ Admin' : '👤 Utilisateur'}
+          <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600;${rs}">
+            ${ROLE_LABELS[u.role] || u.role}
           </span>
         </td>
         <td style="white-space:nowrap">
@@ -114,10 +131,10 @@
   function editUser(id) {
     const u = _users.find(x => x.id === id);
     if (!u) return;
-    document.getElementById('editId').value    = u.id;
-    document.getElementById('username').value  = u.username;
-    document.getElementById('password').value  = '';
-    document.getElementById('isAdmin').checked = u.isAdmin;
+    document.getElementById('editId').value   = u.id;
+    document.getElementById('username').value = u.username;
+    document.getElementById('password').value = '';
+    document.getElementById('role').value     = u.role || 'modifier';
     document.getElementById('formTitle').textContent  = 'Modifier l\'utilisateur';
     document.getElementById('submitBtn').textContent  = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
@@ -140,6 +157,7 @@
   function resetForm() {
     document.getElementById('userForm').reset();
     document.getElementById('editId').value = '';
+    document.getElementById('role').value   = 'modifier';
     document.getElementById('formTitle').textContent  = 'Ajouter un utilisateur';
     document.getElementById('submitBtn').textContent  = 'Créer l\'utilisateur';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -154,16 +172,16 @@
     const id       = document.getElementById('editId').value;
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
-    const isAdmin  = document.getElementById('isAdmin').checked;
+    const role     = document.getElementById('role').value;
 
     if (!id && !password) return showAlert('Le mot de passe est requis pour un nouvel utilisateur.', 'error');
 
     try {
       if (id) {
-        await DB.updateUser(id, { username, password: password || undefined, isAdmin });
+        await DB.updateUser(id, { username, password: password || undefined, role });
         showAlert('Utilisateur mis à jour.');
       } else {
-        await DB.createUser({ username, password, isAdmin });
+        await DB.createUser({ username, password, role });
         showAlert('Utilisateur créé avec succès.');
       }
       resetForm();
