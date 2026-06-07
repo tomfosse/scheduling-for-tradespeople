@@ -322,13 +322,144 @@ function getMailTransport() {
   });
 }
 
+// ── Formatage date française ──────────────────────────────────────
+
+const JOURS_FR  = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const MOIS_FR   = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+
+function formatDateFR(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return `${JOURS_FR[date.getDay()]} ${d} ${MOIS_FR[m - 1]} ${y}`;
+}
+
+// ── Email HTML ─────────────────────────────────────────────────────
+
+function buildReminderEmail(item, daysBefore) {
+  const label      = item.label || 'Sans nom';
+  const dateFR     = formatDateFR(item.start);
+  const clientPhones = parseArr(item.client_phones);
+  const clientEmails = parseArr(item.client_emails);
+
+  let clientContact = '';
+  if (clientPhones.length) {
+    clientContact += clientPhones.map(p => `<a href="tel:${p}" style="color:#3498db">${p}</a>`).join(' &nbsp;·&nbsp; ');
+  }
+  if (clientEmails.length) {
+    if (clientContact) clientContact += '<br>';
+    clientContact += clientEmails.map(e => `<a href="mailto:${e}" style="color:#3498db">${e}</a>`).join(' &nbsp;·&nbsp; ');
+  }
+
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  const hasFavicon  = fs.existsSync(faviconPath);
+
+  const logoHtml = hasFavicon
+    ? `<img src="cid:favicon" alt="Assist Renov" style="width:40px;height:40px;border-radius:8px;vertical-align:middle;margin-right:10px">`
+    : '';
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+
+        <!-- Header -->
+        <tr>
+          <td style="background:#2c3e50;padding:20px 28px">
+            <span style="color:#fff;font-size:1.15rem;font-weight:700">${logoHtml}Assist Renov</span>
+          </td>
+        </tr>
+
+        <!-- Banner -->
+        <tr>
+          <td style="background:#3498db;padding:10px 28px">
+            <span style="color:#fff;font-size:.9rem;font-weight:600">
+              Rappel chantier — dans ${daysBefore} jour${daysBefore > 1 ? 's' : ''}
+            </span>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding:28px 28px 8px">
+            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+            <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+              Le chantier <strong>${label}</strong> démarre dans
+              <strong>${daysBefore} jour${daysBefore > 1 ? 's' : ''}</strong> :
+            </p>
+
+            <table width="100%" cellpadding="0" cellspacing="0"
+                   style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+              <tr>
+                <td style="padding:16px 20px">
+                  <table width="100%" cellpadding="0" cellspacing="6">
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;width:120px;padding-bottom:8px">Date</td>
+                      <td style="font-size:1rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${dateFR}</td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Société</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${item.company_name || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">
+                        ${item.client_name || '—'}
+                        ${clientContact ? `<br><span style="font-size:.85rem">${clientContact}</span>` : ''}
+                      </td>
+                    </tr>
+                    ${item.description ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
+                      <td style="font-size:.9rem;color:#2c3e50;padding-bottom:8px">${item.description}</td>
+                    </tr>` : ''}
+                    ${item.notes ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top">Notes</td>
+                      <td style="font-size:.9rem;color:#2c3e50">${item.notes}</td>
+                    </tr>` : ''}
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+          </td>
+        </tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const attachments = [];
+  if (hasFavicon) {
+    attachments.push({
+      filename: 'favicon.png',
+      path: faviconPath,
+      cid: 'favicon',
+    });
+  }
+
+  return { html, attachments };
+}
+
 async function sendReminderForDays(transport, daysBefore, sentColumn) {
   const target = new Date();
   target.setDate(target.getDate() + daysBefore);
   const targetDate = target.toISOString().slice(0, 10);
 
   const items = db.prepare(`
-    SELECT i.*, c.name AS client_name,
+    SELECT i.*,
+           c.name AS client_name, c.phones AS client_phones, c.emails AS client_emails,
            co.name AS company_name, co.emails AS company_emails
     FROM items i
     LEFT JOIN clients c    ON c.id  = i.client_id
@@ -336,12 +467,12 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     WHERE i.start = ? AND i.${sentColumn} = 0 AND i.status != 'chantier_termine'
   `).all(targetDate);
 
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const fromEmail   = process.env.SMTP_USER || '';
+  const from        = `"Assist Renov" <${fromEmail}>`;
 
   for (const item of items) {
     const emails = parseArr(item.company_emails);
     if (!emails.length) {
-      // Marquer comme envoyé quand même pour ne pas réessayer inutilement
       db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
       console.log(`[relances] Aucun email renseigné pour la société du chantier ${item.id}, ignoré.`);
       continue;
@@ -349,21 +480,10 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
 
     const label   = item.label || 'Sans nom';
     const subject = `Rappel chantier J-${daysBefore} : ${label} — ${item.company_name}`;
-    const text    = [
-      `Bonjour,`,
-      ``,
-      `Rappel : le chantier "${label}" démarre dans ${daysBefore} jour${daysBefore > 1 ? 's' : ''}, le ${item.start}.`,
-      ``,
-      `Client : ${item.client_name || '?'}`,
-      item.description ? `Description : ${item.description}` : null,
-      item.notes       ? `Notes : ${item.notes}` : null,
-      ``,
-      `Cordialement,`,
-      `Assist Pros`,
-    ].filter(l => l !== null).join('\n');
+    const { html, attachments } = buildReminderEmail(item, daysBefore);
 
     try {
-      await transport.sendMail({ from, to: emails.join(', '), subject, text });
+      await transport.sendMail({ from, to: emails.join(', '), subject, html, attachments });
       db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
       console.log(`[relances J-${daysBefore}] Envoyé à ${emails.join(', ')} (chantier ${item.id})`);
     } catch(e) {
