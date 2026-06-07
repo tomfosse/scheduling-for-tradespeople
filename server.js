@@ -425,6 +425,16 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+// Déclencher les relances manuellement (test)
+app.post('/api/reminders/run', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await sendReminders();
+    res.json({ ok: true, message: 'Relances traitées (voir logs serveur).' });
+  } catch(e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Start ──────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {
