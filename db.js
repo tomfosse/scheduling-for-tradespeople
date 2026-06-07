@@ -51,6 +51,8 @@ try { db.prepare("ALTER TABLE items ADD COLUMN label TEXT NOT NULL DEFAULT ''").
 try { db.prepare("ALTER TABLE items ADD COLUMN description TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT 'devis_signe'").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN reminder_5d_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN reminder_1d_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
 // ── Migrations clients ────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run(); } catch {}
