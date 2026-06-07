@@ -25,7 +25,7 @@
       <button class="btn btn-ghost btn-sm" id="nextMonth">&#8594;</button>
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
-    <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto">+ Ajouter un élément</a>
+    <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto" id="addItemBtn">+ Ajouter un élément</a>
   </div>
 
   <div class="card" style="padding:0">
@@ -469,6 +469,14 @@
     currentMonth = new Date().getMonth();
     await render();
   });
+
+  // Masquer le bouton d'ajout pour les lecteurs (auth.js peut ne pas avoir encore défini le rôle)
+  setTimeout(() => {
+    if (window._userRole === 'viewer') {
+      const btn = document.getElementById('addItemBtn');
+      if (btn) btn.style.display = 'none';
+    }
+  }, 150);
 
   render();
 </script>

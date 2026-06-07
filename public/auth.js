@@ -6,9 +6,26 @@
 
   window._userRole = role || (isAdmin ? 'admin' : 'modifier');
 
+  // Rediriger les lecteurs hors des pages d'édition
+  const VIEWER_ALLOWED = ['', 'index.html'];
+  if (window._userRole === 'viewer') {
+    const page = location.pathname.replace(/^\//, '') || 'index.html';
+    if (!VIEWER_ALLOWED.includes(page)) {
+      location.replace('/');
+      return;
+    }
+  }
+
   function injectNav() {
     const nav = document.querySelector('nav');
     if (!nav) return;
+
+    const isViewer = window._userRole === 'viewer';
+
+    // Masquer les liens non autorisés pour les lecteurs
+    if (isViewer) {
+      nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"]').forEach(a => a.remove());
+    }
 
     if (isAdmin) {
       const linkUsers = document.createElement('a');
@@ -19,10 +36,9 @@
       nav.appendChild(linkUsers);
     }
 
-    const ROLE_LABELS = { admin: '⭐ Admin', modifier: '✏️ Modifier', viewer: '👁 Lecteur' };
     const userEl = document.createElement('span');
     userEl.style.cssText = 'color:rgba(255,255,255,.6);font-size:.85rem;margin-left:8px';
-    userEl.textContent = username + ' · ' + (ROLE_LABELS[role] || role);
+    userEl.textContent = username;
 
     const btnPwd = document.createElement('button');
     btnPwd.textContent = '🔑';
