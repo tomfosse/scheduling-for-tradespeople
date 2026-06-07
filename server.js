@@ -321,52 +321,64 @@ function getMailTransport() {
   });
 }
 
+async function sendReminderForDays(transport, daysBefore, sentColumn) {
+  const target = new Date();
+  target.setDate(target.getDate() + daysBefore);
+  const targetDate = target.toISOString().slice(0, 10);
+
+  const items = db.prepare(`
+    SELECT i.*, c.name AS client_name,
+           co.name AS company_name, co.emails AS company_emails
+    FROM items i
+    LEFT JOIN clients c    ON c.id  = i.client_id
+    LEFT JOIN companies co ON co.id = i.company_id
+    WHERE i.start = ? AND i.${sentColumn} = 0 AND i.status != 'chantier_termine'
+  `).all(targetDate);
+
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+
+  for (const item of items) {
+    const emails = parseArr(item.company_emails);
+    if (!emails.length) {
+      // Marquer comme envoyé quand même pour ne pas réessayer inutilement
+      db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
+      console.log(`[relances] Aucun email renseigné pour la société du chantier ${item.id}, ignoré.`);
+      continue;
+    }
+
+    const label   = item.label || 'Sans nom';
+    const subject = `Rappel chantier J-${daysBefore} : ${label} — ${item.company_name}`;
+    const text    = [
+      `Bonjour,`,
+      ``,
+      `Rappel : le chantier "${label}" démarre dans ${daysBefore} jour${daysBefore > 1 ? 's' : ''}, le ${item.start}.`,
+      ``,
+      `Client : ${item.client_name || '?'}`,
+      item.description ? `Description : ${item.description}` : null,
+      item.notes       ? `Notes : ${item.notes}` : null,
+      ``,
+      `Cordialement,`,
+      `Assist Pros`,
+    ].filter(l => l !== null).join('\n');
+
+    try {
+      await transport.sendMail({ from, to: emails.join(', '), subject, text });
+      db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
+      console.log(`[relances J-${daysBefore}] Envoyé à ${emails.join(', ')} (chantier ${item.id})`);
+    } catch(e) {
+      console.error(`[relances J-${daysBefore}] Erreur pour chantier ${item.id}:`, e.message);
+    }
+  }
+}
+
 async function sendReminders() {
   const transport = getMailTransport();
   if (!transport) {
     console.log('[relances] SMTP non configuré, ignoré. Définir SMTP_HOST, SMTP_USER, SMTP_PASS.');
     return;
   }
-
-  const daysBefore = parseInt(process.env.REMINDER_DAYS || '3');
-  const target = new Date();
-  target.setDate(target.getDate() + daysBefore);
-  const targetDate = target.toISOString().slice(0, 10);
-
-  const items = db.prepare(`
-    SELECT i.*, c.name AS client_name, c.emails AS client_emails,
-           co.name AS company_name
-    FROM items i
-    LEFT JOIN clients c  ON c.id  = i.client_id
-    LEFT JOIN companies co ON co.id = i.company_id
-    WHERE i.start = ? AND i.reminder_sent = 0 AND i.status != 'chantier_termine'
-  `).all(targetDate);
-
-  for (const item of items) {
-    const emails = parseArr(item.client_emails);
-    if (!emails.length) continue;
-
-    const from    = process.env.SMTP_FROM || process.env.SMTP_USER;
-    const subject = `Rappel chantier dans ${daysBefore} jours : ${item.label || item.company_name}`;
-    const text    = [
-      `Bonjour,`,
-      ``,
-      `Votre chantier "${item.label || 'Sans nom'}" est prévu dans ${daysBefore} jours, le ${item.start}.`,
-      `Société : ${item.company_name}`,
-      item.description ? `Description : ${item.description}` : '',
-      ``,
-      `Cordialement,`,
-      `Assist Pros`,
-    ].filter(l => l !== undefined).join('\n');
-
-    try {
-      await transport.sendMail({ from, to: emails.join(', '), subject, text });
-      db.prepare('UPDATE items SET reminder_sent=1 WHERE id=?').run(item.id);
-      console.log(`[relances] Mail envoyé à ${emails.join(', ')} (chantier ${item.id})`);
-    } catch(e) {
-      console.error(`[relances] Erreur pour chantier ${item.id}:`, e.message);
-    }
-  }
+  await sendReminderForDays(transport, 5, 'reminder_5d_sent');
+  await sendReminderForDays(transport, 1, 'reminder_1d_sent');
 }
 
 // Tous les jours à 08h00
