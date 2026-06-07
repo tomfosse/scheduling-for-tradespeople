@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Clients - Assist Renov</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
 </head>
 <body>
 
@@ -22,7 +23,7 @@
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
 
     <!-- Form -->
-    <div class="card">
+    <div class="card" id="formCard">
       <h2 id="formTitle">Ajouter un client</h2>
       <div class="alert" id="alert"></div>
 
@@ -34,16 +35,20 @@
             <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
           </div>
           <div class="field">
-            <label>Téléphone</label>
-            <input type="tel" id="phone" placeholder="06 00 00 00 00">
+            <label>Téléphones</label>
+            <div id="phonesContainer"></div>
           </div>
           <div class="field">
-            <label>Email</label>
-            <input type="email" id="email" placeholder="client@example.com">
+            <label>Emails</label>
+            <div id="emailsContainer"></div>
           </div>
           <div class="field">
             <label>Adresse</label>
             <input type="text" id="address" placeholder="Adresse du client">
+          </div>
+          <div class="field">
+            <label>Chiffre d'affaires (€)</label>
+            <input type="number" id="revenue" placeholder="0" min="0" step="1">
           </div>
           <div class="field">
             <label>Notes</label>
@@ -70,7 +75,7 @@
 
 <!-- Fiche client modal -->
 <div class="modal-overlay" id="ficheModal">
-  <div class="modal" style="max-width:520px">
+  <div class="modal" style="max-width:540px">
     <h3 id="ficheTitle">Fiche client</h3>
     <div id="ficheBody"></div>
     <div class="modal-actions">
@@ -98,6 +103,10 @@
     setTimeout(() => el.classList.remove('show'), 3000);
   }
 
+  // Init champs multi-contacts
+  buildContactsField('phonesContainer', 'un téléphone', 'tel');
+  buildContactsField('emailsContainer', 'un email', 'email');
+
   async function renderList() {
     [_clients, _items] = await Promise.all([DB.getClients(), DB.getItems()]);
 
@@ -107,20 +116,23 @@
       return;
     }
 
+    const canEdit = !window._userRole || window._userRole !== 'viewer';
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
     for (const cl of _clients) {
-      const count = _items.filter(i => i.clientId === cl.id).length;
+      const count    = _items.filter(i => i.clientId === cl.id).length;
+      const firstTel = cl.phones && cl.phones[0] ? cl.phones[0] : '';
       html += `<tr>
         <td><span class="color-chip" style="background:${cl.color}"></span></td>
         <td>
           <strong>${esc(cl.name)}</strong>
-          ${cl.phone ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(cl.phone)}</span>` : ''}
+          ${firstTel ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(firstTel)}</span>` : ''}
+          ${cl.revenue ? `<br><span style="color:var(--success);font-size:.8rem;font-weight:600">${formatRevenue(cl.revenue)}</span>` : ''}
         </td>
         <td>${count} mission${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="openFiche('${cl.id}')">Fiche</button>
-          <button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteClient('${cl.id}')">Supprimer</button>
+          ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteClient('${cl.id}')">Supprimer</button>` : ''}
         </td>
       </tr>`;
     }
@@ -136,19 +148,28 @@
     document.getElementById('ficheTitle').innerHTML =
       `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
 
-    // Onglet Infos
     let rows = '';
-    if (cl.phone)   rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:10px">Téléphone</td><td><a href="tel:${esc(cl.phone)}">${esc(cl.phone)}</a></td></tr>`;
-    if (cl.email)   rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Email</td><td><a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a></td></tr>`;
-    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:10px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
-    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:10px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
+    if (cl.phones && cl.phones.length) {
+      cl.phones.forEach((p, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+      });
+    }
+    if (cl.emails && cl.emails.length) {
+      cl.emails.forEach((e, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Email':''}</td><td><a href="mailto:${esc(e)}">${esc(e)}</a></td></tr>`;
+      });
+    }
+    if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
+    if (cl.revenue) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Chiffre d'affaires</td><td><strong style="color:var(--success)">${formatRevenue(cl.revenue)}</strong></td></tr>`;
+    if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
     const infosPanel = rows
       ? `<table style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
-    // Onglet Historique
     let histPanel = '';
     if (missions.length) {
+      // Calcul CA total
+      const totalMissions = missions.reduce((sum) => sum, 0);
       histPanel = `<table class="list-table">
         <thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
       for (const it of missions.sort((a,b) => b.start.localeCompare(a.start))) {
@@ -197,10 +218,11 @@
     if (!cl) return;
     document.getElementById('editId').value   = cl.id;
     document.getElementById('name').value     = cl.name;
-    document.getElementById('phone').value    = cl.phone || '';
-    document.getElementById('email').value    = cl.email || '';
     document.getElementById('address').value  = cl.address || '';
+    document.getElementById('revenue').value  = cl.revenue || '';
     document.getElementById('notes').value    = cl.notes || '';
+    document.getElementById('phonesContainer')._setValues(cl.phones || []);
+    document.getElementById('emailsContainer')._setValues(cl.emails || []);
     document.getElementById('formTitle').textContent = 'Modifier le client';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
@@ -221,6 +243,8 @@
   function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
+    document.getElementById('phonesContainer')._setValues([]);
+    document.getElementById('emailsContainer')._setValues([]);
     document.getElementById('formTitle').textContent = 'Ajouter un client';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -234,10 +258,11 @@
     const cl = {
       id:      id || undefined,
       name:    document.getElementById('name').value.trim(),
-      phone:   document.getElementById('phone').value.trim(),
-      email:   document.getElementById('email').value.trim(),
       address: document.getElementById('address').value.trim(),
+      revenue: parseFloat(document.getElementById('revenue').value) || 0,
       notes:   document.getElementById('notes').value.trim(),
+      phones:  document.getElementById('phonesContainer')._getValues(),
+      emails:  document.getElementById('emailsContainer')._getValues(),
     };
     try {
       await DB.saveClient(cl);
@@ -247,7 +272,13 @@
     } catch(e) { showAlert(e.message, 'error'); }
   });
 
-  renderList();
+  function applyRoleUI() {
+    if (window._userRole === 'viewer') {
+      document.getElementById('formCard').style.display = 'none';
+    }
+  }
+
+  setTimeout(() => { applyRoleUI(); renderList(); }, 100);
 </script>
 </body>
 </html>

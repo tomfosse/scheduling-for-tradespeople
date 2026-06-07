@@ -23,7 +23,7 @@
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
 
     <!-- Form -->
-    <div class="card">
+    <div class="card" id="formCard">
       <h2 id="formTitle">Ajouter une société</h2>
       <div class="alert" id="alert"></div>
 
@@ -37,6 +37,18 @@
           <div class="field">
             <label>Adresse</label>
             <input type="text" id="address" placeholder="Adresse (optionnel)">
+          </div>
+          <div class="field">
+            <label>Site web</label>
+            <input type="url" id="website" placeholder="https://…">
+          </div>
+          <div class="field">
+            <label>Téléphones</label>
+            <div id="phonesContainer"></div>
+          </div>
+          <div class="field">
+            <label>Emails</label>
+            <div id="emailsContainer"></div>
           </div>
           <div class="field">
             <label>Notes</label>
@@ -61,10 +73,23 @@
   </div>
 </main>
 
+<!-- Fiche société modal -->
+<div class="modal-overlay" id="ficheModal">
+  <div class="modal" style="max-width:540px">
+    <h3 id="ficheTitle">Fiche société</h3>
+    <div id="ficheBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" id="ficheClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
   let _companies = [], _items = [];
+  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé' };
+  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -77,6 +102,10 @@
     setTimeout(() => el.classList.remove('show'), 3000);
   }
 
+  // Init champs multi-contacts
+  buildContactsField('phonesContainer', 'un téléphone', 'tel');
+  buildContactsField('emailsContainer', 'un email', 'email');
+
   async function renderList() {
     [_companies, _items] = await Promise.all([DB.getCompanies(), DB.getItems()]);
 
@@ -86,17 +115,20 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Adresse</th><th>Éléments</th><th></th></tr></thead><tbody>';
+    const canEdit = !window._userRole || window._userRole !== 'viewer';
+    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Contact</th><th>Éléments</th><th></th></tr></thead><tbody>';
     for (const co of _companies) {
-      const count = _items.filter(i => i.companyId === co.id).length;
+      const count    = _items.filter(i => i.companyId === co.id).length;
+      const firstTel = co.phones && co.phones[0] ? co.phones[0] : '';
       html += `<tr>
         <td><span class="color-chip" style="background:${co.color}"></span></td>
-        <td><strong>${esc(co.name)}</strong></td>
-        <td style="color:var(--muted)">${esc(co.address || '-')}</td>
+        <td><strong>${esc(co.name)}</strong>${co.address ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(co.address)}</span>` : ''}</td>
+        <td style="color:var(--muted);font-size:.85rem">${firstTel ? `<a href="tel:${esc(firstTel)}">${esc(firstTel)}</a>` : '-'}</td>
         <td>${count} élément${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
-          <button class="btn btn-ghost btn-sm" onclick="editCompany('${co.id}')">Modifier</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteCompany('${co.id}')">Supprimer</button>
+          <button class="btn btn-ghost btn-sm" onclick="openFiche('${co.id}')">Fiche</button>
+          ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="editCompany('${co.id}')">Modifier</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCompany('${co.id}')">Supprimer</button>` : ''}
         </td>
       </tr>`;
     }
@@ -104,14 +136,86 @@
     document.getElementById('listContainer').innerHTML = html;
   }
 
+  function openFiche(id) {
+    const co = _companies.find(c => c.id === id);
+    if (!co) return;
+    const chantiers = _items.filter(i => i.companyId === id);
+
+    document.getElementById('ficheTitle').innerHTML =
+      `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${co.color};margin-right:8px;vertical-align:middle"></span>${esc(co.name)}`;
+
+    let rows = '';
+    if (co.phones && co.phones.length) {
+      co.phones.forEach((p, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+      });
+    }
+    if (co.emails && co.emails.length) {
+      co.emails.forEach((e, i) => {
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Email':''}</td><td><a href="mailto:${esc(e)}">${esc(e)}</a></td></tr>`;
+      });
+    }
+    if (co.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(co.address)}</td></tr>`;
+    if (co.website) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Site web</td><td><a href="${esc(co.website)}" target="_blank">${esc(co.website)}</a></td></tr>`;
+    if (co.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(co.notes)}</td></tr>`;
+    const infosPanel = rows
+      ? `<table style="font-size:.9rem">${rows}</table>`
+      : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
+
+    let histPanel = '';
+    if (chantiers.length) {
+      histPanel = `<table class="list-table"><thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
+      for (const it of chantiers.sort((a,b) => b.start.localeCompare(a.start))) {
+        const sc = STATUS_COLORS[it.status] || '#999';
+        const sl = STATUS_LABELS[it.status] || it.status;
+        histPanel += `<tr>
+          <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
+          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
+        </tr>`;
+      }
+      histPanel += '</tbody></table>';
+    } else {
+      histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun chantier pour cette société.</p>`;
+    }
+
+    document.getElementById('ficheBody').innerHTML = `
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="infos">Infos</button>
+        <button class="tab-btn" data-tab="historique">Chantiers (${chantiers.length})</button>
+      </div>
+      <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
+      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>`;
+
+    document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('ficheBody').querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`fiche-tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    document.getElementById('ficheModal').classList.add('open');
+  }
+
+  document.getElementById('ficheClose').onclick = () =>
+    document.getElementById('ficheModal').classList.remove('open');
+  document.getElementById('ficheModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
   function editCompany(id) {
     const co = _companies.find(c => c.id === id);
     if (!co) return;
-    document.getElementById('editId').value  = co.id;
-    document.getElementById('name').value    = co.name;
-    document.getElementById('address').value = co.address || '';
-    
-    document.getElementById('notes').value   = co.notes || '';
+    document.getElementById('editId').value   = co.id;
+    document.getElementById('name').value     = co.name;
+    document.getElementById('address').value  = co.address || '';
+    document.getElementById('website').value  = co.website || '';
+    document.getElementById('notes').value    = co.notes || '';
+    document.getElementById('phonesContainer')._setValues(co.phones || []);
+    document.getElementById('emailsContainer')._setValues(co.emails || []);
     document.getElementById('formTitle').textContent = 'Modifier la société';
     document.getElementById('submitBtn').textContent = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
@@ -132,7 +236,8 @@
   function resetForm() {
     document.getElementById('companyForm').reset();
     document.getElementById('editId').value = '';
-    
+    document.getElementById('phonesContainer')._setValues([]);
+    document.getElementById('emailsContainer')._setValues([]);
     document.getElementById('formTitle').textContent = 'Ajouter une société';
     document.getElementById('submitBtn').textContent = 'Enregistrer';
     document.getElementById('cancelBtn').style.display = 'none';
@@ -147,8 +252,10 @@
       id:      id || undefined,
       name:    document.getElementById('name').value.trim(),
       address: document.getElementById('address').value.trim(),
-
+      website: document.getElementById('website').value.trim(),
       notes:   document.getElementById('notes').value.trim(),
+      phones:  document.getElementById('phonesContainer')._getValues(),
+      emails:  document.getElementById('emailsContainer')._getValues(),
     };
     try {
       await DB.saveCompany(co);
@@ -158,7 +265,15 @@
     } catch(e) { showAlert(e.message, 'error'); }
   });
 
-  renderList();
+  // Masquer le formulaire en lecture seule
+  function applyRoleUI() {
+    if (window._userRole === 'viewer') {
+      document.getElementById('formCard').style.display = 'none';
+    }
+  }
+
+  // Attendre que auth.js ait défini le rôle
+  setTimeout(() => { applyRoleUI(); renderList(); }, 100);
 </script>
 </body>
 </html>

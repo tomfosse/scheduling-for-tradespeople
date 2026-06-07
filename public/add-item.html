@@ -18,7 +18,7 @@
 </nav>
 
 <main>
-  <h1>Ajouter un élément au planning</h1>
+  <h1 id="pageTitle">Ajouter un élément au planning</h1>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
 
@@ -26,6 +26,7 @@
     <div class="card">
       <div class="alert" id="alert"></div>
       <form id="itemForm">
+        <input type="hidden" id="editId">
 
         <div class="form-grid single">
 
@@ -86,7 +87,7 @@
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-success">Enregistrer dans le planning</button>
+          <button type="submit" class="btn btn-success" id="submitBtn">Enregistrer dans le planning</button>
           <a href="/" class="btn btn-ghost">Annuler</a>
         </div>
       </form>
@@ -113,6 +114,10 @@
 <script src="auth.js"></script>
 <script>
   let _companies = [], _clients = [], _items = [];
+
+  // Détecter mode édition via ?edit=<id>
+  const urlParams  = new URLSearchParams(location.search);
+  const editItemId = urlParams.get('edit');
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -193,7 +198,7 @@
 
   async function renderRecent() {
     _items = await DB.getItems();
-    const recent = _items.slice(-8).reverse();
+    const recent = [..._items].reverse().slice(0, 8);
 
     if (!recent.length) {
       document.getElementById('recentList').innerHTML =
@@ -210,7 +215,10 @@
         <td>${cl ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:4px;vertical-align:middle"></span>${esc(cl.name)}` : '<em>?</em>'}</td>
         <td style="color:var(--muted)">${it.start}</td>
         <td style="color:var(--muted)">${it.end}</td>
-        <td><button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button></td>
+        <td style="white-space:nowrap">
+          <a href="/add-item?edit=${it.id}" class="btn btn-ghost btn-sm">Éditer</a>
+          <button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button>
+        </td>
       </tr>`;
     }
     html += '</tbody></table>';
@@ -235,7 +243,9 @@
       return;
     }
 
+    const id = document.getElementById('editId').value;
     const item = {
+      id:          id || undefined,
       companyId:   document.getElementById('companyId').value,
       clientId:    document.getElementById('clientId').value,
       start, end,
@@ -247,12 +257,17 @@
 
     try {
       await DB.saveItem(item);
-      showAlert('Élément ajouté au planning avec succès !');
-      document.getElementById('label').value = '';
-      document.getElementById('description').value = '';
-      document.getElementById('status').value = 'devis_signe';
-      document.getElementById('notes').value = '';
-      setDefaultDates();
+      if (id) {
+        showAlert('Élément mis à jour avec succès !');
+      } else {
+        showAlert('Élément ajouté au planning avec succès !');
+        document.getElementById('editId').value = '';
+        document.getElementById('label').value = '';
+        document.getElementById('description').value = '';
+        document.getElementById('status').value = 'devis_signe';
+        document.getElementById('notes').value = '';
+        setDefaultDates();
+      }
       updatePreview();
       renderRecent();
     } catch(e) { showAlert(e.message, 'error'); }
@@ -264,7 +279,27 @@
 
   async function init() {
     await populateSelects();
-    setDefaultDates();
+
+    if (editItemId) {
+      _items = await DB.getItems();
+      const item = _items.find(i => i.id === editItemId);
+      if (item) {
+        document.getElementById('pageTitle').textContent = 'Modifier un élément';
+        document.getElementById('submitBtn').textContent = 'Mettre à jour';
+        document.getElementById('editId').value         = item.id;
+        document.getElementById('companyId').value      = item.companyId;
+        document.getElementById('clientId').value       = item.clientId;
+        document.getElementById('start').value          = item.start;
+        document.getElementById('end').value            = item.end;
+        document.getElementById('label').value          = item.label || '';
+        document.getElementById('status').value         = item.status || 'devis_signe';
+        document.getElementById('description').value    = item.description || '';
+        document.getElementById('notes').value          = item.notes || '';
+      }
+    } else {
+      setDefaultDates();
+    }
+
     updatePreview();
     renderRecent();
   }

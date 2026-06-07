@@ -40,28 +40,55 @@ db.exec(`
   );
 `);
 
-// Migration : ajouter is_admin si la colonne n'existe pas encore (DB existante sans cette colonne)
-try {
-  db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0').run();
-} catch {}
+// ── Migrations users ──────────────────────────────────────────────
+try { db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0').run(); } catch {}
+try { db.prepare("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'modifier'").run(); } catch {}
+// Migrate is_admin → role
+try { db.prepare("UPDATE users SET role='admin' WHERE is_admin=1 AND role='modifier'").run(); } catch {}
 
-// Migrations items : label, description, status
+// ── Migrations items ──────────────────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN label TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN description TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT 'devis_signe'").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
-// Migrations clients : phone, email, address, notes
+// ── Migrations clients ────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN email TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN address TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN notes TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN revenue REAL NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN phones TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN emails TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 
-// Seed default admin user if no users exist
+// Migrer phone/email existants vers phones/emails JSON
+try {
+  const toMigrate = db.prepare("SELECT id, phone, email, phones, emails FROM clients").all();
+  for (const cl of toMigrate) {
+    let phones = [];
+    let emails = [];
+    try { phones = JSON.parse(cl.phones); } catch {}
+    try { emails = JSON.parse(cl.emails); } catch {}
+    if (!phones.length && cl.phone) {
+      db.prepare("UPDATE clients SET phones=? WHERE id=?").run(JSON.stringify([cl.phone]), cl.id);
+    }
+    if (!emails.length && cl.email) {
+      db.prepare("UPDATE clients SET emails=? WHERE id=?").run(JSON.stringify([cl.email]), cl.id);
+    }
+  }
+} catch {}
+
+// ── Migrations companies ──────────────────────────────────────────
+try { db.prepare("ALTER TABLE companies ADD COLUMN website TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE companies ADD COLUMN phones TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE companies ADD COLUMN emails TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+
+// ── Seed default admin ────────────────────────────────────────────
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
 if (!userCount) {
   const defaultPassword = 'admin123';
   const hash = bcrypt.hashSync(defaultPassword, 10);
-  db.prepare('INSERT INTO users (id, username, password_hash, is_admin) VALUES (?, ?, ?, 1)')
+  db.prepare("INSERT INTO users (id, username, password_hash, is_admin, role) VALUES (?, ?, ?, 1, 'admin')")
     .run(crypto.randomBytes(6).toString('hex'), 'admin', hash);
   console.log('');
   console.log('========================================');
@@ -73,10 +100,10 @@ if (!userCount) {
   console.log('');
 }
 
-// Migration : s'assurer qu'il existe toujours au moins un admin
-const adminCount = db.prepare("SELECT COUNT(*) as n FROM users WHERE is_admin = 1").get().n;
+// S'assurer qu'il existe toujours au moins un admin
+const adminCount = db.prepare("SELECT COUNT(*) as n FROM users WHERE role='admin'").get().n;
 if (!adminCount) {
-  db.prepare("UPDATE users SET is_admin = 1 WHERE username = 'admin'").run();
+  db.prepare("UPDATE users SET role='admin', is_admin=1 WHERE username='admin'").run();
 }
 
 module.exports = db;

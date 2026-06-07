@@ -1,11 +1,12 @@
-const express  = require('express');
-const session  = require('express-session');
-const bcrypt   = require('bcryptjs');
-const db       = require('./db');
-const path     = require('path');
-const crypto   = require('crypto');
-const fs       = require('fs');
-const cron     = require('node-cron');
+const express    = require('express');
+const session    = require('express-session');
+const bcrypt     = require('bcryptjs');
+const db         = require('./db');
+const path       = require('path');
+const crypto     = require('crypto');
+const fs         = require('fs');
+const cron       = require('node-cron');
+const nodemailer = require('nodemailer');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -21,15 +22,59 @@ app.use(session({
   cookie: {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 8 * 60 * 60 * 1000, // 8 heures
+    maxAge: 8 * 60 * 60 * 1000,
   },
 }));
+
+// ── Helpers ───────────────────────────────────────────────────────
+
+function uid() { return crypto.randomBytes(6).toString('hex'); }
+
+const PALETTE = [
+  '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
+  '#3498db','#2980b9','#9b59b6','#8e44ad','#16a085',
+  '#27ae60','#d35400','#c0392b','#2c3e50','#7f8c8d',
+];
+function randomColor() { return PALETTE[Math.floor(Math.random() * PALETTE.length)]; }
+
+function parseArr(v) {
+  if (Array.isArray(v)) return v.filter(Boolean);
+  try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch { return []; }
+}
+
+function serializeCompany(row) {
+  return {
+    ...row,
+    phones: parseArr(row.phones),
+    emails: parseArr(row.emails),
+  };
+}
+
+function serializeClient(row) {
+  return {
+    ...row,
+    phones:  parseArr(row.phones),
+    emails:  parseArr(row.emails),
+    revenue: row.revenue || 0,
+  };
+}
 
 // ── Auth middleware ───────────────────────────────────────────────
 
 function requireAuth(req, res, next) {
   if (req.session?.userId) return next();
   res.status(401).json({ error: 'Non authentifié.' });
+}
+
+function requireAdmin(req, res, next) {
+  if (req.session?.role === 'admin') return next();
+  res.status(403).json({ error: 'Accès réservé aux administrateurs.' });
+}
+
+function requireModifier(req, res, next) {
+  const role = req.session?.role;
+  if (role === 'admin' || role === 'modifier') return next();
+  res.status(403).json({ error: 'Accès en lecture seule.' });
 }
 
 // ── Auth routes (publiques) ───────────────────────────────────────
@@ -45,8 +90,8 @@ app.post('/api/login', (req, res) => {
 
   req.session.userId   = user.id;
   req.session.username = user.username;
-  req.session.isAdmin  = !!user.is_admin;
-  res.json({ ok: true, username: user.username, isAdmin: !!user.is_admin });
+  req.session.role     = user.role || (user.is_admin ? 'admin' : 'modifier');
+  res.json({ ok: true, username: user.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -55,52 +100,53 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
-  res.json({ username: req.session.username, isAdmin: !!req.session.isAdmin });
+  res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
 });
-
-function requireAdmin(req, res, next) {
-  if (req.session?.isAdmin) return next();
-  res.status(403).json({ error: 'Accès réservé aux administrateurs.' });
-}
 
 // ── Users (admin only) ───────────────────────────────────────────
 
 app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
-  res.json(db.prepare('SELECT id, username, is_admin FROM users ORDER BY username').all()
-    .map(u => ({ ...u, isAdmin: !!u.is_admin })));
+  res.json(db.prepare('SELECT id, username, is_admin, role FROM users ORDER BY username').all()
+    .map(u => ({ ...u, role: u.role || (u.is_admin ? 'admin' : 'modifier'), isAdmin: u.role === 'admin' || !!u.is_admin })));
 });
 
 app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
-  const { username, password, isAdmin = false } = req.body;
+  const { username, password, role = 'modifier' } = req.body;
   if (!username?.trim() || !password)
     return res.status(400).json({ error: 'Nom d\'utilisateur et mot de passe requis.' });
   if (password.length < 6)
     return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
+  if (!['admin','modifier','viewer'].includes(role))
+    return res.status(400).json({ error: 'Rôle invalide.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim()))
     return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
   const id   = uid();
   const hash = bcrypt.hashSync(password, 10);
-  db.prepare('INSERT INTO users (id, username, password_hash, is_admin) VALUES (?, ?, ?, ?)')
-    .run(id, username.trim(), hash, isAdmin ? 1 : 0);
-  res.status(201).json({ id, username: username.trim(), isAdmin: !!isAdmin });
+  const isAdmin = role === 'admin' ? 1 : 0;
+  db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role) VALUES (?, ?, ?, ?, ?)')
+    .run(id, username.trim(), hash, isAdmin, role);
+  res.status(201).json({ id, username: username.trim(), role, isAdmin: !!isAdmin });
 });
 
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
-  const { username, password, isAdmin } = req.body;
+  const { username, password, role = 'modifier' } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
+  if (!['admin','modifier','viewer'].includes(role))
+    return res.status(400).json({ error: 'Rôle invalide.' });
   const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username.trim(), req.params.id);
   if (existing) return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
+  const isAdmin = role === 'admin' ? 1 : 0;
 
   if (password) {
     if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
     const hash = bcrypt.hashSync(password, 10);
-    db.prepare('UPDATE users SET username=?, password_hash=?, is_admin=? WHERE id=?')
-      .run(username.trim(), hash, isAdmin ? 1 : 0, req.params.id);
+    db.prepare('UPDATE users SET username=?, password_hash=?, is_admin=?, role=? WHERE id=?')
+      .run(username.trim(), hash, isAdmin, role, req.params.id);
   } else {
-    db.prepare('UPDATE users SET username=?, is_admin=? WHERE id=?')
-      .run(username.trim(), isAdmin ? 1 : 0, req.params.id);
+    db.prepare('UPDATE users SET username=?, is_admin=?, role=? WHERE id=?')
+      .run(username.trim(), isAdmin, role, req.params.id);
   }
-  res.json({ id: req.params.id, username: username.trim(), isAdmin: !!isAdmin });
+  res.json({ id: req.params.id, username: username.trim(), role, isAdmin: !!isAdmin });
 });
 
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
@@ -137,87 +183,78 @@ app.get('/login', (req, res) => {
 
 app.use('/api', requireAuth);
 
-// ── Static sans extension .html ───────────────────────────────────
+// ── Static ────────────────────────────────────────────────────────
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
-function uid() { return crypto.randomBytes(6).toString('hex'); }
-
-const PALETTE = [
-  '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
-  '#3498db','#2980b9','#9b59b6','#8e44ad','#16a085',
-  '#27ae60','#d35400','#c0392b','#2c3e50','#7f8c8d',
-];
-function randomColor() { return PALETTE[Math.floor(Math.random() * PALETTE.length)]; }
-
-// ── Companies ────────────────────────────────────────────────────
+// ── Companies ─────────────────────────────────────────────────────
 
 app.get('/api/companies', (req, res) => {
-  res.json(db.prepare('SELECT * FROM companies ORDER BY name').all());
+  res.json(db.prepare('SELECT * FROM companies ORDER BY name').all().map(serializeCompany));
 });
 
-app.post('/api/companies', (req, res) => {
-  const { name, address = '', notes = '' } = req.body;
+app.post('/api/companies', requireModifier, (req, res) => {
+  const { name, address = '', notes = '', website = '', phones = [], emails = [] } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO companies (id, name, address, color, notes) VALUES (?, ?, ?, ?, ?)')
-    .run(id, name.trim(), address.trim(), randomColor(), notes.trim());
-  res.status(201).json(db.prepare('SELECT * FROM companies WHERE id = ?').get(id));
+  db.prepare('INSERT INTO companies (id, name, address, color, notes, website, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), address.trim(), randomColor(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  res.status(201).json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(id)));
 });
 
-app.put('/api/companies/:id', (req, res) => {
-  const { name, address = '', notes = '' } = req.body;
+app.put('/api/companies/:id', requireModifier, (req, res) => {
+  const { name, address = '', notes = '', website = '', phones = [], emails = [] } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE companies SET name=?, address=?, notes=? WHERE id=?')
-    .run(name.trim(), address.trim(), notes.trim(), req.params.id);
+  const info = db.prepare('UPDATE companies SET name=?, address=?, notes=?, website=?, phones=?, emails=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
-  res.json(db.prepare('SELECT * FROM companies WHERE id = ?').get(req.params.id));
+  res.json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(req.params.id)));
 });
 
-app.delete('/api/companies/:id', (req, res) => {
+app.delete('/api/companies/:id', requireModifier, (req, res) => {
   const info = db.prepare('DELETE FROM companies WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
   res.json({ ok: true });
 });
 
-// ── Clients ──────────────────────────────────────────────────────
+// ── Clients ───────────────────────────────────────────────────────
 
 app.get('/api/clients', (req, res) => {
-  res.json(db.prepare('SELECT * FROM clients ORDER BY name').all());
+  res.json(db.prepare('SELECT * FROM clients ORDER BY name').all().map(serializeClient));
 });
 
-app.post('/api/clients', (req, res) => {
-  const { name, phone = '', email = '', address = '', notes = '' } = req.body;
+app.post('/api/clients', requireModifier, (req, res) => {
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [] } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color, phone, email, address, notes) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name.trim(), randomColor(), phone.trim(), email.trim(), address.trim(), notes.trim());
-  res.status(201).json(db.prepare('SELECT * FROM clients WHERE id = ?').get(id));
+  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
-app.put('/api/clients/:id', (req, res) => {
-  const { name, phone = '', email = '', address = '', notes = '' } = req.body;
+app.put('/api/clients/:id', requireModifier, (req, res) => {
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [] } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=?, phone=?, email=?, address=?, notes=? WHERE id=?')
-    .run(name.trim(), phone.trim(), email.trim(), address.trim(), notes.trim(), req.params.id);
+  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
-  res.json(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id));
+  res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
 });
 
-app.delete('/api/clients/:id', (req, res) => {
+app.delete('/api/clients/:id', requireModifier, (req, res) => {
   const info = db.prepare('DELETE FROM clients WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   res.json({ ok: true });
 });
 
-// ── Items ────────────────────────────────────────────────────────
+// ── Items ──────────────────────────────────────────────────────────
 
 app.get('/api/items', (req, res) => {
   res.json(db.prepare('SELECT * FROM items ORDER BY start').all()
     .map(r => ({ ...r, companyId: r.company_id, clientId: r.client_id })));
 });
 
-app.post('/api/items', (req, res) => {
+app.post('/api/items', requireModifier, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -230,7 +267,7 @@ app.post('/api/items', (req, res) => {
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
-app.put('/api/items/:id', (req, res) => {
+app.put('/api/items/:id', requireModifier, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -243,7 +280,7 @@ app.put('/api/items/:id', (req, res) => {
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
-app.patch('/api/items/:id/status', (req, res) => {
+app.patch('/api/items/:id/status', requireModifier, (req, res) => {
   const { status } = req.body;
   const valid = ['devis_signe', 'chantier_en_cours', 'chantier_termine'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Statut invalide.' });
@@ -252,17 +289,94 @@ app.patch('/api/items/:id/status', (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/items/:id', (req, res) => {
+app.delete('/api/items/:id', requireModifier, (req, res) => {
   const info = db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   res.json({ ok: true });
 });
 
-// ── Backup automatique ───────────────────────────────────────────
+// ── Statut automatique basé sur les dates ─────────────────────────
+
+function autoUpdateStatuses() {
+  const today = new Date().toISOString().slice(0, 10);
+  db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ?").run(today);
+  db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ?").run(today, today);
+  db.prepare("UPDATE items SET status='devis_signe' WHERE start > ?").run(today);
+  console.log('[statut-auto] Statuts mis à jour pour', today);
+}
+
+autoUpdateStatuses();
+cron.schedule('0 0 * * *', autoUpdateStatuses, { timezone: 'Europe/Paris' });
+
+// ── Relances mail ─────────────────────────────────────────────────
+
+function getMailTransport() {
+  const host = process.env.SMTP_HOST;
+  if (!host) return null;
+  return nodemailer.createTransport({
+    host,
+    port: parseInt(process.env.SMTP_PORT || '587'),
+    secure: process.env.SMTP_SECURE === 'true',
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  });
+}
+
+async function sendReminders() {
+  const transport = getMailTransport();
+  if (!transport) {
+    console.log('[relances] SMTP non configuré, ignoré. Définir SMTP_HOST, SMTP_USER, SMTP_PASS.');
+    return;
+  }
+
+  const daysBefore = parseInt(process.env.REMINDER_DAYS || '3');
+  const target = new Date();
+  target.setDate(target.getDate() + daysBefore);
+  const targetDate = target.toISOString().slice(0, 10);
+
+  const items = db.prepare(`
+    SELECT i.*, c.name AS client_name, c.emails AS client_emails,
+           co.name AS company_name
+    FROM items i
+    LEFT JOIN clients c  ON c.id  = i.client_id
+    LEFT JOIN companies co ON co.id = i.company_id
+    WHERE i.start = ? AND i.reminder_sent = 0 AND i.status != 'chantier_termine'
+  `).all(targetDate);
+
+  for (const item of items) {
+    const emails = parseArr(item.client_emails);
+    if (!emails.length) continue;
+
+    const from    = process.env.SMTP_FROM || process.env.SMTP_USER;
+    const subject = `Rappel chantier dans ${daysBefore} jours : ${item.label || item.company_name}`;
+    const text    = [
+      `Bonjour,`,
+      ``,
+      `Votre chantier "${item.label || 'Sans nom'}" est prévu dans ${daysBefore} jours, le ${item.start}.`,
+      `Société : ${item.company_name}`,
+      item.description ? `Description : ${item.description}` : '',
+      ``,
+      `Cordialement,`,
+      `Assist Pros`,
+    ].filter(l => l !== undefined).join('\n');
+
+    try {
+      await transport.sendMail({ from, to: emails.join(', '), subject, text });
+      db.prepare('UPDATE items SET reminder_sent=1 WHERE id=?').run(item.id);
+      console.log(`[relances] Mail envoyé à ${emails.join(', ')} (chantier ${item.id})`);
+    } catch(e) {
+      console.error(`[relances] Erreur pour chantier ${item.id}:`, e.message);
+    }
+  }
+}
+
+// Tous les jours à 08h00
+cron.schedule('0 8 * * *', sendReminders, { timezone: 'Europe/Paris' });
+
+// ── Backup ─────────────────────────────────────────────────────────
 
 const BACKUP_DIR  = path.join(__dirname, 'backups');
 const DB_PATH     = path.join(__dirname, 'planner.db');
-const BACKUP_KEEP = 30; // jours à conserver
+const BACKUP_KEEP = 30;
 
 function runBackup() {
   try {
@@ -272,7 +386,6 @@ function runBackup() {
     fs.copyFileSync(DB_PATH, dest);
     console.log(`[backup] ${dest}`);
 
-    // Supprimer les backups plus anciens que BACKUP_KEEP jours
     const cutoff = Date.now() - BACKUP_KEEP * 24 * 60 * 60 * 1000;
     for (const f of fs.readdirSync(BACKUP_DIR)) {
       const fp = path.join(BACKUP_DIR, f);
@@ -283,10 +396,8 @@ function runBackup() {
   }
 }
 
-// Tous les jours à 03h00
 cron.schedule('0 3 * * *', runBackup, { timezone: 'Europe/Paris' });
 
-// API admin : liste + déclenchement manuel
 app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
   if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
   const files = fs.readdirSync(BACKUP_DIR)
@@ -301,7 +412,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Start ────────────────────────────────────────────────────────
+// ── Start ──────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {
   console.log(`Assist Renov Planning démarré sur http://localhost:${PORT}`);
