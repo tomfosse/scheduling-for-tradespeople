@@ -547,11 +547,32 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
 
 // Déclencher les relances manuellement (test)
 app.post('/api/reminders/run', requireAuth, requireAdmin, async (req, res) => {
+  const logs = [];
+  const _log = console.log.bind(console);
+  // Capturer les logs pour les renvoyer dans la réponse
+  console.log = (...args) => { _log(...args); logs.push(args.join(' ')); };
+
   try {
+    const smtpHost = process.env.SMTP_HOST || '';
+    const today    = new Date().toISOString().slice(0, 10);
+
+    const items5d = db.prepare("SELECT id, label, start FROM items WHERE start = date(?, '+5 days') AND reminder_5d_sent = 0 AND status != 'chantier_termine'").all(today);
+    const items1d = db.prepare("SELECT id, label, start FROM items WHERE start = date(?, '+1 days') AND reminder_1d_sent = 0 AND status != 'chantier_termine'").all(today);
+
+    const diagnostic = {
+      smtp_configuré: !!smtpHost,
+      smtp_host: smtpHost || '(non défini)',
+      date_aujourdhui: today,
+      chantiers_J5: items5d.map(i => ({ id: i.id, label: i.label, start: i.start })),
+      chantiers_J1: items1d.map(i => ({ id: i.id, label: i.label, start: i.start })),
+    };
+
     await sendReminders();
-    res.json({ ok: true, message: 'Relances traitées (voir logs serveur).' });
+    console.log = _log;
+    res.json({ ok: true, diagnostic, logs });
   } catch(e) {
-    res.status(500).json({ error: e.message });
+    console.log = _log;
+    res.status(500).json({ error: e.message, logs });
   }
 });
 
