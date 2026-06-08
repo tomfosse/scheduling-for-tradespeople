@@ -467,15 +467,16 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     WHERE i.start = ? AND i.${sentColumn} = 0 AND i.status != 'chantier_termine'
   `).all(targetDate);
 
-  const fromEmail   = process.env.SMTP_USER || '';
-  const from        = `"Assist Renov" <${fromEmail}>`;
+  const COPY_EMAIL   = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const fromEmail    = process.env.SMTP_USER || '';
+  const from         = `"Assist Renov" <${fromEmail}>`;
 
   for (const item of items) {
-    const emails = parseArr(item.company_emails);
-    if (!emails.length) {
-      db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
-      console.log(`[relances] Aucun email renseigné pour la société du chantier ${item.id}, ignoré.`);
-      continue;
+    const companyEmails = parseArr(item.company_emails);
+    const emails = [...new Set([...companyEmails, COPY_EMAIL])];
+    if (companyEmails.length === 0) {
+      // Pas d'email société : envoyer quand même à l'adresse interne
+      console.log(`[relances] Aucun email société pour chantier ${item.id}, envoi uniquement à ${COPY_EMAIL}.`);
     }
 
     const label   = item.label || 'Sans nom';
