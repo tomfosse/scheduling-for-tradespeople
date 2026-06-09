@@ -554,6 +554,15 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+// Forcer l'envoi J-1 : reset le flag puis envoie immédiatement
+app.post('/api/reminders/force-1d', requireAuth, requireAdmin, async (req, res) => {
+  const info = db.prepare("UPDATE items SET reminder_1d_sent=0 WHERE start = date('now', '+1 days') AND status != 'chantier_termine'").run();
+  const transport = getMailTransport();
+  if (!transport) return res.status(500).json({ error: 'SMTP non configuré.' });
+  await sendReminderForDays(transport, 1, 'reminder_1d_sent');
+  res.json({ ok: true, reset: info.changes });
+});
+
 // Déclencher les relances manuellement (test)
 app.post('/api/reminders/run', requireAuth, requireAdmin, async (req, res) => {
   const logs = [];
