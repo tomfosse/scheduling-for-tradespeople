@@ -485,10 +485,8 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
   const from         = `"Assist Renov" <${fromEmail}>`;
 
   for (const item of items) {
-    const companyEmails = parseArr(item.company_emails);
-    const emails = [...new Set([...companyEmails, COPY_EMAIL])];
+    const companyEmails = [...new Set(parseArr(item.company_emails))];
     if (companyEmails.length === 0) {
-      // Pas d'email société : envoyer quand même à l'adresse interne
       console.log(`[relances] Aucun email société pour chantier ${item.id}, envoi uniquement à ${COPY_EMAIL}.`);
     }
 
@@ -496,10 +494,19 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     const subject = `Rappel chantier J-${daysBefore} : ${label} — ${item.company_name}`;
     const { html, attachments } = buildReminderEmail(item, daysBefore);
 
+    const mailOptions = {
+      from,
+      to:      companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
+      bcc:     companyEmails.length ? COPY_EMAIL : '',
+      subject,
+      html,
+      attachments,
+    };
+
     try {
-      await transport.sendMail({ from, to: emails.join(', '), subject, html, attachments });
+      await transport.sendMail(mailOptions);
       db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
-      console.log(`[relances J-${daysBefore}] Envoyé à ${emails.join(', ')} (chantier ${item.id})`);
+      console.log(`[relances J-${daysBefore}] Envoyé à ${mailOptions.to}${companyEmails.length ? `, BCC: ${COPY_EMAIL}` : ''} (chantier ${item.id})`);
     } catch(e) {
       console.error(`[relances J-${daysBefore}] Erreur pour chantier ${item.id}:`, e.message);
     }
