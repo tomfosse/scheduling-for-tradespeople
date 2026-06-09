@@ -362,7 +362,7 @@ function buildReminderEmail(item, daysBefore) {
   const hasFavicon  = fs.existsSync(faviconPath);
 
   const logoHtml = hasFavicon
-    ? `<img src="cid:favicon" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;vertical-align:middle;margin-right:10px;display:inline-block">`
+    ? `<img src="cid:favicon" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
     : '';
 
   const html = `<!DOCTYPE html>
@@ -376,7 +376,12 @@ function buildReminderEmail(item, daysBefore) {
         <!-- Header -->
         <tr>
           <td style="background:#2c3e50;padding:20px 28px">
-            <span style="color:#fff;font-size:1.15rem;font-weight:700">${logoHtml}Assist Renov</span>
+            <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+              <tr>
+                <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
+              </tr>
+            </table>
           </td>
         </tr>
 
