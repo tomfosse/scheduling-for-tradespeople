@@ -259,6 +259,10 @@ app.post('/api/items', requireModifier, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
+  if (!label.trim())
+    return res.status(400).json({ error: 'Le nom du chantier est requis.' });
+  if (!description.trim())
+    return res.status(400).json({ error: 'La description est requise.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
   const id = uid();
@@ -272,6 +276,10 @@ app.put('/api/items/:id', requireModifier, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
+  if (!label.trim())
+    return res.status(400).json({ error: 'Le nom du chantier est requis.' });
+  if (!description.trim())
+    return res.status(400).json({ error: 'La description est requise.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
   const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=? WHERE id=?')
@@ -354,7 +362,7 @@ function buildReminderEmail(item, daysBefore) {
   const hasFavicon  = fs.existsSync(faviconPath);
 
   const logoHtml = hasFavicon
-    ? `<img src="cid:favicon" alt="Assist Renov" style="width:40px;height:40px;border-radius:8px;vertical-align:middle;margin-right:10px">`
+    ? `<img src="cid:favicon" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;vertical-align:middle;margin-right:10px;display:inline-block">`
     : '';
 
   const html = `<!DOCTYPE html>
