@@ -15,11 +15,15 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+html { overflow-x: hidden; }
+
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 /* ── NAV ── */
@@ -338,6 +342,7 @@ td.today-col {
 @media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
   .page-grid  { grid-template-columns: 1fr; }
+  .field input, .field select, .field textarea { max-width: 100%; }
   main { padding: 12px; }
   .planning-controls { flex-direction: column; align-items: flex-start; }
   .month-label { min-width: unset; }
