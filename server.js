@@ -332,9 +332,15 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
       writeLog('DÉCALAGE', `"${ci.label || ci.id}" (${ci.company_name}) décalé : ${ci.start} → ${ciNewStart}`);
 
       // Envoyer un mail à la société du chantier décalé
-      if (!transport) continue;
+      if (!transport) {
+        writeLog('EMAIL-ERREUR', `Conflit "${ci.label}" : SMTP non configuré, mail non envoyé`);
+        continue;
+      }
       const emails = parseArr(ci.company_emails);
-      if (!emails.length) continue;
+      if (!emails.length) {
+        writeLog('EMAIL-ERREUR', `Conflit "${ci.label}" : aucun email pour la société "${ci.company_name}", mail non envoyé`);
+        continue;
+      }
 
       const logoHtml = fs.existsSync(faviconPath)
         ? `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
@@ -421,7 +427,12 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
         from, to: emails.join(', '), bcc: COPY_EMAIL,
         subject: `[Planning] Décalage de votre chantier : ${ci.label || 'Sans nom'} — nouveau départ le ${formatDateFR(ciNewStart)}`,
         html, attachments,
-      }).catch(e => console.error('[extend-conflict-notif]', e.message));
+      }).then(() => {
+        writeLog('EMAIL', `Notif conflit envoyée à ${emails.join(', ')} pour "${ci.label}"`);
+      }).catch(e => {
+        writeLog('EMAIL-ERREUR', `Échec notif conflit "${ci.label}" : ${e.message}`);
+        console.error('[extend-conflict-notif]', e.message);
+      });
     }
   }
 
