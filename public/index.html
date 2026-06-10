@@ -150,6 +150,13 @@
   const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   const DAYS_FR   = ['D','L','M','M','J','V','S'];
 
+  // Compte les colonnes (jours ouvrés) entre deux jours du mois inclus
+  function weekdayCols(year, month, from, to) {
+    let n = 0;
+    for (let d = from; d <= to; d++) if (!isWeekend(year, month, d)) n++;
+    return n;
+  }
+
   let currentYear  = new Date().getFullYear();
   let currentMonth = new Date().getMonth();
 
@@ -178,8 +185,8 @@
 
     let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
     for (let d = 1; d <= days; d++) {
-      const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const we  = isWeekend(currentYear, currentMonth, d);
+      const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const tod = ymd === today;
       const cls = [we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
       const dayName = DAYS_FR[new Date(currentYear, currentMonth, d).getDay()];
@@ -254,45 +261,62 @@
 
         let d = 1;
         while (d <= days) {
+          const we = isWeekend(currentYear, currentMonth, d);
+
+          if (we) {
+            const tod = ymd(d) === today;
+            const cls = ['day-cell', 'weekend', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+            html += `<td class="${cls}"></td>`;
+            d++;
+            continue;
+          }
+
           const item = lane.find(it => it.s <= d && it.e >= d);
           if (item) {
-            const totalSpan = item.e - d + 1;
+            // Find end of this contiguous weekday segment within the item
+            let segEnd = d;
+            while (segEnd < item.e && !isWeekend(currentYear, currentMonth, segEnd + 1)) segEnd++;
+
+            const segSpan = segEnd - d + 1;
+            const isFirstSeg = (d === item.s || (d > item.s && isWeekend(currentYear, currentMonth, d - 1)));
+
             const co = _companies.find(x => x.id === item.companyId);
             const cl = _clients.find(x => x.id === item.clientId);
             const mainColor = STATUS_COLORS[item.status] || '#999';
             let displayName;
             if (_viewByClient) {
-              const companyName = co ? co.name : '?';
-              displayName = item.label ? `${companyName} - ${item.label}` : companyName;
+              displayName = item.label ? `${co ? co.name : '?'} - ${item.label}` : (co ? co.name : '?');
             } else {
-              const clientName = cl ? cl.name : '?';
-              displayName = item.label ? `${clientName} - ${item.label}` : clientName;
+              displayName = item.label ? `${cl ? cl.name : '?'} - ${item.label}` : (cl ? cl.name : '?');
             }
 
-            const mainSpan = Math.max(0, item.e_main - d + 1);
-            const extSpan  = item.has_ext ? Math.max(0, item.e - item.e_main) : 0;
+            const mainEnd   = item.e_main;
+            const segInMain = segEnd <= mainEnd;
+            const segInExt  = d > mainEnd;
 
-            if (extSpan > 0 && mainSpan > 0) {
-              html += `<td colspan="${totalSpan}" class="day-cell" style="padding:3px">
+            if (item.has_ext && !segInMain && !segInExt) {
+              // Mixed segment: main part then extension part
+              const mainPart = mainEnd - d + 1;
+              const extPart  = segEnd - mainEnd;
+              html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
                 <div style="display:flex;height:32px;overflow:hidden;border-radius:4px;gap:1px">
-                  <span class="plan-block" style="background:${mainColor};flex:${mainSpan};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${esc(displayName)}</span>
-                  <span data-id="${item.id}" style="background:#f0e020;flex:${extSpan};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
+                  <span class="plan-block" style="background:${mainColor};flex:${mainPart};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
+                  <span data-id="${item.id}" style="background:#f0e020;flex:${extPart};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
                 </div>
               </td>`;
-            } else if (extSpan > 0 && mainSpan <= 0) {
-              html += `<td colspan="${totalSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${esc(displayName)}</span>
+            } else if (item.has_ext && segInExt) {
+              html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
+                <span class="plan-block" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${isFirstSeg ? esc(displayName) : ''}</span>
               </td>`;
             } else {
-              html += `<td colspan="${totalSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${esc(displayName)}</span>
+              html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
+                <span class="plan-block" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
               </td>`;
             }
-            d = item.e + 1;
+            d = segEnd + 1;
           } else {
             const tod = ymd(d) === today;
-            const we  = isWeekend(currentYear, currentMonth, d);
-            const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+            const cls = ['day-cell', tod ? 'today-col' : ''].filter(Boolean).join(' ');
             html += `<td class="${cls}"></td>`;
             d++;
           }
