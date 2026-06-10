@@ -233,11 +233,11 @@
     } catch(e) { showAlert(e.message, 'error'); }
   }
 
-  function checkConflicts(start, end, excludeId) {
+  function checkConflicts(start, end, excludeId, clientId) {
     return _items.filter(it => {
       if (it.id === excludeId) return false;
+      if (it.clientId !== clientId) return false;
       const itEnd = it.extension_end || it.end;
-      // chevauchement : les deux périodes se croisent
       return it.start <= end && itEnd >= start;
     });
   }
@@ -255,7 +255,8 @@
     const id = document.getElementById('editId').value;
 
     _items = await DB.getItems();
-    const conflicts = checkConflicts(start, end, id || null);
+    const clientId = document.getElementById('clientId').value;
+    const conflicts = checkConflicts(start, end, id || null, clientId);
     if (conflicts.length) {
       const names = conflicts.map(it => {
         const co = _companies.find(c => c.id === it.companyId);
