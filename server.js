@@ -31,6 +31,10 @@ app.use(session({
 
 function uid() { return crypto.randomBytes(6).toString('hex'); }
 
+function getTodayParis() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+}
+
 const PALETTE = [
   '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
   '#3498db','#2980b9','#9b59b6','#8e44ad','#16a085',
@@ -255,6 +259,103 @@ app.get('/api/items', (req, res) => {
     .map(r => ({ ...r, companyId: r.company_id, clientId: r.client_id })));
 });
 
+app.post('/api/items/:id/extend', requireModifier, (req, res) => {
+  const { newEnd, color } = req.body;
+  const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Élément introuvable.' });
+  if (!newEnd || newEnd <= item.end)
+    return res.status(400).json({ error: 'La nouvelle date de fin doit être après la date de fin actuelle.' });
+
+  const oldEnd = item.end;
+
+  // Update item
+  const updateFields = color
+    ? db.prepare('UPDATE items SET end=?, custom_color=? WHERE id=?').run(newEnd, color, item.id)
+    : db.prepare('UPDATE items SET end=? WHERE id=?').run(newEnd, item.id);
+
+  // Shift same-company items that start after oldEnd and before/on newEnd
+  const conflicting = db.prepare(
+    'SELECT * FROM items WHERE company_id=? AND start > ? AND start <= ? AND id != ?'
+  ).all(item.company_id, oldEnd, newEnd, item.id);
+
+  const oldEndDate = new Date(oldEnd);
+  const newEndDate = new Date(newEnd);
+  const shiftDays  = Math.round((newEndDate - oldEndDate) / 86400000);
+
+  const shifted = [];
+  for (const ci of conflicting) {
+    const newStart = addDays(ci.start, shiftDays);
+    const newCiEnd = addDays(ci.end, shiftDays);
+    db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(newStart, newCiEnd, ci.id);
+    shifted.push({ ...ci, start: newStart, end: newCiEnd });
+  }
+
+  // Notify companies whose items were affected (any company)
+  const allAffected = db.prepare(
+    'SELECT i.*, co.name AS company_name, co.emails AS company_emails FROM items i LEFT JOIN companies co ON co.id=i.company_id WHERE i.start > ? AND i.start <= ? AND i.company_id != ?'
+  ).all(oldEnd, newEnd, item.company_id);
+
+  const transport = getMailTransport();
+  if (transport) {
+    const mainLabel = item.label || 'Sans nom';
+    const fromEmail = process.env.SMTP_USER || '';
+    const from = `"Assist Renov" <${fromEmail}>`;
+    // Group by company
+    const byCompany = {};
+    for (const ai of allAffected) {
+      if (!byCompany[ai.company_id]) byCompany[ai.company_id] = { name: ai.company_name, emails: parseArr(ai.company_emails), items: [] };
+      byCompany[ai.company_id].items.push(ai);
+    }
+    for (const [coId, coData] of Object.entries(byCompany)) {
+      if (!coData.emails.length) continue;
+      const affectedList = coData.items.map(ai =>
+        `<li>${esc(ai.label || 'Sans nom')} : nouveau début le ${formatDateFR(addDays(ai.start, shiftDays))}</li>`
+      ).join('');
+      const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;background:#f0f2f5;padding:32px 0">
+        <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;overflow:hidden">
+          <div style="background:#2c3e50;padding:20px 28px;color:#fff;font-size:1.1rem;font-weight:700">Assist Renov</div>
+          <div style="background:#e67e22;padding:10px 28px;color:#fff;font-size:.9rem;font-weight:600">
+            Décalage de chantier : ${esc(mainLabel)} prolongé jusqu'au ${formatDateFR(newEnd)}
+          </div>
+          <div style="padding:28px">
+            <p>Bonjour,</p>
+            <p>Le chantier <strong>${esc(mainLabel)}</strong> a été prolongé jusqu'au <strong>${formatDateFR(newEnd)}</strong>.</p>
+            <p>Les chantiers suivants de votre société ont été décalés :</p>
+            <ul>${affectedList}</ul>
+            <p style="color:#7f8c8d;font-size:.9rem">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          </div>
+          <div style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+            Ce message est envoyé automatiquement par le planning Assist Renov.
+          </div>
+        </div>
+      </body></html>`;
+      transport.sendMail({
+        from, to: coData.emails.join(', '),
+        subject: `[Planning] Décalage de chantier : ${mainLabel} prolongé jusqu'au ${formatDateFR(newEnd)}`,
+        html,
+      }).catch(e => console.error('[extend-notif]', e.message));
+    }
+  }
+
+  const updated = db.prepare('SELECT * FROM items WHERE id = ?').get(item.id);
+  res.json({ item: { ...updated, companyId: updated.company_id, clientId: updated.client_id }, shifted });
+});
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function addDays(ymd, days) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const date = new Date(y, m - 1, d + days);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+app.patch('/api/items/:id/color', requireModifier, (req, res) => {
+  const { color } = req.body;
+  const info = db.prepare('UPDATE items SET custom_color=? WHERE id=?').run(color || null, req.params.id);
+  if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  res.json({ ok: true });
+});;
+
 app.post('/api/items', requireModifier, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
@@ -269,6 +370,7 @@ app.post('/api/items', requireModifier, (req, res) => {
   db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status);
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+  sendItemChangeNotification(row, 'créé').catch(e => console.error('[notif-create]', e.message));
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
@@ -286,6 +388,7 @@ app.put('/api/items/:id', requireModifier, (req, res) => {
     .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+  sendItemChangeNotification(row, 'modifié').catch(e => console.error('[notif-update]', e.message));
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
@@ -304,10 +407,32 @@ app.delete('/api/items/:id', requireModifier, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── History ───────────────────────────────────────────────────────
+
+app.get('/api/history/:clientId', requireAuth, (req, res) => {
+  const entries = db.prepare('SELECT * FROM history WHERE client_id=? ORDER BY created_at DESC').all(req.params.clientId);
+  res.json(entries);
+});
+
+app.post('/api/history', requireModifier, (req, res) => {
+  const { clientId, text } = req.body;
+  if (!clientId || !text?.trim()) return res.status(400).json({ error: 'clientId et text sont requis.' });
+  const id = uid();
+  const created_at = new Date().toISOString();
+  db.prepare('INSERT INTO history (id, client_id, text, created_at) VALUES (?, ?, ?, ?)').run(id, clientId, text.trim(), created_at);
+  res.status(201).json({ id, client_id: clientId, text: text.trim(), created_at });
+});
+
+app.delete('/api/history/:id', requireModifier, (req, res) => {
+  const info = db.prepare('DELETE FROM history WHERE id=?').run(req.params.id);
+  if (!info.changes) return res.status(404).json({ error: 'Entrée introuvable.' });
+  res.json({ ok: true });
+});
+
 // ── Statut automatique basé sur les dates ─────────────────────────
 
 function autoUpdateStatuses() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayParis();
   db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ?").run(today);
   db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ?").run(today, today);
   db.prepare("UPDATE items SET status='devis_signe' WHERE start > ?").run(today);
@@ -346,8 +471,10 @@ function formatDateFR(ymd) {
 function buildReminderEmail(item, daysBefore) {
   const label      = item.label || 'Sans nom';
   const dateFR     = formatDateFR(item.start);
+  const endDateFR  = item.end ? formatDateFR(item.end) : '';
   const clientPhones = parseArr(item.client_phones);
   const clientEmails = parseArr(item.client_emails);
+  const companyPhones = parseArr(item.company_phones);
 
   let clientContact = '';
   if (clientPhones.length) {
@@ -412,9 +539,21 @@ function buildReminderEmail(item, daysBefore) {
                       <td style="color:#7f8c8d;font-size:.85rem;width:120px;padding-bottom:8px">Date</td>
                       <td style="font-size:1rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${dateFR}</td>
                     </tr>
+                    ${endDateFR ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de fin</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${endDateFR}</td>
+                    </tr>` : ''}
                     <tr>
                       <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Société</td>
                       <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${item.company_name || '—'}</td>
+                    </tr>
+                    ${companyPhones.length ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Tél. société</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${companyPhones.map(p => `<a href="tel:${p}" style="color:#3498db">${p}</a>`).join(' &nbsp;·&nbsp; ')}</td>
+                    </tr>` : ''}
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Urgences</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px"><a href="tel:0251106645" style="color:#3498db">02.51.10.66.45</a></td>
                     </tr>
                     <tr>
                       <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
@@ -465,15 +604,139 @@ function buildReminderEmail(item, daysBefore) {
   return { html, attachments };
 }
 
+async function sendItemChangeNotification(item, action) {
+  const transport = getMailTransport();
+  if (!transport) return;
+
+  const co = db.prepare('SELECT * FROM companies WHERE id = ?').get(item.company_id || item.companyId);
+  const cl = db.prepare('SELECT * FROM clients WHERE id = ?').get(item.client_id || item.clientId);
+
+  const label       = item.label || 'Sans nom';
+  const companyName = co ? co.name : '—';
+  const clientName  = cl ? cl.name : '—';
+  const startFR     = item.start ? formatDateFR(item.start) : '—';
+  const endFR       = item.end   ? formatDateFR(item.end)   : '—';
+
+  const clientPhones = cl ? parseArr(cl.phones) : [];
+  const clientEmails = cl ? parseArr(cl.emails) : [];
+  let clientContact = '';
+  if (clientPhones.length) clientContact += clientPhones.map(p => `<a href="tel:${p}" style="color:#3498db">${p}</a>`).join(' &nbsp;·&nbsp; ');
+  if (clientEmails.length) { if (clientContact) clientContact += '<br>'; clientContact += clientEmails.map(e => `<a href="mailto:${e}" style="color:#3498db">${e}</a>`).join(' &nbsp;·&nbsp; '); }
+
+  const bannerColor = action === 'créé' ? '#27ae60' : '#e67e22';
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  const hasFavicon  = fs.existsSync(faviconPath);
+  const logoHtml = hasFavicon
+    ? `<img src="cid:favicon_notif" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
+    : '';
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr>
+          <td style="background:#2c3e50;padding:20px 28px">
+            <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+              <tr>
+                <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:${bannerColor};padding:10px 28px">
+            <span style="color:#fff;font-size:.9rem;font-weight:600">Chantier ${action} : ${label}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px">
+            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+            <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+              Le chantier <strong>${label}</strong> a été <strong>${action}</strong>.
+            </p>
+            <table width="100%" cellpadding="0" cellspacing="0"
+                   style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+              <tr>
+                <td style="padding:16px 20px">
+                  <table width="100%" cellpadding="0" cellspacing="6">
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;width:120px;padding-bottom:8px">Chantier</td>
+                      <td style="font-size:1rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${label}</td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Société</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${companyName}</td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">
+                        ${clientName}
+                        ${clientContact ? `<br><span style="font-size:.85rem">${clientContact}</span>` : ''}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de début</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${startFR}</td>
+                    </tr>
+                    <tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de fin</td>
+                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${endFR}</td>
+                    </tr>
+                    ${item.description ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
+                      <td style="font-size:.9rem;color:#2c3e50;padding-bottom:8px">${item.description}</td>
+                    </tr>` : ''}
+                    ${item.notes ? `<tr>
+                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top">Notes</td>
+                      <td style="font-size:.9rem;color:#2c3e50">${item.notes}</td>
+                    </tr>` : ''}
+                  </table>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const attachments = [];
+  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_notif' });
+
+  const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const fromEmail  = process.env.SMTP_USER || '';
+  await transport.sendMail({
+    from: `"Assist Renov" <${fromEmail}>`,
+    to:   COPY_EMAIL,
+    subject: `[Planning] Chantier ${action} : ${label} — ${companyName}`,
+    html,
+    attachments,
+  });
+}
+
 async function sendReminderForDays(transport, daysBefore, sentColumn) {
-  const target = new Date();
-  target.setDate(target.getDate() + daysBefore);
-  const targetDate = target.toISOString().slice(0, 10);
+  const todayParis = getTodayParis();
+  const [y, m, d] = todayParis.split('-').map(Number);
+  const target = new Date(y, m - 1, d + daysBefore);
+  const targetDate = `${target.getFullYear()}-${String(target.getMonth()+1).padStart(2,'0')}-${String(target.getDate()).padStart(2,'0')}`;
+
 
   const items = db.prepare(`
     SELECT i.*,
            c.name AS client_name, c.phones AS client_phones, c.emails AS client_emails,
-           co.name AS company_name, co.emails AS company_emails
+           co.name AS company_name, co.emails AS company_emails, co.phones AS company_phones
     FROM items i
     LEFT JOIN clients c    ON c.id  = i.client_id
     LEFT JOIN companies co ON co.id = i.company_id

@@ -48,6 +48,12 @@ const DB = {
   deleteUser: (id) => API.del(`/api/users/${id}`),
 
   getMe: () => API.get('/api/me'),
+
+  getHistory:  (clientId) => API.get(`/api/history/${clientId}`),
+  addHistory:  (entry) => API.post('/api/history', entry),
+  deleteHistory: (id) => API.del(`/api/history/${id}`),
+  extendItem:  (id, data) => API.post(`/api/items/${id}/extend`, data),
+  updateItemColor: (id, color) => API.patch(`/api/items/${id}/color`, { color }),
 };
 
 // ── Rôle courant (chargé par auth.js) ────────────────────────────
