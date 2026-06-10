@@ -1480,8 +1480,8 @@ function generateWeeklyPDF(items, companies, clients) {
     doc.on('error', reject);
 
     const today = getTodayParis();
-    const in60  = new Date(); in60.setDate(in60.getDate() + 60);
-    const in60s = toYMD(in60);
+    const in7   = new Date(); in7.setDate(in7.getDate() + 7);
+    const in60s = toYMD(in7);
 
     const upcoming = items
       .filter(it => (it.extension_end || it.end) >= today && it.start <= in60s)
@@ -1489,7 +1489,7 @@ function generateWeeklyPDF(items, companies, clients) {
 
     // En-tête
     doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Récap Planning', { align: 'center' });
-    doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (60 jours)`, { align: 'center' });
+    doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (7 jours)`, { align: 'center' });
     doc.moveDown(1.5);
 
     if (!upcoming.length) {
