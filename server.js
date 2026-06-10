@@ -1112,11 +1112,16 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     // Ouvrir le fichier de restauration et copier les données dans la connexion live
     const Database = require('better-sqlite3');
     const restoreDb = new Database(tmpPath, { readonly: true });
-    const TABLES = ['companies', 'clients', 'items', 'history', 'users'];
+    // Ordre : d'abord les tables dépendantes, puis les parents
+    const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
+    const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
 
     db.transaction(() => {
-      for (const table of TABLES) {
+      db.pragma('foreign_keys = OFF');
+      for (const table of DELETE_ORDER) {
         db.prepare(`DELETE FROM ${table}`).run();
+      }
+      for (const table of INSERT_ORDER) {
         const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
         if (!rows.length) continue;
         const cols = Object.keys(rows[0]);
@@ -1124,6 +1129,7 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
         const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
         for (const row of rows) insert.run(Object.values(row));
       }
+      db.pragma('foreign_keys = ON');
     })();
 
     restoreDb.close();
