@@ -799,7 +799,7 @@ app.put('/api/items/:id', requirePlannerOrAbove, async (req, res) => {
   const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=?, depends_on=? WHERE id=?')
     .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+  let row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
 
   const diff = oldRow ? computeItemDiff(oldRow, row) : [];
   const diffStr = diff.length ? diff.map(d => `${d.label}: "${d.from}" → "${d.to}"`).join(', ') : 'aucun changement détecté';
