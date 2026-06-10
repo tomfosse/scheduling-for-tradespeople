@@ -564,6 +564,180 @@ function addDays(ymd, days) {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 
+function itemsOverlap(a, b) {
+  const aEnd = (a.extension_end && a.extension_end > a.end) ? a.extension_end : a.end;
+  const bEnd = (b.extension_end && b.extension_end > b.end) ? b.extension_end : b.end;
+  return a.start <= bEnd && aEnd >= b.start;
+}
+
+function durationDays(item) {
+  const s = new Date(item.start + 'T12:00:00');
+  const e = new Date(item.end   + 'T12:00:00');
+  return Math.max(0, Math.round((e - s) / 86400000));
+}
+
+async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, username) {
+  const transport = getMailTransport();
+  if (!transport) {
+    writeLog('EMAIL-ERREUR', `Notif décalage-dépendance ignorée — SMTP non configuré ("${shiftedItem.label || shiftedItem.id}")`);
+    return;
+  }
+  const co = db.prepare('SELECT * FROM companies WHERE id=?').get(shiftedItem.company_id);
+  const cl = db.prepare('SELECT * FROM clients   WHERE id=?').get(shiftedItem.client_id);
+  const causeCo = db.prepare('SELECT name FROM companies WHERE id=?').get(causeItem.company_id);
+
+  const fromEmail  = process.env.SMTP_USER || '';
+  const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const emails     = [...new Set(parseArr(co?.emails || '[]'))];
+  const toList     = emails.length ? emails.join(', ') : COPY_EMAIL;
+  const bcc        = emails.length ? COPY_EMAIL : undefined;
+
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  const attachments = fs.existsSync(faviconPath)
+    ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_dep' }] : [];
+  const logoHtml = attachments.length
+    ? `<img src="cid:favicon_dep" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">` : '';
+
+  const html = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr><td style="background:#2c3e50;padding:20px 28px">
+          <table cellpadding="0" cellspacing="0"><tr>
+            <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="background:#e67e22;padding:10px 28px">
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Décalage automatique — ${esc(shiftedItem.label || 'Sans nom')}</span>
+        </td></tr>
+        <tr><td style="padding:28px 28px 8px">
+          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+          <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+            Votre chantier <strong>${esc(shiftedItem.label || 'Sans nom')}</strong>
+            pour le client <strong>${esc(cl?.name || '—')}</strong>
+            a été automatiquement décalé car il dépend du chantier
+            <strong>${esc(causeItem.label || 'Sans nom')}</strong>
+            (${esc(causeCo?.name || '—')}) dont la période chevauche la vôtre.
+          </p>
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+            <tr><td style="padding:16px 20px">
+              <table width="100%" cellpadding="0" cellspacing="6">
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;width:140px;padding-bottom:8px">Chantier décalé</td>
+                  <td style="font-size:.95rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${esc(shiftedItem.label || 'Sans nom')}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                  <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${esc(cl?.name || '—')}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Dépend de</td>
+                  <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${esc(causeItem.label || 'Sans nom')} (${esc(causeCo?.name || '—')}) — fin le ${formatDateFR(causeItem.extension_end || causeItem.end)}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Ancien début</td>
+                  <td style="font-size:.95rem;color:#c0392b;text-decoration:line-through;padding-bottom:8px">${formatDateFR(oldStart)}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Nouveau début</td>
+                  <td style="font-size:.95rem;color:#27ae60;font-weight:700;padding-bottom:8px">${formatDateFR(shiftedItem.start)}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem">Nouvelle fin</td>
+                  <td style="font-size:.95rem;color:#27ae60;font-weight:700">${formatDateFR(shiftedItem.end)}</td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+        </td></tr>
+        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+          Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  await transport.sendMail({
+    from: `"Assist Renov" <${fromEmail}>`,
+    to: toList, bcc,
+    subject: `[Planning] Décalage automatique : ${shiftedItem.label || 'Sans nom'} — nouveau départ le ${formatDateFR(shiftedItem.start)}`,
+    html, attachments,
+  });
+  writeLog('EMAIL', `Notif décalage-dépendance envoyée à ${toList} pour "${shiftedItem.label}"`);
+}
+
+// Applique les décalages dus aux dépendances après création/modification d'un item.
+// Règle : si A dépend de B → A doit commencer après la fin de B.
+// Retourne la liste des décalages effectués.
+async function applyDependencyShifts(savedItemId, username) {
+  const shifts = [];
+
+  // ── Étape 1 : l'item sauvegardé dépend de X qui se chevauche → décaler l'item sauvegardé ──
+  let saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
+  if (!saved) return shifts;
+
+  let depends_on = [];
+  try { depends_on = JSON.parse(saved.depends_on || '[]'); } catch {}
+
+  for (const depId of depends_on) {
+    // Recharger saved à chaque itération (ses dates peuvent avoir changé)
+    saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
+    const dep = db.prepare('SELECT * FROM items WHERE id=?').get(depId);
+    if (!dep) continue;
+
+    if (itemsOverlap(saved, dep)) {
+      const oldStart = saved.start;
+      const dur      = durationDays(saved);
+      const afterDep = addDays(dep.extension_end || dep.end, 1);
+      const newEnd   = addDays(afterDep, dur);
+
+      db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterDep, newEnd, savedItemId);
+      saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
+
+      writeLog('DÉCALAGE', `"${saved.label || savedItemId}" décalé (dépendance) : ${oldStart} → ${afterDep}`, username);
+      shifts.push({ itemId: savedItemId, label: saved.label, oldStart, newStart: afterDep, causeId: depId, causeLabel: dep.label });
+
+      sendDependencyShiftEmail(saved, dep, oldStart, username).catch(e =>
+        writeLog('EMAIL-ERREUR', `Échec notif décalage-dep "${saved.label}" : ${e.message}`)
+      );
+    }
+  }
+
+  // ── Étape 2 : d'autres items dépendent de l'item sauvegardé → les décaler ──
+  saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
+  const allItems = db.prepare('SELECT * FROM items WHERE client_id=? AND id!=?').all(saved.client_id, savedItemId);
+
+  for (const other of allItems) {
+    let otherDeps = [];
+    try { otherDeps = JSON.parse(other.depends_on || '[]'); } catch {}
+    if (!otherDeps.includes(savedItemId)) continue;
+
+    if (itemsOverlap(other, saved)) {
+      const oldStart = other.start;
+      const dur      = durationDays(other);
+      const afterSaved = addDays(saved.extension_end || saved.end, 1);
+      const newEnd     = addDays(afterSaved, dur);
+
+      db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterSaved, newEnd, other.id);
+      const shiftedOther = db.prepare('SELECT * FROM items WHERE id=?').get(other.id);
+
+      writeLog('DÉCALAGE', `"${other.label || other.id}" décalé (dépendance inverse) : ${oldStart} → ${afterSaved}`, username);
+      shifts.push({ itemId: other.id, label: other.label, oldStart, newStart: afterSaved, causeId: savedItemId, causeLabel: saved.label });
+
+      sendDependencyShiftEmail(shiftedOther, saved, oldStart, username).catch(e =>
+        writeLog('EMAIL-ERREUR', `Échec notif décalage-dep "${other.label}" : ${e.message}`)
+      );
+    }
+  }
+
+  return shifts;
+}
+
 app.patch('/api/items/:id/color', requirePlannerOrAbove, (req, res) => {
   const { color } = req.body;
   const it = db.prepare('SELECT label FROM items WHERE id=?').get(req.params.id);
@@ -573,7 +747,7 @@ app.patch('/api/items/:id/color', requirePlannerOrAbove, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/items', requirePlannerOrAbove, (req, res) => {
+app.post('/api/items', requirePlannerOrAbove, async (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe', depends_on = [] } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -591,19 +765,22 @@ app.post('/api/items', requirePlannerOrAbove, (req, res) => {
   const id = uid();
   db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status, depends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson);
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+  let row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
   writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end})`, req.session.username);
   sendItemChangeNotification(row, 'créé').catch(e => {
     writeLog('EMAIL-ERREUR', `Échec notif création "${row.label}" : ${e.message}`);
   });
+  // Décalages automatiques par dépendances
+  const shifts = await applyDependencyShifts(id, req.session.username);
+  row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   let depends_on_parsed = [];
   try { depends_on_parsed = JSON.parse(row.depends_on || '[]'); } catch {}
-  res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed });
+  res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed, shifts });
 });
 
-app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
+app.put('/api/items/:id', requirePlannerOrAbove, async (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe', depends_on = [] } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -632,9 +809,12 @@ app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
     .catch(e => {
       writeLog('EMAIL-ERREUR', `Échec notif modification "${row.label}" : ${e.message}`);
     });
+  // Décalages automatiques par dépendances
+  const shifts = await applyDependencyShifts(req.params.id, req.session.username);
+  row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   let depends_on_parsed = [];
   try { depends_on_parsed = JSON.parse(row.depends_on || '[]'); } catch {}
-  res.json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed });
+  res.json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed, shifts });
 });
 
 app.patch('/api/items/:id/status', requirePlannerOrAbove, (req, res) => {

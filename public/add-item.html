@@ -378,11 +378,20 @@
     };
 
     try {
-      await DB.saveItem(item);
+      const saved = await DB.saveItem(item);
+      const shifts = saved.shifts || [];
       if (id) {
-        showAlert('Élément mis à jour avec succès !');
+        if (shifts.length) {
+          showAlert(`Élément mis à jour. ${shifts.length} décalage(s) automatique(s) effectué(s) — mail(s) envoyé(s).`, 'success');
+        } else {
+          showAlert('Élément mis à jour avec succès !');
+        }
       } else {
-        showAlert('Élément ajouté au planning avec succès !');
+        if (shifts.length) {
+          showAlert(`Élément ajouté. ${shifts.length} décalage(s) automatique(s) effectué(s) — mail(s) envoyé(s).`, 'success');
+        } else {
+          showAlert('Élément ajouté au planning avec succès !');
+        }
         document.getElementById('editId').value = '';
         document.getElementById('label').value = '';
         document.getElementById('description').value = '';
