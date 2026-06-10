@@ -364,7 +364,7 @@ td.today-col {
   nav a,
   nav > button,
   nav > span {
-    display: none;
+    display: none !important;
   }
 
   /* Menu ouvert */
