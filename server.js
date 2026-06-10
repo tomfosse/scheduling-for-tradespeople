@@ -842,7 +842,7 @@ async function sendItemChangeNotification(item, action, opts = {}) {
   await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
     to:   companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
-    bcc:  companyEmails.length ? COPY_EMAIL : '',
+    bcc:  companyEmails.length ? COPY_EMAIL : undefined,
     subject: `[Planning] Chantier ${action} : ${label} — ${companyName}`,
     html,
     attachments,
@@ -883,7 +883,7 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     const mailOptions = {
       from,
       to:      companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
-      bcc:     companyEmails.length ? COPY_EMAIL : '',
+      bcc:     companyEmails.length ? COPY_EMAIL : undefined,
       subject,
       html,
       attachments,
