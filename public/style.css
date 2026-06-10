@@ -1,6 +1,6 @@
 :root {
-  --primary: #2c3e50;
-  --accent: #3498db;
+  --primary: #3c6289;
+  --accent: #819f34;
   --accent2: #9b59b6;
   --success: #27ae60;
   --danger: #e74c3c;
@@ -300,7 +300,7 @@ table.planning tbody tr:hover td.col-company { background: #e8f0fb; }
 .tab-panel.active { display: block; }
 
 /* ── TODAY ── */
-th.today-col { background: #1a6fa8 !important; }
+th.today-col { background: #3c6289 !important; }
 td.today-col { background: #eaf4ff !important; }
 
 @media (max-width: 768px) {
