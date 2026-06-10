@@ -359,8 +359,9 @@ td.today-col {
   .month-label { min-width: unset; }
   .modal { width: 95%; padding: 16px; }
   .planning-wrap { -webkit-overflow-scrolling: touch; }
-  table.planning tbody td.col-company { min-width: 90px; font-size: .75rem; }
-  table.planning tbody td.day-cell { min-width: 26px; max-width: 26px; }
+  table.planning tbody td.col-company { min-width: 64px; max-width: 64px; font-size: .7rem; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.planning thead th.col-company { min-width: 64px; max-width: 64px; font-size: .7rem; }
+  table.planning tbody td.day-cell { min-width: 22px; max-width: 22px; }
 
   /* ── Burger menu ── */
   nav {
