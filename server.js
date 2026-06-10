@@ -313,11 +313,16 @@ app.put('/api/items/:id', requireModifier, (req, res) => {
     return res.status(400).json({ error: 'La description est requise.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
+
+  const oldRow = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=? WHERE id=?')
     .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
-  sendItemChangeNotification(row, 'modifié').catch(e => console.error('[notif-update]', e.message));
+
+  const diff = oldRow ? computeItemDiff(oldRow, row) : [];
+  sendItemChangeNotification(row, 'modifié', { username: req.session.username, diff })
+    .catch(e => console.error('[notif-update]', e.message));
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
@@ -533,7 +538,38 @@ function buildReminderEmail(item, daysBefore) {
   return { html, attachments };
 }
 
-function buildChangeNotifHtml(item, action) {
+const STATUS_LABELS_SERVER = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+
+function computeItemDiff(oldItem, newItem) {
+  const changes = [];
+  const fields = [
+    { key: 'label',       label: 'Nom du chantier' },
+    { key: 'start',       label: 'Date de début',   fmt: v => v ? formatDateFR(v) : v },
+    { key: 'end',         label: 'Date de fin',     fmt: v => v ? formatDateFR(v) : v },
+    { key: 'status',      label: 'État',            fmt: v => STATUS_LABELS_SERVER[v] || v },
+    { key: 'description', label: 'Description' },
+    { key: 'notes',       label: 'Notes' },
+    { key: 'company_id',  label: 'Société', fmt: (v) => {
+      const co = db.prepare('SELECT name FROM companies WHERE id=?').get(v);
+      return co ? co.name : v;
+    }},
+    { key: 'client_id',   label: 'Client', fmt: (v) => {
+      const cl = db.prepare('SELECT name FROM clients WHERE id=?').get(v);
+      return cl ? cl.name : v;
+    }},
+  ];
+  for (const f of fields) {
+    const oldVal = oldItem[f.key] ?? '';
+    const newVal = newItem[f.key] ?? '';
+    if (String(oldVal) !== String(newVal)) {
+      const fmt = f.fmt || (v => v);
+      changes.push({ label: f.label, from: fmt(oldVal) || '—', to: fmt(newVal) || '—' });
+    }
+  }
+  return changes;
+}
+
+function buildChangeNotifHtml(item, action, opts = {}) {
   const label       = item.label || 'Sans nom';
   const companyName = item.company_name || '—';
   const clientName  = item.client_name  || '—';
@@ -579,10 +615,10 @@ function buildChangeNotifHtml(item, action) {
           <td style="padding:28px 28px 8px">
             <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour,</p>
             <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
-              Le chantier <strong>${label}</strong> a été <strong>${action}</strong>.
+              Le chantier <strong>${label}</strong> a été <strong>${action}</strong>${opts.username ? ` par <strong>${esc(opts.username)}</strong>` : ''}.
             </p>
             <table width="100%" cellpadding="0" cellspacing="0"
-                   style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+                   style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:${opts.diff && opts.diff.length ? '16px' : '24px'}">
               <tr><td style="padding:16px 20px">
                 <table width="100%" cellpadding="0" cellspacing="6">
                   <tr>
@@ -619,6 +655,26 @@ function buildChangeNotifHtml(item, action) {
                 </table>
               </td></tr>
             </table>
+            ${opts.diff && opts.diff.length ? `
+            <p style="margin:0 0 12px;font-size:.95rem;font-weight:600;color:#2c3e50">Modifications apportées :</p>
+            <table width="100%" cellpadding="0" cellspacing="0"
+                   style="border-radius:8px;border:1px solid #f0c060;margin-bottom:24px;overflow:hidden">
+              <thead>
+                <tr style="background:#fff8e6">
+                  <th style="padding:8px 14px;text-align:left;font-size:.8rem;color:#7f8c8d;font-weight:600;width:130px">Champ</th>
+                  <th style="padding:8px 14px;text-align:left;font-size:.8rem;color:#c0392b;font-weight:600">Avant</th>
+                  <th style="padding:8px 14px;text-align:left;font-size:.8rem;color:#27ae60;font-weight:600">Après</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${opts.diff.map((ch, i) => `
+                <tr style="background:${i % 2 === 0 ? '#fffdf5' : '#fff'}">
+                  <td style="padding:8px 14px;font-size:.85rem;color:#7f8c8d;border-top:1px solid #f0e0c0">${esc(ch.label)}</td>
+                  <td style="padding:8px 14px;font-size:.85rem;color:#c0392b;border-top:1px solid #f0e0c0;text-decoration:line-through">${esc(String(ch.from))}</td>
+                  <td style="padding:8px 14px;font-size:.85rem;color:#27ae60;border-top:1px solid #f0e0c0;font-weight:600">${esc(String(ch.to))}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>` : '<div style="margin-bottom:24px"></div>'}
             <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
           </td>
         </tr>
@@ -634,7 +690,7 @@ function buildChangeNotifHtml(item, action) {
 </html>`;
 }
 
-async function sendItemChangeNotification(item, action) {
+async function sendItemChangeNotification(item, action, opts = {}) {
   const transport = getMailTransport();
   if (!transport) return;
 
@@ -643,13 +699,13 @@ async function sendItemChangeNotification(item, action) {
 
   const enriched = {
     ...item,
-    company_name:   co?.name || '—',
-    client_name:    cl?.name || '—',
-    client_phones:  cl?.phones || '[]',
-    client_emails:  cl?.emails || '[]',
+    company_name:  co?.name || '—',
+    client_name:   cl?.name || '—',
+    client_phones: cl?.phones || '[]',
+    client_emails: cl?.emails || '[]',
   };
 
-  const html        = buildChangeNotifHtml(enriched, action);
+  const html        = buildChangeNotifHtml(enriched, action, opts);
   const label       = item.label || 'Sans nom';
   const companyName = enriched.company_name;
 
