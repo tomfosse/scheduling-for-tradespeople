@@ -91,6 +91,9 @@ try { db.prepare("ALTER TABLE companies ADD COLUMN emails TEXT NOT NULL DEFAULT 
 // ── Migrations items (custom_color) ───────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").run(); } catch {}
 
+// ── Migrations items (depends_on) ─────────────────────────────────
+try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (
   id TEXT PRIMARY KEY,

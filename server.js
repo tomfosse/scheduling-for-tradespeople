@@ -400,7 +400,11 @@ app.delete('/api/clients/:id', requireModifier, (req, res) => {
 
 app.get('/api/items', (req, res) => {
   res.json(db.prepare('SELECT * FROM items ORDER BY start').all()
-    .map(r => ({ ...r, companyId: r.company_id, clientId: r.client_id })));
+    .map(r => {
+      let depends_on = [];
+      try { depends_on = JSON.parse(r.depends_on || '[]'); } catch {}
+      return { ...r, companyId: r.company_id, clientId: r.client_id, depends_on };
+    }));
 });
 
 app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
@@ -570,7 +574,7 @@ app.patch('/api/items/:id/color', requirePlannerOrAbove, (req, res) => {
 });
 
 app.post('/api/items', requirePlannerOrAbove, (req, res) => {
-  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
+  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe', depends_on = [] } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
   if (!label.trim())
@@ -583,9 +587,10 @@ app.post('/api/items', requirePlannerOrAbove, (req, res) => {
     return res.status(400).json({ error: 'La date de début ne peut pas être un week-end.' });
   if (isWeekendDate(end))
     return res.status(400).json({ error: 'La date de fin ne peut pas être un week-end.' });
+  const dependsOnJson = JSON.stringify(Array.isArray(depends_on) ? depends_on : []);
   const id = uid();
-  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status);
+  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status, depends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson);
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
@@ -593,11 +598,13 @@ app.post('/api/items', requirePlannerOrAbove, (req, res) => {
   sendItemChangeNotification(row, 'créé').catch(e => {
     writeLog('EMAIL-ERREUR', `Échec notif création "${row.label}" : ${e.message}`);
   });
-  res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
+  let depends_on_parsed = [];
+  try { depends_on_parsed = JSON.parse(row.depends_on || '[]'); } catch {}
+  res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed });
 });
 
 app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
-  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
+  const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe', depends_on = [] } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
   if (!label.trim())
@@ -611,9 +618,10 @@ app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
   if (isWeekendDate(end))
     return res.status(400).json({ error: 'La date de fin ne peut pas être un week-end.' });
 
+  const dependsOnJson = JSON.stringify(Array.isArray(depends_on) ? depends_on : []);
   const oldRow = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
-  const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=? WHERE id=?')
-    .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, req.params.id);
+  const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=?, depends_on=? WHERE id=?')
+    .run(companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
 
@@ -624,7 +632,9 @@ app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
     .catch(e => {
       writeLog('EMAIL-ERREUR', `Échec notif modification "${row.label}" : ${e.message}`);
     });
-  res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
+  let depends_on_parsed = [];
+  try { depends_on_parsed = JSON.parse(row.depends_on || '[]'); } catch {}
+  res.json({ ...row, companyId: row.company_id, clientId: row.client_id, depends_on: depends_on_parsed });
 });
 
 app.patch('/api/items/:id/status', requirePlannerOrAbove, (req, res) => {

@@ -26,6 +26,10 @@
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
+    <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
+      <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
+      <button id="clearClientFilter" title="Supprimer le filtre" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:1rem;padding:0;line-height:1">×</button>
+    </div>
     <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto" id="addItemBtn">+ Ajouter un élément</a>
   </div>
 
@@ -136,6 +140,7 @@
     <h3 id="ficheTitle">Fiche client</h3>
     <div id="ficheBody"></div>
     <div class="modal-actions">
+      <button class="btn btn-primary btn-sm" id="ficheFilterBtn" style="margin-right:auto">Filtrer ce client dans le planning</button>
       <button class="btn btn-ghost btn-sm" id="ficheClose">Fermer</button>
     </div>
   </div>
@@ -161,7 +166,8 @@
   let currentMonth = new Date().getMonth();
 
   let _companies = [], _clients = [], _items = [];
-  let _viewByClient = false; // Feature 1: toggle view
+  let _viewByClient = false;
+  let _filteredClientId = null; // filtre client actif
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -204,7 +210,21 @@
     const firstDay = ymd(1);
     const lastDay  = ymd(days);
 
-    const rows = _viewByClient ? _clients : _companies;
+    let rows = _viewByClient ? _clients : _companies;
+
+    // Filtre client actif : n'afficher que les lignes concernant ce client
+    if (_filteredClientId) {
+      if (_viewByClient) {
+        rows = rows.filter(r => r.id === _filteredClientId);
+      } else {
+        // Vue par société : ne garder que les sociétés ayant des items pour ce client
+        const activeCompanyIds = new Set(
+          _items.filter(it => it.clientId === _filteredClientId).map(it => it.companyId)
+        );
+        rows = rows.filter(r => activeCompanyIds.has(r.id));
+      }
+    }
+
     if (!rows.length) {
       const noun = _viewByClient ? 'client' : 'société';
       const href = _viewByClient ? '/clients' : '/societes';
@@ -218,7 +238,9 @@
       const rowItems = _items
         .filter(it => {
           const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
-          return (_viewByClient ? it.clientId === row.id : it.companyId === row.id) && it.start <= lastDay && effEnd >= firstDay;
+          const matchRow = _viewByClient ? it.clientId === row.id : it.companyId === row.id;
+          const matchFilter = !_filteredClientId || it.clientId === _filteredClientId;
+          return matchRow && matchFilter && it.start <= lastDay && effEnd >= firstDay;
         })
         .map(it => {
           const hasExt = it.extension_end && it.extension_end > it.end;
@@ -351,6 +373,27 @@
     const statusColor = STATUS_COLORS[item.status] || '#999';
     const statusLabel = STATUS_LABELS[item.status] || item.status;
     document.getElementById('modalTitle').textContent = item.label || ((co?.name || '?') + ' — ' + (cl?.name || '?'));
+
+    // Construire l'affichage des dépendances
+    const deps = Array.isArray(item.depends_on) ? item.depends_on : [];
+    let depsHtml = '';
+    if (deps.length) {
+      const depItems = deps.map(depId => {
+        const dep = _items.find(i => i.id === depId);
+        if (!dep) return null;
+        const depCo = _companies.find(c => c.id === dep.companyId);
+        const sc = STATUS_COLORS[dep.status] || '#999';
+        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#f0f2f5;border:1px solid #dde;border-radius:4px;padding:2px 7px;font-size:.8rem;margin:2px">
+          <span style="width:7px;height:7px;border-radius:50%;background:${sc};flex-shrink:0"></span>
+          ${esc(dep.label || '(sans nom)')}${depCo ? ` <span style="color:var(--muted)">— ${esc(depCo.name)}</span>` : ''}
+          <span style="color:var(--muted)">${dep.start}→${dep.end}</span>
+        </span>`;
+      }).filter(Boolean);
+      if (depItems.length) {
+        depsHtml = `<tr><td style="color:var(--muted);vertical-align:top;padding-right:12px">Dépend de</td><td style="padding:4px 0"><div style="display:flex;flex-wrap:wrap;gap:2px">${depItems.join('')}</div></td></tr>`;
+      }
+    }
+
     document.getElementById('modalBody').innerHTML = `
       <table style="font-size:.9rem;line-height:2">
         ${item.label ? `<tr><td style="color:var(--muted);padding-right:12px">Nom</td><td><strong>${esc(item.label)}</strong></td></tr>` : ''}
@@ -363,6 +406,7 @@
         <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
         ${item.description ? `<tr><td style="color:var(--muted);vertical-align:top">Description</td><td>${esc(item.description)}</td></tr>` : ''}
         ${item.notes ? `<tr><td style="color:var(--muted);vertical-align:top">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
+        ${depsHtml}
       </table>`;
 
     activeItemId = itemId;
@@ -454,7 +498,10 @@
 
   // ── Fiche client ──────────────────────────────────────────────────
 
+  let _ficheClientId = null;
+
   async function openFiche(clientId) {
+    _ficheClientId = clientId;
     const cl = _clients.find(x => x.id === clientId);
     if (!cl) return;
     const missions = _items.filter(i => i.clientId === clientId);
@@ -567,6 +614,28 @@
     document.getElementById('ficheModal').classList.remove('open');
   document.getElementById('ficheModal').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
+  document.getElementById('ficheFilterBtn').addEventListener('click', () => {
+    if (!_ficheClientId) return;
+    const cl = _clients.find(x => x.id === _ficheClientId);
+    _filteredClientId = _ficheClientId;
+    document.getElementById('clientFilterName').textContent = cl ? cl.name : _ficheClientId;
+    document.getElementById('clientFilterBadge').style.display = 'flex';
+    // Passer en vue par client si pas déjà actif
+    if (!_viewByClient) {
+      _viewByClient = true;
+      document.getElementById('toggleViewBtn').textContent = 'Vue par société';
+      renderHeader();
+    }
+    renderBody();
+    document.getElementById('ficheModal').classList.remove('open');
+  });
+
+  document.getElementById('clearClientFilter').addEventListener('click', () => {
+    _filteredClientId = null;
+    document.getElementById('clientFilterBadge').style.display = 'none';
+    renderBody();
   });
 
   document.getElementById('modalClose').addEventListener('click', () =>
