@@ -1333,6 +1333,7 @@ app.listen(PORT, () => {
 });
 
 async function sendDeployNotification() {
+  if (process.env.NODE_ENV !== 'production') return;
   const transport = getMailTransport();
   if (!transport) return;
 
