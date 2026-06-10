@@ -533,21 +533,15 @@ function buildReminderEmail(item, daysBefore) {
   return { html, attachments };
 }
 
-async function sendItemChangeNotification(item, action) {
-  const transport = getMailTransport();
-  if (!transport) return;
-
-  const co = db.prepare('SELECT * FROM companies WHERE id = ?').get(item.company_id || item.companyId);
-  const cl = db.prepare('SELECT * FROM clients WHERE id = ?').get(item.client_id || item.clientId);
-
+function buildChangeNotifHtml(item, action) {
   const label       = item.label || 'Sans nom';
-  const companyName = co ? co.name : '—';
-  const clientName  = cl ? cl.name : '—';
+  const companyName = item.company_name || '—';
+  const clientName  = item.client_name  || '—';
   const startFR     = item.start ? formatDateFR(item.start) : '—';
   const endFR       = item.end   ? formatDateFR(item.end)   : '—';
 
-  const clientPhones = cl ? parseArr(cl.phones) : [];
-  const clientEmails = cl ? parseArr(cl.emails) : [];
+  const clientPhones = parseArr(item.client_phones);
+  const clientEmails = parseArr(item.client_emails);
   let clientContact = '';
   if (clientPhones.length) clientContact += clientPhones.map(p => `<a href="tel:${p}" style="color:#3498db">${p}</a>`).join(' &nbsp;·&nbsp; ');
   if (clientEmails.length) { if (clientContact) clientContact += '<br>'; clientContact += clientEmails.map(e => `<a href="mailto:${e}" style="color:#3498db">${e}</a>`).join(' &nbsp;·&nbsp; '); }
@@ -555,11 +549,11 @@ async function sendItemChangeNotification(item, action) {
   const bannerColor = action === 'créé' ? '#27ae60' : '#e67e22';
   const faviconPath = path.join(__dirname, 'public', 'favicon.png');
   const hasFavicon  = fs.existsSync(faviconPath);
-  const logoHtml = hasFavicon
+  const logoHtml    = hasFavicon
     ? `<img src="cid:favicon_notif" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
     : '';
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
@@ -589,43 +583,41 @@ async function sendItemChangeNotification(item, action) {
             </p>
             <table width="100%" cellpadding="0" cellspacing="0"
                    style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
-              <tr>
-                <td style="padding:16px 20px">
-                  <table width="100%" cellpadding="0" cellspacing="6">
-                    <tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;width:120px;padding-bottom:8px">Chantier</td>
-                      <td style="font-size:1rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${label}</td>
-                    </tr>
-                    <tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Société</td>
-                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${companyName}</td>
-                    </tr>
-                    <tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
-                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">
-                        ${clientName}
-                        ${clientContact ? `<br><span style="font-size:.85rem">${clientContact}</span>` : ''}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de début</td>
-                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${startFR}</td>
-                    </tr>
-                    <tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de fin</td>
-                      <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${endFR}</td>
-                    </tr>
-                    ${item.description ? `<tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
-                      <td style="font-size:.9rem;color:#2c3e50;padding-bottom:8px">${item.description}</td>
-                    </tr>` : ''}
-                    ${item.notes ? `<tr>
-                      <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top">Notes</td>
-                      <td style="font-size:.9rem;color:#2c3e50">${item.notes}</td>
-                    </tr>` : ''}
-                  </table>
-                </td>
-              </tr>
+              <tr><td style="padding:16px 20px">
+                <table width="100%" cellpadding="0" cellspacing="6">
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;width:120px;padding-bottom:8px">Chantier</td>
+                    <td style="font-size:1rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${label}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Société</td>
+                    <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${companyName}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                    <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">
+                      ${clientName}
+                      ${clientContact ? `<br><span style="font-size:.85rem">${clientContact}</span>` : ''}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de début</td>
+                    <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${startFR}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Date de fin</td>
+                    <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${endFR}</td>
+                  </tr>
+                  ${item.description ? `<tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
+                    <td style="font-size:.9rem;color:#2c3e50;padding-bottom:8px">${item.description}</td>
+                  </tr>` : ''}
+                  ${item.notes ? `<tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top">Notes</td>
+                    <td style="font-size:.9rem;color:#2c3e50">${item.notes}</td>
+                  </tr>` : ''}
+                </table>
+              </td></tr>
             </table>
             <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
           </td>
@@ -640,9 +632,30 @@ async function sendItemChangeNotification(item, action) {
   </table>
 </body>
 </html>`;
+}
 
+async function sendItemChangeNotification(item, action) {
+  const transport = getMailTransport();
+  if (!transport) return;
+
+  const co = db.prepare('SELECT * FROM companies WHERE id = ?').get(item.company_id || item.companyId);
+  const cl = db.prepare('SELECT * FROM clients WHERE id = ?').get(item.client_id || item.clientId);
+
+  const enriched = {
+    ...item,
+    company_name:   co?.name || '—',
+    client_name:    cl?.name || '—',
+    client_phones:  cl?.phones || '[]',
+    client_emails:  cl?.emails || '[]',
+  };
+
+  const html        = buildChangeNotifHtml(enriched, action);
+  const label       = item.label || 'Sans nom';
+  const companyName = enriched.company_name;
+
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
   const attachments = [];
-  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_notif' });
+  if (fs.existsSync(faviconPath)) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_notif' });
 
   const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
   const fromEmail  = process.env.SMTP_USER || '';
@@ -796,6 +809,88 @@ app.post('/api/reminders/run', requireAuth, requireAdmin, async (req, res) => {
     console.log = _log;
     res.status(500).json({ error: e.message, logs });
   }
+});
+
+// ── Prévisualisation emails (admin) ───────────────────────────────
+
+function getSampleItem() {
+  return db.prepare(`
+    SELECT i.*,
+           c.name AS client_name, c.phones AS client_phones, c.emails AS client_emails,
+           co.name AS company_name, co.emails AS company_emails, co.phones AS company_phones
+    FROM items i
+    LEFT JOIN clients c    ON c.id  = i.client_id
+    LEFT JOIN companies co ON co.id = i.company_id
+    ORDER BY i.start DESC LIMIT 1
+  `).get();
+}
+
+app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
+  const item = getSampleItem();
+  if (!item) return res.status(404).send('<p>Aucun chantier en base pour la prévisualisation.</p>');
+
+  let html = '';
+  const type = req.params.type;
+
+  if (type === 'reminder-5d') {
+    ({ html } = buildReminderEmail(item, 5));
+  } else if (type === 'reminder-1d') {
+    ({ html } = buildReminderEmail(item, 1));
+  } else if (type === 'change-created') {
+    const co = db.prepare('SELECT * FROM companies WHERE id=?').get(item.company_id);
+    const cl = db.prepare('SELECT * FROM clients WHERE id=?').get(item.client_id);
+    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'créé');
+  } else if (type === 'change-modified') {
+    const co = db.prepare('SELECT * FROM companies WHERE id=?').get(item.company_id);
+    const cl = db.prepare('SELECT * FROM clients WHERE id=?').get(item.client_id);
+    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'modifié');
+  } else {
+    return res.status(404).send('<p>Type inconnu. Types disponibles : reminder-5d, reminder-1d, change-created, change-modified</p>');
+  }
+
+  // Remplacer les images CID par le logo en base64 pour la preview
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  if (fs.existsSync(faviconPath)) {
+    const b64 = fs.readFileSync(faviconPath).toString('base64');
+    html = html.replace(/cid:favicon[a-z_]*/g, `data:image/png;base64,${b64}`);
+  }
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(html);
+});
+
+app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><title>Prévisualisation emails</title>
+<style>body{font-family:sans-serif;background:#f0f2f5;padding:32px}h1{color:#2c3e50;margin-bottom:24px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}.card{background:#fff;border-radius:10px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-decoration:none;color:#2c3e50;display:block;transition:transform .15s}.card:hover{transform:translateY(-2px)}.card h3{margin:0 0 8px;font-size:1rem}.card p{margin:0;font-size:.85rem;color:#7f8c8d}.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600;margin-bottom:10px}.green{background:#d4edda;color:#155724}.orange{background:#ffecd2;color:#9a4e00}a.back{color:#3498db;text-decoration:none;font-size:.9rem;display:inline-block;margin-bottom:20px}</style>
+</head>
+<body>
+<a class="back" href="/">← Retour au planning</a>
+<h1>Prévisualisation des emails</h1>
+<div class="grid">
+  <a class="card" href="/api/email-preview/reminder-5d" target="_blank">
+    <span class="tag green">Relance</span>
+    <h3>Rappel J-5</h3>
+    <p>Email envoyé 5 jours avant le début d'un chantier</p>
+  </a>
+  <a class="card" href="/api/email-preview/reminder-1d" target="_blank">
+    <span class="tag green">Relance</span>
+    <h3>Rappel J-1</h3>
+    <p>Email envoyé la veille du début d'un chantier</p>
+  </a>
+  <a class="card" href="/api/email-preview/change-created" target="_blank">
+    <span class="tag" style="background:#d4edda;color:#155724">Notification</span>
+    <h3>Chantier créé</h3>
+    <p>Email envoyé lors de la création d'un chantier</p>
+  </a>
+  <a class="card" href="/api/email-preview/change-modified" target="_blank">
+    <span class="tag orange">Notification</span>
+    <h3>Chantier modifié</h3>
+    <p>Email envoyé lors de la modification d'un chantier</p>
+  </a>
+</div>
+</body></html>`);
 });
 
 // ── Start ──────────────────────────────────────────────────────────
