@@ -895,11 +895,16 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
   } else if (type === 'change-created') {
     const co = db.prepare('SELECT * FROM companies WHERE id=?').get(item.company_id);
     const cl = db.prepare('SELECT * FROM clients WHERE id=?').get(item.client_id);
-    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'créé');
+    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'créé', { username: req.session.username });
   } else if (type === 'change-modified') {
     const co = db.prepare('SELECT * FROM companies WHERE id=?').get(item.company_id);
     const cl = db.prepare('SELECT * FROM clients WHERE id=?').get(item.client_id);
-    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'modifié');
+    const sampleDiff = [
+      { label: 'Date de fin',      from: item.end ? formatDateFR(item.end) : '—',   to: item.end ? formatDateFR(addDays(item.end, 3)) : '—' },
+      { label: 'Notes',            from: item.notes || '—',                          to: (item.notes || '') + ' (mise à jour)' },
+      { label: 'État',             from: 'Devis signé',                              to: 'Chantier en cours' },
+    ];
+    html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'modifié', { username: req.session.username, diff: sampleDiff });
   } else {
     return res.status(404).send('<p>Type inconnu. Types disponibles : reminder-5d, reminder-1d, change-created, change-modified</p>');
   }
