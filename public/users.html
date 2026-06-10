@@ -36,7 +36,11 @@
             <input type="text" id="username" placeholder="Ex : pierre, marie…" required autocomplete="off">
           </div>
           <div class="field">
-            <label id="passwordLabel">Mot de passe * <span style="font-weight:400;color:var(--muted)">(min. 6 caractères)</span></label>
+            <label>Adresse email * <span id="emailHint" style="font-weight:400;color:var(--muted)">(le mot de passe temporaire y sera envoyé)</span></label>
+            <input type="email" id="email" placeholder="prenom@exemple.com" autocomplete="off">
+          </div>
+          <div class="field" id="passwordField" style="display:none">
+            <label>Nouveau mot de passe <span style="font-weight:400;color:var(--muted)">(laisser vide pour ne pas changer)</span></label>
             <input type="password" id="password" placeholder="••••••••" autocomplete="new-password">
           </div>
           <div class="field">
@@ -108,7 +112,10 @@
       const isMe = u.username === _me.username;
       const rs   = roleStyle[u.role] || roleStyle.modifier;
       html += `<tr>
-        <td><strong>${esc(u.username)}</strong> ${isMe ? '<span style="color:var(--muted);font-size:.8rem">(vous)</span>' : ''}</td>
+        <td>
+          <strong>${esc(u.username)}</strong> ${isMe ? '<span style="color:var(--muted);font-size:.8rem">(vous)</span>' : ''}
+          ${u.email ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(u.email)}</span>` : ''}
+        </td>
         <td>
           <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600;${rs}">
             ${ROLE_LABELS[u.role] || u.role}
@@ -129,13 +136,14 @@
     if (!u) return;
     document.getElementById('editId').value   = u.id;
     document.getElementById('username').value = u.username;
+    document.getElementById('email').value    = u.email || '';
     document.getElementById('password').value = '';
     document.getElementById('role').value     = u.role || 'modifier';
-    document.getElementById('formTitle').textContent  = 'Modifier l\'utilisateur';
-    document.getElementById('submitBtn').textContent  = 'Mettre à jour';
+    document.getElementById('formTitle').textContent   = 'Modifier l\'utilisateur';
+    document.getElementById('submitBtn').textContent   = 'Mettre à jour';
     document.getElementById('cancelBtn').style.display = '';
-    document.getElementById('passwordLabel').innerHTML =
-      'Nouveau mot de passe <span style="font-weight:400;color:var(--muted)">(laisser vide pour ne pas changer)</span>';
+    document.getElementById('emailHint').textContent   = '(optionnel)';
+    document.getElementById('passwordField').style.display = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -154,11 +162,11 @@
     document.getElementById('userForm').reset();
     document.getElementById('editId').value = '';
     document.getElementById('role').value   = 'modifier';
-    document.getElementById('formTitle').textContent  = 'Ajouter un utilisateur';
-    document.getElementById('submitBtn').textContent  = 'Créer l\'utilisateur';
+    document.getElementById('formTitle').textContent   = 'Ajouter un utilisateur';
+    document.getElementById('submitBtn').textContent   = 'Créer l\'utilisateur';
     document.getElementById('cancelBtn').style.display = 'none';
-    document.getElementById('passwordLabel').innerHTML =
-      'Mot de passe * <span style="font-weight:400;color:var(--muted)">(min. 6 caractères)</span>';
+    document.getElementById('emailHint').textContent   = '(le mot de passe temporaire y sera envoyé)';
+    document.getElementById('passwordField').style.display = 'none';
   }
 
   document.getElementById('cancelBtn').addEventListener('click', resetForm);
@@ -167,18 +175,17 @@
     e.preventDefault();
     const id       = document.getElementById('editId').value;
     const username = document.getElementById('username').value.trim();
+    const email    = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const role     = document.getElementById('role').value;
 
-    if (!id && !password) return showAlert('Le mot de passe est requis pour un nouvel utilisateur.', 'error');
-
     try {
       if (id) {
-        await DB.updateUser(id, { username, password: password || undefined, role });
+        await DB.updateUser(id, { username, email, password: password || undefined, role });
         showAlert('Utilisateur mis à jour.');
       } else {
-        await DB.createUser({ username, password, role });
-        showAlert('Utilisateur créé avec succès.');
+        await DB.createUser({ username, email, role });
+        showAlert(`Utilisateur créé. Un email avec les identifiants a été envoyé à ${email}.`);
       }
       resetForm();
       renderList();

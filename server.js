@@ -144,31 +144,126 @@ app.get('/api/me', (req, res) => {
 // ── Users (admin only) ───────────────────────────────────────────
 
 app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
-  res.json(db.prepare('SELECT id, username, is_admin, role FROM users ORDER BY username').all()
+  res.json(db.prepare('SELECT id, username, email, is_admin, role FROM users ORDER BY username').all()
     .map(u => ({ ...u, role: u.role || (u.is_admin ? 'admin' : 'modifier'), isAdmin: u.role === 'admin' || !!u.is_admin })));
 });
 
-app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
-  const { username, password, role = 'modifier' } = req.body;
-  if (!username?.trim() || !password)
-    return res.status(400).json({ error: 'Nom d\'utilisateur et mot de passe requis.' });
-  if (password.length < 6)
-    return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+async function sendWelcomeEmail(to, username, tempPassword) {
+  const transport = getMailTransport();
+  if (!transport) {
+    writeLog('EMAIL-ERREUR', `Email de bienvenue non envoyé à "${to}" — SMTP non configuré`);
+    return;
+  }
+  const fromEmail  = process.env.SMTP_USER || '';
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  const attachments = fs.existsSync(faviconPath)
+    ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_welcome' }]
+    : [];
+  const logoHtml = attachments.length
+    ? `<img src="cid:favicon_welcome" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
+    : '';
+  const siteUrl = 'https://planning.assist-renov.com';
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="520" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr><td style="background:#3c6289;padding:20px 28px">
+          <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+            <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="background:#819f34;padding:10px 28px">
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Bienvenue sur le planning Assist Renov !</span>
+        </td></tr>
+        <tr><td style="padding:28px 28px 8px">
+          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(username)}</strong>,</p>
+          <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+            Un compte a été créé pour vous sur le planning Assist Renov.
+            Voici vos identifiants de connexion :
+          </p>
+          <table width="100%" cellpadding="0" cellspacing="0"
+                 style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+            <tr><td style="padding:20px 24px">
+              <table width="100%" cellpadding="0" cellspacing="8">
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;width:140px;padding-bottom:12px">Adresse du site</td>
+                  <td style="padding-bottom:12px"><a href="${siteUrl}" style="color:#3c6289;font-weight:600">${siteUrl}</a></td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:12px">Nom d'utilisateur</td>
+                  <td style="padding-bottom:12px"><strong style="font-size:1rem;color:#2c3e50">${esc(username)}</strong></td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem">Mot de passe</td>
+                  <td><strong style="font-size:1.1rem;color:#2c3e50;letter-spacing:1px;font-family:monospace">${esc(tempPassword)}</strong></td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="margin:0 0 8px;font-size:.9rem;color:#e67e22;font-weight:600">
+            ⚠️ Pensez à changer votre mot de passe après votre première connexion.
+          </p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">
+            Pour cela, cliquez sur l'icône 🔑 dans le menu en haut de la page.
+          </p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>
+        </td></tr>
+        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+          Ce message est envoyé automatiquement. Ne pas répondre à cet email.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  try {
+    await transport.sendMail({
+      from: `"Assist Renov" <${fromEmail}>`,
+      to,
+      subject: `Votre accès au planning Assist Renov`,
+      html, attachments,
+    });
+    writeLog('EMAIL', `Email de bienvenue envoyé à "${to}" pour l'utilisateur "${username}"`);
+  } catch (e) {
+    writeLog('EMAIL-ERREUR', `Échec email de bienvenue à "${to}" : ${e.message}`);
+  }
+}
+
+app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
+  const { username, email = '', role = 'modifier' } = req.body;
+  if (!username?.trim())
+    return res.status(400).json({ error: 'Nom d\'utilisateur requis.' });
+  if (!email?.trim())
+    return res.status(400).json({ error: 'Adresse email requise.' });
   if (!['admin','modifier','viewer','planneur'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim()))
     return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
-  const id   = uid();
-  const hash = bcrypt.hashSync(password, 10);
+
+  const tempPassword = generateTempPassword();
+  const id      = uid();
+  const hash    = bcrypt.hashSync(tempPassword, 10);
   const isAdmin = role === 'admin' ? 1 : 0;
-  db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role) VALUES (?, ?, ?, ?, ?)')
-    .run(id, username.trim(), hash, isAdmin, role);
-  writeLog('UTILISATEUR', `Créé : "${username.trim()}" (rôle : ${role})`, req.session.username);
-  res.status(201).json({ id, username: username.trim(), role, isAdmin: !!isAdmin });
+  db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role, email) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, username.trim(), hash, isAdmin, role, email.trim());
+  writeLog('UTILISATEUR', `Créé : "${username.trim()}" (rôle : ${role}, email : ${email.trim()})`, req.session.username);
+
+  await sendWelcomeEmail(email.trim(), username.trim(), tempPassword);
+  res.status(201).json({ id, username: username.trim(), email: email.trim(), role, isAdmin: !!isAdmin });
 });
 
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
-  const { username, password, role = 'modifier' } = req.body;
+  const { username, email = '', password, role = 'modifier' } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
   if (!['admin','modifier','viewer','planneur'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
@@ -179,15 +274,15 @@ app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (password) {
     if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
     const hash = bcrypt.hashSync(password, 10);
-    db.prepare('UPDATE users SET username=?, password_hash=?, is_admin=?, role=? WHERE id=?')
-      .run(username.trim(), hash, isAdmin, role, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, role=? WHERE id=?')
+      .run(username.trim(), email.trim(), hash, isAdmin, role, req.params.id);
     writeLog('UTILISATEUR', `Modifié (mdp inclus) : "${username.trim()}" (rôle : ${role})`, req.session.username);
   } else {
-    db.prepare('UPDATE users SET username=?, is_admin=?, role=? WHERE id=?')
-      .run(username.trim(), isAdmin, role, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, is_admin=?, role=? WHERE id=?')
+      .run(username.trim(), email.trim(), isAdmin, role, req.params.id);
     writeLog('UTILISATEUR', `Modifié : "${username.trim()}" (rôle : ${role})`, req.session.username);
   }
-  res.json({ id: req.params.id, username: username.trim(), role, isAdmin: !!isAdmin });
+  res.json({ id: req.params.id, username: username.trim(), email: email.trim(), role, isAdmin: !!isAdmin });
 });
 
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
