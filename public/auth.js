@@ -6,25 +6,31 @@
 
   window._userRole = role || (isAdmin ? 'admin' : 'modifier');
 
-  // Rediriger les lecteurs hors des pages d'édition
-  const VIEWER_ALLOWED = ['', 'index.html'];
+  // Rediriger les lecteurs et planneurs hors des pages non autorisées
+  const VIEWER_ALLOWED   = ['', 'index.html'];
+  const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item'];
   if (window._userRole === 'viewer') {
     const page = location.pathname.replace(/^\//, '') || 'index.html';
-    if (!VIEWER_ALLOWED.includes(page)) {
-      location.replace('/');
-      return;
-    }
+    if (!VIEWER_ALLOWED.includes(page)) { location.replace('/'); return; }
+  }
+  if (window._userRole === 'planneur') {
+    const page = location.pathname.replace(/^\//, '') || 'index.html';
+    if (!PLANNEUR_ALLOWED.includes(page)) { location.replace('/'); return; }
   }
 
   function injectNav() {
     const nav = document.querySelector('nav');
     if (!nav) return;
 
-    const isViewer = window._userRole === 'viewer';
+    const isViewer   = window._userRole === 'viewer';
+    const isPlanneur = window._userRole === 'planneur';
 
-    // Masquer les liens non autorisés pour les lecteurs
+    // Masquer les liens non autorisés
     if (isViewer) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"]').forEach(a => a.remove());
+    }
+    if (isPlanneur) {
+      nav.querySelectorAll('a[href="/societes"], a[href="/clients"]').forEach(a => a.remove());
     }
 
     if (isAdmin) {

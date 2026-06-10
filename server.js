@@ -100,6 +100,12 @@ function requireModifier(req, res, next) {
   res.status(403).json({ error: 'Accès en lecture seule.' });
 }
 
+function requirePlannerOrAbove(req, res, next) {
+  const role = req.session?.role;
+  if (role === 'admin' || role === 'modifier' || role === 'planneur') return next();
+  res.status(403).json({ error: 'Accès en lecture seule.' });
+}
+
 // ── Auth routes (publiques) ───────────────────────────────────────
 
 app.post('/api/login', (req, res) => {
@@ -285,7 +291,7 @@ app.get('/api/items', (req, res) => {
     .map(r => ({ ...r, companyId: r.company_id, clientId: r.client_id })));
 });
 
-app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
+app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
   const { newEnd } = req.body;
   const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Élément introuvable.' });
@@ -429,14 +435,14 @@ function addDays(ymd, days) {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 
-app.patch('/api/items/:id/color', requireModifier, (req, res) => {
+app.patch('/api/items/:id/color', requirePlannerOrAbove, (req, res) => {
   const { color } = req.body;
   const info = db.prepare('UPDATE items SET custom_color=? WHERE id=?').run(color || null, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
   res.json({ ok: true });
 });;
 
-app.post('/api/items', requireModifier, (req, res) => {
+app.post('/api/items', requirePlannerOrAbove, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -457,7 +463,7 @@ app.post('/api/items', requireModifier, (req, res) => {
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
-app.put('/api/items/:id', requireModifier, (req, res) => {
+app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
   if (!companyId || !clientId || !start || !end)
     return res.status(400).json({ error: 'companyId, clientId, start et end sont requis.' });
@@ -482,7 +488,7 @@ app.put('/api/items/:id', requireModifier, (req, res) => {
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
-app.patch('/api/items/:id/status', requireModifier, (req, res) => {
+app.patch('/api/items/:id/status', requirePlannerOrAbove, (req, res) => {
   const { status } = req.body;
   const valid = ['devis_signe', 'chantier_en_cours', 'chantier_termine'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Statut invalide.' });
@@ -494,7 +500,7 @@ app.patch('/api/items/:id/status', requireModifier, (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/items/:id', requireModifier, (req, res) => {
+app.delete('/api/items/:id', requirePlannerOrAbove, (req, res) => {
   const it = db.prepare('SELECT i.label, co.name AS co, cl.name AS cl FROM items i LEFT JOIN companies co ON co.id=i.company_id LEFT JOIN clients cl ON cl.id=i.client_id WHERE i.id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
