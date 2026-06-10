@@ -146,7 +146,7 @@ app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
     return res.status(400).json({ error: 'Nom d\'utilisateur et mot de passe requis.' });
   if (password.length < 6)
     return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
-  if (!['admin','modifier','viewer'].includes(role))
+  if (!['admin','modifier','viewer','planneur'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim()))
     return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
@@ -161,7 +161,7 @@ app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
   const { username, password, role = 'modifier' } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
-  if (!['admin','modifier','viewer'].includes(role))
+  if (!['admin','modifier','viewer','planneur'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
   const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username.trim(), req.params.id);
   if (existing) return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
