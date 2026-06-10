@@ -990,10 +990,10 @@ function runBackup() {
     const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
 
     try {
-      execFileSync('rsync', [
-        '-az', '--delete',
-        '-e', `ssh -i ${sshKey} -o StrictHostKeyChecking=no`,
-        BACKUP_DIR + '/',
+      execFileSync('scp', [
+        '-i', sshKey,
+        '-o', 'StrictHostKeyChecking=no',
+        dest,
         `${nasUser}@${nasHost}:${nasPath}`,
       ], { timeout: 60000 });
       console.log('[backup] Sync NAS OK');
@@ -1033,16 +1033,15 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
     const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
     const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
 
-    let nasOutput = '';
     try {
-      nasOutput = execFileSync('rsync', [
-        '-az', '--delete', '--stats',
-        '-e', `ssh -i ${sshKey} -o StrictHostKeyChecking=no`,
-        BACKUP_DIR + '/',
+      execFileSync('scp', [
+        '-i', sshKey,
+        '-o', 'StrictHostKeyChecking=no',
+        dest,
         `${nasUser}@${nasHost}:${nasPath}`,
-      ], { timeout: 60000 }).toString();
+      ], { timeout: 60000 });
       writeLog('BACKUP', `Sync NAS OK`);
-      res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'ok', nasDetails: nasOutput });
+      res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'ok' });
     } catch (e) {
       writeLog('BACKUP-ERREUR', `Échec sync NAS : ${e.message}`);
       res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'error', nasError: e.stderr?.toString() || e.message });

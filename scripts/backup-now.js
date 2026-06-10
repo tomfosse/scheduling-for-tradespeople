@@ -39,10 +39,10 @@ const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`
 
 console.log(`\n📡 Sync NAS ${nasUser}@${nasHost}:${nasPath} …`);
 try {
-  execFileSync('rsync', [
-    '-az', '--delete',
-    '-e', `ssh -i ${sshKey} -o StrictHostKeyChecking=no`,
-    BACKUP_DIR + '/',
+  execFileSync('scp', [
+    '-i', sshKey,
+    '-o', 'StrictHostKeyChecking=no',
+    dest,
     `${nasUser}@${nasHost}:${nasPath}`,
   ], { timeout: 60000, stdio: 'inherit' });
   console.log('✅ Sync NAS OK');
