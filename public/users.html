@@ -43,6 +43,7 @@
             <label>Rôle</label>
             <select id="role">
               <option value="modifier">✏️ Modifier — peut créer / éditer / supprimer</option>
+              <option value="planneur">📅 Planneur — planning uniquement</option>
               <option value="viewer">👁 Lecteur — consultation uniquement</option>
               <option value="admin">⭐ Admin — accès complet</option>
             </select>
@@ -72,8 +73,8 @@
   let _users = [];
   let _me    = null;
 
-  const ROLE_LABELS = { admin: '⭐ Admin', modifier: '✏️ Modifier', viewer: '👁 Lecteur' };
-  const ROLE_COLORS = { admin: '#dbeafe:#1d4ed8', modifier: '#dcfce7:#166534', viewer: '#f1f5f9:#64748b' };
+  const ROLE_LABELS = { admin: '⭐ Admin', modifier: '✏️ Modifier', planneur: '📅 Planneur', viewer: '👁 Lecteur' };
+  const ROLE_COLORS = { admin: '#dbeafe:#1d4ed8', modifier: '#dcfce7:#166534', planneur: '#fef9c3:#854d0e', viewer: '#f1f5f9:#64748b' };
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -98,6 +99,7 @@
     const roleStyle = {
       admin:    'background:#dbeafe;color:#1d4ed8',
       modifier: 'background:#dcfce7;color:#166534',
+      planneur: 'background:#fef9c3;color:#854d0e',
       viewer:   'background:#f1f5f9;color:#64748b',
     };
 
