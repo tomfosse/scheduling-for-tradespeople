@@ -1666,7 +1666,7 @@ async function sendWeeklyRecap() {
     const pdfBuffer = await generateWeeklyPDF(items, companies, clients);
     const today = getTodayParis();
     const fromEmail = process.env.SMTP_USER || '';
-    const RECAP_TO  = process.env.REMINDER_CC || process.env.RECAP_EMAIL || 'devis@assist-renov.com';
+    const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
 
     await getMailTransport().sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
