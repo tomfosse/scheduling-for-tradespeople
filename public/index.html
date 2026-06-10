@@ -556,81 +556,8 @@
     _viewByClient = !_viewByClient;
     document.getElementById('toggleViewBtn').textContent = _viewByClient ? 'Vue par société' : 'Vue par client';
     renderHeader();
-    if (_viewByClient) renderBodyByClient(); else renderBody();
+    renderBody();
   });
-
-  function renderBodyByClient() {
-    const days     = daysInMonth(currentYear, currentMonth);
-    const today    = toYMD(new Date());
-    const pad      = n => String(n).padStart(2,'0');
-    const ymd      = d => `${currentYear}-${pad(currentMonth+1)}-${pad(d)}`;
-    const firstDay = ymd(1);
-    const lastDay  = ymd(days);
-
-    const activeClients = _clients.filter(cl => _items.some(it => it.clientId === cl.id && it.start <= lastDay && it.end >= firstDay));
-    if (!activeClients.length) {
-      document.getElementById('planBody').innerHTML = '<tr><td colspan="99" class="empty">Aucun client ce mois-ci.</td></tr>';
-      return;
-    }
-
-    let html = '';
-    for (const cl of activeClients) {
-      const clItems = _items
-        .filter(it => it.clientId === cl.id && it.start <= lastDay && it.end >= firstDay)
-        .map(it => ({
-          ...it,
-          s: Math.max(1, it.start < firstDay ? 1 : parseInt(it.start.slice(8))),
-          e: Math.min(days, it.end > lastDay ? days : parseInt(it.end.slice(8))),
-        }))
-        .sort((a, b) => a.s - b.s);
-
-      const lanes = [];
-      for (const item of clItems) {
-        let placed = false;
-        for (const lane of lanes) {
-          if (lane.every(it => it.e < item.s || it.s > item.e)) { lane.push(item); placed = true; break; }
-        }
-        if (!placed) lanes.push([item]);
-      }
-      if (!lanes.length) lanes.push([]);
-
-      lanes.forEach((lane, laneIdx) => {
-        html += `<tr>`;
-        if (laneIdx === 0) {
-          html += `<td class="col-company" rowspan="${lanes.length}">
-            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:6px;vertical-align:middle"></span>
-            ${esc(cl.name)}
-          </td>`;
-        }
-        let d = 1;
-        while (d <= days) {
-          const item = lane.find(it => it.s <= d && it.e >= d);
-          if (item) {
-            const span = item.e - d + 1;
-            const co = _companies.find(x => x.id === item.companyId);
-            const color = item.custom_color || STATUS_COLORS[item.status] || '#999';
-            const companyName = co ? co.name : '?';
-            const displayName = item.label ? `${companyName} - ${item.label}` : companyName;
-            html += `<td colspan="${span}" class="day-cell" style="padding:3px">
-              <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${esc(displayName)}</span>
-            </td>`;
-            d = item.e + 1;
-          } else {
-            const tod = ymd(d) === today;
-            const we  = isWeekend(currentYear, currentMonth, d);
-            const cls = ['day-cell', we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
-            html += `<td class="${cls}"></td>`;
-            d++;
-          }
-        }
-        html += `</tr>`;
-      });
-    }
-    document.getElementById('planBody').innerHTML = html;
-    document.querySelectorAll('.plan-block').forEach(el => {
-      el.addEventListener('click', e => { e.stopPropagation(); openDetail(el.dataset.id); });
-    });
-  }
 
   // ── Extension modal ───────────────────────────────────────────────
 
