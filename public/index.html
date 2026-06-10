@@ -25,6 +25,7 @@
       <button class="btn btn-ghost btn-sm" id="nextMonth">&#8594;</button>
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
+    <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
     <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto" id="addItemBtn">+ Ajouter un élément</a>
   </div>
 
@@ -48,7 +49,30 @@
     <div class="modal-actions">
       <button class="btn btn-danger btn-sm" id="modalDelete" style="margin-right:auto">Supprimer</button>
       <button class="btn btn-primary btn-sm" id="modalEdit">Modifier</button>
+      <button class="btn btn-ghost btn-sm" id="modalExtend" style="display:none">Extension</button>
       <button class="btn btn-ghost btn-sm" id="modalClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Extension modal -->
+<div class="modal-overlay" id="extensionModal" style="z-index:1060">
+  <div class="modal" style="max-width:400px">
+    <h3>Extension de chantier</h3>
+    <div class="alert" id="extensionAlert"></div>
+    <div class="form-grid single" style="margin-top:8px">
+      <div class="field">
+        <label>Nouvelle date de fin *</label>
+        <input type="date" id="extNewEnd">
+      </div>
+      <div class="field">
+        <label>Couleur de l'extension</label>
+        <input type="color" id="extColor" value="#e67e22">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-success btn-sm" id="extConfirm">Confirmer l'extension</button>
+      <button class="btn btn-ghost btn-sm" id="extCancel">Annuler</button>
     </div>
   </div>
 </div>
@@ -133,6 +157,7 @@
   let currentMonth = new Date().getMonth();
 
   let _companies = [], _clients = [], _items = [];
+  let _viewByClient = false; // Feature 1: toggle view
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -154,7 +179,7 @@
     const days  = daysInMonth(currentYear, currentMonth);
     const today = toYMD(new Date());
 
-    let th = '<tr><th class="col-company">Société</th>';
+    let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
     for (let d = 1; d <= days; d++) {
       const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const we  = isWeekend(currentYear, currentMonth, d);
@@ -175,16 +200,19 @@
     const firstDay = ymd(1);
     const lastDay  = ymd(days);
 
-    if (!_companies.length) {
+    const rows = _viewByClient ? _clients : _companies;
+    if (!rows.length) {
+      const noun = _viewByClient ? 'client' : 'société';
+      const href = _viewByClient ? '/clients' : '/societes';
       document.getElementById('planBody').innerHTML =
-        '<tr><td colspan="99" class="empty">Aucune société. <a href="/societes">Ajouter une société</a>.</td></tr>';
+        `<tr><td colspan="99" class="empty">Aucun ${noun}. <a href="${href}">Ajouter un ${noun}</a>.</td></tr>`;
       return;
     }
 
     let html = '';
-    for (const co of _companies) {
-      const coItems = _items
-        .filter(it => it.companyId === co.id && it.start <= lastDay && it.end >= firstDay)
+    for (const row of rows) {
+      const rowItems = _items
+        .filter(it => (_viewByClient ? it.clientId === row.id : it.companyId === row.id) && it.start <= lastDay && it.end >= firstDay)
         .map(it => ({
           ...it,
           s: Math.max(1, it.start < firstDay ? 1 : parseInt(it.start.slice(8))),
@@ -193,7 +221,7 @@
         .sort((a, b) => a.s - b.s);
 
       const lanes = [];
-      for (const item of coItems) {
+      for (const item of rowItems) {
         let placed = false;
         for (const lane of lanes) {
           if (lane.every(it => it.e < item.s || it.s > item.e)) {
@@ -213,8 +241,8 @@
 
         if (laneIdx === 0) {
           html += `<td class="col-company" rowspan="${rowspan}">
-            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:6px;vertical-align:middle"></span>
-            ${esc(co.name)}
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${row.color};margin-right:6px;vertical-align:middle"></span>
+            ${esc(row.name)}
           </td>`;
         }
 
@@ -223,10 +251,17 @@
           const item = lane.find(it => it.s <= d && it.e >= d);
           if (item) {
             const span = item.e - d + 1;
+            const co = _companies.find(x => x.id === item.companyId);
             const cl = _clients.find(x => x.id === item.clientId);
-            const color = STATUS_COLORS[item.status] || '#999';
-            const clientName = cl ? cl.name : '?';
-            const displayName = item.label ? `${clientName} - ${item.label}` : clientName;
+            const color = item.custom_color || STATUS_COLORS[item.status] || '#999';
+            let displayName;
+            if (_viewByClient) {
+              const companyName = co ? co.name : '?';
+              displayName = item.label ? `${companyName} - ${item.label}` : companyName;
+            } else {
+              const clientName = cl ? cl.name : '?';
+              displayName = item.label ? `${clientName} - ${item.label}` : clientName;
+            }
             html += `<td colspan="${span}" class="day-cell" style="padding:3px">
               <span class="plan-block" style="background:${color};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${esc(displayName)}</span>
             </td>`;
@@ -286,8 +321,9 @@
     activeItemId = itemId;
 
     const isViewer = window._userRole === 'viewer';
-    document.getElementById('modalDelete').style.display = isViewer ? 'none' : '';
-    document.getElementById('modalEdit').style.display   = isViewer ? 'none' : '';
+    document.getElementById('modalDelete').style.display  = isViewer ? 'none' : '';
+    document.getElementById('modalEdit').style.display    = isViewer ? 'none' : '';
+    document.getElementById('modalExtend').style.display  = isViewer ? 'none' : '';
 
     document.getElementById('detailModal').classList.add('open');
   }
@@ -371,7 +407,7 @@
 
   // ── Fiche client ──────────────────────────────────────────────────
 
-  function openFiche(clientId) {
+  async function openFiche(clientId) {
     const cl = _clients.find(x => x.id === clientId);
     if (!cl) return;
     const missions = _items.filter(i => i.clientId === clientId);
@@ -397,32 +433,55 @@
       ? `<table style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
-    let histPanel = '';
+    let chantiersPanel = '';
     if (missions.length) {
-      histPanel = `<table class="list-table">
+      chantiersPanel = `<table class="list-table">
         <thead><tr><th>Chantier</th><th>Début</th><th>Fin</th><th>État</th></tr></thead><tbody>`;
       for (const it of missions.sort((a,b) => b.start.localeCompare(a.start))) {
         const sc = STATUS_COLORS[it.status] || '#999';
         const sl = STATUS_LABELS[it.status] || it.status;
-        histPanel += `<tr>
+        chantiersPanel += `<tr>
           <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
           <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
           <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
           <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
         </tr>`;
       }
-      histPanel += '</tbody></table>';
+      chantiersPanel += '</tbody></table>';
     } else {
-      histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucune mission pour ce client.</p>`;
+      chantiersPanel = `<p style="color:var(--muted);font-size:.9rem">Aucune mission pour ce client.</p>`;
+    }
+
+    let histEntries = [];
+    try { histEntries = await DB.getHistory(clientId); } catch {}
+
+    function renderHistPanel(entries) {
+      const list = entries.length
+        ? entries.map(e => `<div class="history-entry" style="border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:8px;background:#fafbfc">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+              <span style="font-size:.9rem;color:var(--text);white-space:pre-wrap;flex:1">${esc(e.text)}</span>
+              ${window._userRole !== 'viewer' ? `<button class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:.8rem;color:var(--danger);flex-shrink:0" onclick="deleteHistEntry('${e.id}','${clientId}')">×</button>` : ''}
+            </div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${e.created_at ? e.created_at.replace('T',' ').slice(0,16) : ''}</div>
+          </div>`).join('')
+        : `<p style="color:var(--muted);font-size:.9rem">Aucune entrée d'historique.</p>`;
+
+      return `${window._userRole !== 'viewer' ? `<div style="margin-bottom:12px">
+        <textarea id="histNewText" rows="3" placeholder="Ex. : Retard livraison fournisseur…" style="width:100%;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:.9rem;resize:vertical;margin-bottom:6px"></textarea>
+        <button class="btn btn-success btn-sm" onclick="addHistEntry('${clientId}')">Ajouter</button>
+      </div>` : ''}
+      <div id="histList">${list}</div>`;
     }
 
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
-        <button class="tab-btn" data-tab="historique">Historique (${missions.length})</button>
+        <button class="tab-btn" data-tab="chantiers">Chantiers (${missions.length})</button>
+        <button class="tab-btn" data-tab="notes">Historique (${histEntries.length})</button>
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
-      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>`;
+      <div class="tab-panel" id="fiche-tab-chantiers">${chantiersPanel}</div>
+      <div class="tab-panel" id="fiche-tab-notes">${renderHistPanel(histEntries)}</div>`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -435,6 +494,27 @@
 
     document.getElementById('ficheModal').classList.add('open');
   }
+
+  window.addHistEntry = async function(clientId) {
+    const txt = document.getElementById('histNewText')?.value?.trim();
+    if (!txt) return;
+    try {
+      await DB.addHistory({ clientId, text: txt });
+      await openFiche(clientId);
+      document.getElementById('ficheModal').classList.add('open');
+      document.getElementById('ficheBody').querySelectorAll('.tab-btn')[2]?.click();
+    } catch(e) { alert(e.message); }
+  };
+
+  window.deleteHistEntry = async function(histId, clientId) {
+    if (!confirm('Supprimer cette entrée ?')) return;
+    try {
+      await DB.deleteHistory(histId);
+      await openFiche(clientId);
+      document.getElementById('ficheModal').classList.add('open');
+      document.getElementById('ficheBody').querySelectorAll('.tab-btn')[2]?.click();
+    } catch(e) { alert(e.message); }
+  };
 
   document.getElementById('ficheClose').onclick = () =>
     document.getElementById('ficheModal').classList.remove('open');
@@ -470,11 +550,65 @@
     await render();
   });
 
+  // ── Toggle vue par société / client ──────────────────────────────
+
+  document.getElementById('toggleViewBtn').addEventListener('click', () => {
+    _viewByClient = !_viewByClient;
+    document.getElementById('toggleViewBtn').textContent = _viewByClient ? 'Vue par société' : 'Vue par client';
+    renderHeader();
+    renderBody();
+  });
+
+  // ── Extension modal ───────────────────────────────────────────────
+
+  document.getElementById('modalExtend').addEventListener('click', () => {
+    if (!activeItemId) return;
+    const item = _items.find(i => i.id === activeItemId);
+    if (!item) return;
+    document.getElementById('extNewEnd').min = item.end;
+    document.getElementById('extNewEnd').value = '';
+    document.getElementById('extensionAlert').className = 'alert';
+    document.getElementById('detailModal').classList.remove('open');
+    document.getElementById('extensionModal').classList.add('open');
+  });
+
+  document.getElementById('extCancel').addEventListener('click', () => {
+    document.getElementById('extensionModal').classList.remove('open');
+  });
+
+  document.getElementById('extensionModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
+  document.getElementById('extConfirm').addEventListener('click', async () => {
+    if (!activeItemId) return;
+    const newEnd = document.getElementById('extNewEnd').value;
+    const color  = document.getElementById('extColor').value;
+    if (!newEnd) {
+      const al = document.getElementById('extensionAlert');
+      al.textContent = 'Veuillez saisir une nouvelle date de fin.';
+      al.className = 'alert alert-error show';
+      return;
+    }
+    try {
+      await DB.extendItem(activeItemId, { newEnd, color });
+      document.getElementById('extensionModal').classList.remove('open');
+      await render();
+    } catch(err) {
+      const al = document.getElementById('extensionAlert');
+      al.textContent = err.message;
+      al.className = 'alert alert-error show';
+    }
+  });
+
   // Masquer le bouton d'ajout pour les lecteurs (auth.js peut ne pas avoir encore défini le rôle)
   setTimeout(() => {
     if (window._userRole === 'viewer') {
       const btn = document.getElementById('addItemBtn');
       if (btn) btn.style.display = 'none';
+      document.getElementById('modalExtend').style.display = 'none';
+    } else {
+      document.getElementById('modalExtend').style.display = '';
     }
   }, 150);
 

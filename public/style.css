@@ -303,8 +303,22 @@ table.planning tbody tr:hover td.col-company { background: #e8f0fb; }
 th.today-col { background: #1a6fa8 !important; }
 td.today-col { background: #eaf4ff !important; }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
+  nav { height: auto; flex-wrap: wrap; padding: 8px 12px; }
   nav .logo { font-size: 1rem; }
-  nav a { padding: 6px 8px; font-size: .8rem; }
+  nav a { padding: 6px 10px; font-size: .85rem; }
+  main { padding: 12px; }
+  .planning-controls { flex-direction: column; align-items: flex-start; }
+  .month-label { min-width: unset; }
+  .modal { width: 95%; padding: 16px; }
+  .planning-wrap { -webkit-overflow-scrolling: touch; }
+  table.planning tbody td.col-company { min-width: 90px; font-size: .75rem; }
+  table.planning tbody td.day-cell { min-width: 26px; max-width: 26px; }
+}
+
+@media (max-width: 480px) {
+  nav .logo { display: none; }
+  nav a { padding: 4px 6px; font-size: .75rem; }
+  .form-grid { grid-template-columns: 1fr; }
 }
