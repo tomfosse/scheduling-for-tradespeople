@@ -1104,11 +1104,13 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
       tmpPath,
     ], { timeout: 60000 });
 
-    // Sauvegarder l'actuelle avant d'écraser
+    // Sauvegarder l'actuelle avant d'écraser (checkpoint WAL d'abord)
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
-    // Remplacer la base + supprimer les fichiers WAL pour éviter qu'ils écrasent la restauration
+    // Fermer proprement la connexion SQLite, puis remplacer le fichier
+    try { db.close(); } catch {}
     fs.copyFileSync(tmpPath, DB_PATH);
     fs.unlinkSync(tmpPath);
     for (const ext of ['-wal', '-shm']) {
