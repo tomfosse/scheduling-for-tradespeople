@@ -345,6 +345,15 @@ td.today-col {
   .field input, .field select, .field textarea { max-width: 100%; min-width: 0; }
   .form-actions { flex-wrap: wrap; }
   main { padding: 12px; overflow-x: hidden; }
+
+  /* Masquer colonnes Début/Fin dans le tableau éléments récents */
+  #recentList thead th:nth-child(3),
+  #recentList thead th:nth-child(4),
+  #recentList tbody td:nth-child(3),
+  #recentList tbody td:nth-child(4) { display: none; }
+
+  /* Boutons d'action empilés verticalement */
+  #recentList td:last-child { white-space: normal; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
   .planning-controls { flex-direction: column; align-items: flex-start; }
   .month-label { min-width: unset; }
   .modal { width: 95%; padding: 16px; }
