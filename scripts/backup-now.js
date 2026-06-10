@@ -43,7 +43,7 @@ try {
     '-i', sshKey,
     '-o', 'StrictHostKeyChecking=no',
     dest,
-    `${nasUser}@${nasHost}:${nasPath}`,
+    `${nasUser}@${nasHost}:${nasPath}/`,
   ], { timeout: 60000, stdio: 'inherit' });
   console.log('✅ Sync NAS OK');
 } catch (e) {
