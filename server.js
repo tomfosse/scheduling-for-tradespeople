@@ -1021,8 +1021,36 @@ app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
 });
 
 app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
-  runBackup();
-  res.json({ ok: true });
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
+    fs.copyFileSync(DB_PATH, dest);
+    writeLog('BACKUP', `Backup local créé : planner-${stamp}.db`);
+
+    const nasHost = process.env.NAS_HOST || '80.13.167.101';
+    const nasUser = process.env.NAS_USER || 'tomfosse';
+    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
+    const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+
+    let nasOutput = '';
+    try {
+      nasOutput = execFileSync('rsync', [
+        '-az', '--delete', '--stats',
+        '-e', `ssh -i ${sshKey} -o StrictHostKeyChecking=no`,
+        BACKUP_DIR + '/',
+        `${nasUser}@${nasHost}:${nasPath}`,
+      ], { timeout: 60000 }).toString();
+      writeLog('BACKUP', `Sync NAS OK`);
+      res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'ok', nasDetails: nasOutput });
+    } catch (e) {
+      writeLog('BACKUP-ERREUR', `Échec sync NAS : ${e.message}`);
+      res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'error', nasError: e.stderr?.toString() || e.message });
+    }
+  } catch (e) {
+    writeLog('BACKUP-ERREUR', `Échec backup : ${e.message}`);
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 // Forcer l'envoi J-1 : reset le flag puis envoie immédiatement
