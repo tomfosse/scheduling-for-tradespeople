@@ -116,17 +116,24 @@ app.post('/api/login', (req, res) => {
     return res.status(400).json({ error: 'Identifiants requis.' });
 
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim());
-  if (!user || !bcrypt.compareSync(password, user.password_hash))
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    writeLog('AUTH', `Échec connexion — identifiant : "${username.trim()}"`);
     return res.status(401).json({ error: 'Identifiant ou mot de passe incorrect.' });
+  }
 
   req.session.userId   = user.id;
   req.session.username = user.username;
   req.session.role     = user.role || (user.is_admin ? 'admin' : 'modifier');
+  writeLog('AUTH', `Connexion réussie`, user.username);
   res.json({ ok: true, username: user.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
 });
 
 app.post('/api/logout', (req, res) => {
-  req.session.destroy(() => res.json({ ok: true }));
+  const who = req.session.username;
+  req.session.destroy(() => {
+    writeLog('AUTH', 'Déconnexion', who);
+    res.json({ ok: true });
+  });
 });
 
 app.get('/api/me', (req, res) => {
@@ -156,6 +163,7 @@ app.post('/api/users', requireAuth, requireAdmin, (req, res) => {
   const isAdmin = role === 'admin' ? 1 : 0;
   db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role) VALUES (?, ?, ?, ?, ?)')
     .run(id, username.trim(), hash, isAdmin, role);
+  writeLog('UTILISATEUR', `Créé : "${username.trim()}" (rôle : ${role})`, req.session.username);
   res.status(201).json({ id, username: username.trim(), role, isAdmin: !!isAdmin });
 });
 
@@ -173,9 +181,11 @@ app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     db.prepare('UPDATE users SET username=?, password_hash=?, is_admin=?, role=? WHERE id=?')
       .run(username.trim(), hash, isAdmin, role, req.params.id);
+    writeLog('UTILISATEUR', `Modifié (mdp inclus) : "${username.trim()}" (rôle : ${role})`, req.session.username);
   } else {
     db.prepare('UPDATE users SET username=?, is_admin=?, role=? WHERE id=?')
       .run(username.trim(), isAdmin, role, req.params.id);
+    writeLog('UTILISATEUR', `Modifié : "${username.trim()}" (rôle : ${role})`, req.session.username);
   }
   res.json({ id: req.params.id, username: username.trim(), role, isAdmin: !!isAdmin });
 });
@@ -183,8 +193,10 @@ app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (req.params.id === req.session.userId)
     return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte.' });
+  const targetUser = db.prepare('SELECT username FROM users WHERE id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+  writeLog('UTILISATEUR', `Supprimé : "${targetUser?.username || req.params.id}"`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -196,11 +208,14 @@ app.post('/api/change-password', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Le nouveau mot de passe doit faire au moins 6 caractères.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.userId);
-  if (!bcrypt.compareSync(currentPassword, user.password_hash))
+  if (!bcrypt.compareSync(currentPassword, user.password_hash)) {
+    writeLog('AUTH', `Changement de mot de passe refusé — mot de passe actuel incorrect`, req.session.username);
     return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+  }
 
   const hash = bcrypt.hashSync(newPassword, 10);
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+  writeLog('AUTH', `Mot de passe changé`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -452,10 +467,12 @@ function addDays(ymd, days) {
 
 app.patch('/api/items/:id/color', requirePlannerOrAbove, (req, res) => {
   const { color } = req.body;
+  const it = db.prepare('SELECT label FROM items WHERE id=?').get(req.params.id);
   const info = db.prepare('UPDATE items SET custom_color=? WHERE id=?').run(color || null, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  writeLog('CHANTIER', `Couleur modifiée : "${it?.label || req.params.id}" → ${color || 'défaut'}`, req.session.username);
   res.json({ ok: true });
-});;
+});
 
 app.post('/api/items', requirePlannerOrAbove, (req, res) => {
   const { companyId, clientId, start, end, notes = '', label = '', description = '', status = 'devis_signe' } = req.body;
@@ -478,7 +495,9 @@ app.post('/api/items', requirePlannerOrAbove, (req, res) => {
   const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
   writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end})`, req.session.username);
-  sendItemChangeNotification(row, 'créé').catch(e => console.error('[notif-create]', e.message));
+  sendItemChangeNotification(row, 'créé').catch(e => {
+    writeLog('EMAIL-ERREUR', `Échec notif création "${row.label}" : ${e.message}`);
+  });
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
@@ -507,7 +526,9 @@ app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
   const diffStr = diff.length ? diff.map(d => `${d.label}: "${d.from}" → "${d.to}"`).join(', ') : 'aucun changement détecté';
   writeLog('CHANTIER', `Modifié : "${label.trim()}" (${diffStr})`, req.session.username);
   sendItemChangeNotification(row, 'modifié', { username: req.session.username, diff })
-    .catch(e => console.error('[notif-update]', e.message));
+    .catch(e => {
+      writeLog('EMAIL-ERREUR', `Échec notif modification "${row.label}" : ${e.message}`);
+    });
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
@@ -544,12 +565,16 @@ app.post('/api/history', requireModifier, (req, res) => {
   const id = uid();
   const created_at = new Date().toISOString();
   db.prepare('INSERT INTO history (id, client_id, text, created_at) VALUES (?, ?, ?, ?)').run(id, clientId, text.trim(), created_at);
+  const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
+  writeLog('HISTORIQUE', `Note ajoutée pour "${clName}" : "${text.trim().slice(0, 80)}"`, req.session.username);
   res.status(201).json({ id, client_id: clientId, text: text.trim(), created_at });
 });
 
 app.delete('/api/history/:id', requireModifier, (req, res) => {
+  const entry = db.prepare('SELECT h.text, c.name AS client FROM history h LEFT JOIN clients c ON c.id=h.client_id WHERE h.id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM history WHERE id=?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Entrée introuvable.' });
+  writeLog('HISTORIQUE', `Note supprimée pour "${entry?.client || '?'}" : "${entry?.text?.slice(0, 80) || '?'}"`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -884,7 +909,10 @@ function buildChangeNotifHtml(item, action, opts = {}) {
 
 async function sendItemChangeNotification(item, action, opts = {}) {
   const transport = getMailTransport();
-  if (!transport) return;
+  if (!transport) {
+    writeLog('EMAIL-ERREUR', `Notif "${action}" ignorée — SMTP non configuré ("${item.label || item.id}")`);
+    return;
+  }
 
   const co = db.prepare('SELECT * FROM companies WHERE id = ?').get(item.company_id || item.companyId);
   const cl = db.prepare('SELECT * FROM clients WHERE id = ?').get(item.client_id || item.clientId);
@@ -1511,6 +1539,8 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
   .cat-STATUT,.cat-STATUT-AUTO{background:#e2e3e5;color:#383d41}
   .cat-EXTENSION,.cat-DÉCALAGE{background:#ffecd2;color:#9a4e00}
   .cat-HISTORIQUE{background:#d4edda;color:#155724}
+  .cat-AUTH{background:#e8eaf6;color:#283593}
+  .cat-UTILISATEUR{background:#f3e5f5;color:#6a1b9a}
 </style>
 </head>
 <body>
