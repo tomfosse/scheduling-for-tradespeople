@@ -237,8 +237,17 @@ table.planning tbody tr:hover td.col-company { background: #e8f0fb; }
 }
 .legend-dot { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
 
+/* ── PAGE GRID (form + list side-by-side) ── */
+.page-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
 /* ── LIST ── */
 .list-table { width: 100%; border-collapse: collapse; }
+.list-wrap { overflow-x: auto; }
 .list-table th {
   background: var(--bg);
   border-bottom: 2px solid var(--border);
@@ -317,6 +326,7 @@ td.today-col { background: #eaf4ff !important; }
 
 @media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
+  .page-grid  { grid-template-columns: 1fr; }
   main { padding: 12px; }
   .planning-controls { flex-direction: column; align-items: flex-start; }
   .month-label { min-width: unset; }
