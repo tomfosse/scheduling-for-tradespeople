@@ -12,6 +12,24 @@ const nodemailer = require('nodemailer');
 const app  = express();
 const PORT = process.env.PORT || 3000;
 
+// ── Journal quotidien ─────────────────────────────────────────────
+
+const LOGS_DIR = path.join(__dirname, 'logs');
+if (!fs.existsSync(LOGS_DIR)) fs.mkdirSync(LOGS_DIR, { recursive: true });
+
+function writeLog(category, message, user = null) {
+  try {
+    const now    = new Date();
+    const date   = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(now);
+    const time   = now.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour12: false });
+    const who    = user ? ` [${user}]` : '';
+    const line   = `[${date} ${time}]${who} [${category}] ${message}\n`;
+    fs.appendFileSync(path.join(LOGS_DIR, `${date}.log`), line, 'utf8');
+  } catch (e) {
+    console.error('[log] erreur écriture journal :', e.message);
+  }
+}
+
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 app.use(express.json());
@@ -204,6 +222,7 @@ app.post('/api/companies', requireModifier, (req, res) => {
   const id = uid();
   db.prepare('INSERT INTO companies (id, name, address, color, notes, website, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, name.trim(), address.trim(), randomColor(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  writeLog('SOCIÉTÉ', `Créée : "${name.trim()}"`, req.session.username);
   res.status(201).json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(id)));
 });
 
@@ -213,12 +232,15 @@ app.put('/api/companies/:id', requireModifier, (req, res) => {
   const info = db.prepare('UPDATE companies SET name=?, address=?, notes=?, website=?, phones=?, emails=? WHERE id=?')
     .run(name.trim(), address.trim(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
+  writeLog('SOCIÉTÉ', `Modifiée : "${name.trim()}"`, req.session.username);
   res.json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(req.params.id)));
 });
 
 app.delete('/api/companies/:id', requireModifier, (req, res) => {
+  const co = db.prepare('SELECT name FROM companies WHERE id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM companies WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
+  writeLog('SOCIÉTÉ', `Supprimée : "${co?.name || req.params.id}"`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -234,6 +256,7 @@ app.post('/api/clients', requireModifier, (req, res) => {
   const id = uid();
   db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  writeLog('CLIENT', `Créé : "${name.trim()}"`, req.session.username);
   res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
@@ -243,12 +266,15 @@ app.put('/api/clients/:id', requireModifier, (req, res) => {
   const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=? WHERE id=?')
     .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
+  writeLog('CLIENT', `Modifié : "${name.trim()}"`, req.session.username);
   res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
 });
 
 app.delete('/api/clients/:id', requireModifier, (req, res) => {
+  const cl = db.prepare('SELECT name FROM clients WHERE id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM clients WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
+  writeLog('CLIENT', `Supprimé : "${cl?.name || req.params.id}"`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -268,6 +294,7 @@ app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
     return res.status(400).json({ error: 'La nouvelle date de fin doit être après la date de fin actuelle.' });
 
   db.prepare('UPDATE items SET extension_end=? WHERE id=?').run(newEnd, item.id);
+  writeLog('EXTENSION', `"${item.label || item.id}" prolongé jusqu'au ${newEnd}`, req.session.username);
 
   // Trouver les chantiers en conflit (qui commencent pendant la période d'extension)
   const conflicting = db.prepare(`
@@ -294,6 +321,7 @@ app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
       const ciNewStart = newStart;
       const ciNewEnd   = addDays(newStart, duration);
       db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(ciNewStart, ciNewEnd, ci.id);
+      writeLog('DÉCALAGE', `"${ci.label || ci.id}" (${ci.company_name}) décalé : ${ci.start} → ${ciNewStart}`);
 
       // Envoyer un mail à la société du chantier décalé
       if (!transport) continue;
@@ -422,6 +450,9 @@ app.post('/api/items', requireModifier, (req, res) => {
   db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status);
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+  const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
+  const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
+  writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end})`, req.session.username);
   sendItemChangeNotification(row, 'créé').catch(e => console.error('[notif-create]', e.message));
   res.status(201).json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
@@ -444,6 +475,8 @@ app.put('/api/items/:id', requireModifier, (req, res) => {
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
 
   const diff = oldRow ? computeItemDiff(oldRow, row) : [];
+  const diffStr = diff.length ? diff.map(d => `${d.label}: "${d.from}" → "${d.to}"`).join(', ') : 'aucun changement détecté';
+  writeLog('CHANTIER', `Modifié : "${label.trim()}" (${diffStr})`, req.session.username);
   sendItemChangeNotification(row, 'modifié', { username: req.session.username, diff })
     .catch(e => console.error('[notif-update]', e.message));
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
@@ -453,14 +486,19 @@ app.patch('/api/items/:id/status', requireModifier, (req, res) => {
   const { status } = req.body;
   const valid = ['devis_signe', 'chantier_en_cours', 'chantier_termine'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Statut invalide.' });
+  const it = db.prepare('SELECT label FROM items WHERE id=?').get(req.params.id);
   const info = db.prepare('UPDATE items SET status=? WHERE id=?').run(status, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  const statusLabels = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+  writeLog('STATUT', `"${it?.label || req.params.id}" → ${statusLabels[status] || status}`, req.session.username);
   res.json({ ok: true });
 });
 
 app.delete('/api/items/:id', requireModifier, (req, res) => {
+  const it = db.prepare('SELECT i.label, co.name AS co, cl.name AS cl FROM items i LEFT JOIN companies co ON co.id=i.company_id LEFT JOIN clients cl ON cl.id=i.client_id WHERE i.id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
+  writeLog('CHANTIER', `Supprimé : "${it?.label || req.params.id}" — ${it?.co || '?'} / ${it?.cl || '?'}`, req.session.username);
   res.json({ ok: true });
 });
 
@@ -490,9 +528,11 @@ app.delete('/api/history/:id', requireModifier, (req, res) => {
 
 function autoUpdateStatuses() {
   const today = getTodayParis();
-  db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ?").run(today);
-  db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ?").run(today, today);
-  db.prepare("UPDATE items SET status='devis_signe' WHERE start > ?").run(today);
+  const r1 = db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ? AND status != 'chantier_termine'").run(today);
+  const r2 = db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ? AND status != 'chantier_en_cours'").run(today, today);
+  const r3 = db.prepare("UPDATE items SET status='devis_signe' WHERE start > ? AND status != 'devis_signe'").run(today);
+  const total = r1.changes + r2.changes + r3.changes;
+  if (total > 0) writeLog('STATUT-AUTO', `${total} statut(s) mis à jour (terminés:${r1.changes}, en cours:${r2.changes}, à venir:${r3.changes})`);
   console.log('[statut-auto] Statuts mis à jour pour', today);
 }
 
@@ -847,6 +887,7 @@ async function sendItemChangeNotification(item, action, opts = {}) {
     html,
     attachments,
   });
+  writeLog('EMAIL', `Notif "${action}" envoyée — "${label}" (${companyName})`);
 }
 
 async function sendReminderForDays(transport, daysBefore, sentColumn) {
@@ -892,8 +933,10 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     try {
       await transport.sendMail(mailOptions);
       db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
+      writeLog('EMAIL', `Rappel J-${daysBefore} envoyé à ${mailOptions.to} — "${label}" (${item.company_name})`);
       console.log(`[relances J-${daysBefore}] Envoyé à ${mailOptions.to}${companyEmails.length ? `, BCC: ${COPY_EMAIL}` : ''} (chantier ${item.id})`);
     } catch(e) {
+      writeLog('EMAIL-ERREUR', `Rappel J-${daysBefore} échoué pour "${label}" : ${e.message}`);
       console.error(`[relances J-${daysBefore}] Erreur pour chantier ${item.id}:`, e.message);
     }
   }
@@ -1151,6 +1194,129 @@ app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
   </a>
 </div>
 </body></html>`);
+});
+
+// ── Journal (admin) ───────────────────────────────────────────────
+
+app.get('/api/logs', requireAuth, requireAdmin, (req, res) => {
+  if (!fs.existsSync(LOGS_DIR)) return res.json([]);
+  const files = fs.readdirSync(LOGS_DIR)
+    .filter(f => f.endsWith('.log'))
+    .sort().reverse()
+    .map(f => ({ date: f.replace('.log', ''), size: fs.statSync(path.join(LOGS_DIR, f)).size }));
+  res.json(files);
+});
+
+app.get('/api/logs/:date', requireAuth, requireAdmin, (req, res) => {
+  const file = path.join(LOGS_DIR, `${req.params.date}.log`);
+  if (!fs.existsSync(file)) return res.json({ lines: [] });
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).reverse();
+  res.json({ lines });
+});
+
+app.get('/logs', requireAuth, requireAdmin, (req, res) => {
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal — Assist Renov</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;color:#2c3e50}
+  nav{background:#2c3e50;padding:0 24px;height:56px;display:flex;align-items:center;gap:16px}
+  nav a{color:rgba(255,255,255,.75);text-decoration:none;font-size:.9rem;padding:6px 12px;border-radius:6px}
+  nav a:hover{background:rgba(255,255,255,.15);color:#fff}
+  nav .logo{color:#fff;font-weight:700;margin-right:auto}
+  main{max-width:1100px;margin:0 auto;padding:24px}
+  h1{font-size:1.4rem;margin-bottom:20px}
+  .card{background:#fff;border-radius:8px;border:1px solid #dde3ec;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .controls{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+  select,input{border:1px solid #dde3ec;border-radius:6px;padding:7px 12px;font-size:.9rem;background:#fff}
+  .log-list{font-family:monospace;font-size:.82rem;line-height:1.7}
+  .log-line{padding:5px 16px;border-bottom:1px solid #f0f2f5;display:flex;gap:12px;align-items:baseline}
+  .log-line:last-child{border-bottom:none}
+  .log-line:hover{background:#f8fafd}
+  .ts{color:#7f8c8d;white-space:nowrap;flex-shrink:0}
+  .user{color:#3498db;font-weight:600;white-space:nowrap;flex-shrink:0}
+  .cat{display:inline-block;padding:1px 7px;border-radius:10px;font-size:.75rem;font-weight:700;white-space:nowrap;flex-shrink:0}
+  .msg{color:#2c3e50}
+  .empty{text-align:center;padding:40px;color:#7f8c8d}
+  .cat-CHANTIER{background:#d4edda;color:#155724}
+  .cat-SOCIÉTÉ{background:#d1ecf1;color:#0c5460}
+  .cat-CLIENT{background:#e2d9f3;color:#4a2070}
+  .cat-EMAIL{background:#fff3cd;color:#856404}
+  .cat-EMAIL-ERREUR{background:#f8d7da;color:#721c24}
+  .cat-STATUT,.cat-STATUT-AUTO{background:#e2e3e5;color:#383d41}
+  .cat-EXTENSION,.cat-DÉCALAGE{background:#ffecd2;color:#9a4e00}
+  .cat-HISTORIQUE{background:#d4edda;color:#155724}
+</style>
+</head>
+<body>
+<nav>
+  <span class="logo">Assist Renov</span>
+  <a href="/">Planning</a>
+  <a href="/email-previews">Emails</a>
+  <a href="/logs">Journal</a>
+</nav>
+<main>
+  <h1>Journal d'activité</h1>
+  <div class="controls">
+    <select id="dateSelect"><option value="">Chargement…</option></select>
+    <input type="text" id="search" placeholder="Filtrer…" style="width:220px">
+    <span id="count" style="font-size:.85rem;color:#7f8c8d;margin-left:auto"></span>
+  </div>
+  <div class="card">
+    <div class="log-list" id="logList"><div class="empty">Sélectionnez une date.</div></div>
+  </div>
+</main>
+<script>
+  let allLines = [];
+
+  async function loadDates() {
+    const dates = await fetch('/api/logs').then(r => r.json());
+    const sel = document.getElementById('dateSelect');
+    sel.innerHTML = '';
+    if (!dates.length) { sel.innerHTML = '<option>Aucun journal</option>'; return; }
+    dates.forEach(d => {
+      const opt = new Option(d.date + ' (' + (d.size / 1024).toFixed(1) + ' Ko)', d.date);
+      sel.appendChild(opt);
+    });
+    await loadLog(dates[0].date);
+    sel.addEventListener('change', () => loadLog(sel.value));
+  }
+
+  async function loadLog(date) {
+    const data = await fetch('/api/logs/' + date).then(r => r.json());
+    allLines = data.lines || [];
+    renderLines();
+  }
+
+  function renderLines() {
+    const q = document.getElementById('search').value.toLowerCase();
+    const filtered = q ? allLines.filter(l => l.toLowerCase().includes(q)) : allLines;
+    document.getElementById('count').textContent = filtered.length + ' entrée(s)';
+    if (!filtered.length) {
+      document.getElementById('logList').innerHTML = '<div class="empty">Aucune entrée.</div>';
+      return;
+    }
+    document.getElementById('logList').innerHTML = filtered.map(line => {
+      const m = line.match(/^\\[([\\d\\- :]+)\\](?:\\s*\\[([^\\]]+)\\])?\\s*\\[([^\\]]+)\\]\\s*(.*)$/);
+      if (!m) return '<div class="log-line"><span class="msg">' + line + '</span></div>';
+      const [, ts, user, cat, msg] = m;
+      return '<div class="log-line">' +
+        '<span class="ts">' + ts + '</span>' +
+        (user ? '<span class="user">' + user + '</span>' : '') +
+        '<span class="cat cat-' + cat + '">' + cat + '</span>' +
+        '<span class="msg">' + msg + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  document.getElementById('search').addEventListener('input', renderLines);
+  loadDates();
+</script>
+</body>
+</html>`);
 });
 
 // ── Start ──────────────────────────────────────────────────────────
