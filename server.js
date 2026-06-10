@@ -380,8 +380,9 @@ app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
   </table>
 </body></html>`;
 
+      const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
       transport.sendMail({
-        from, to: emails.join(', '),
+        from, to: emails.join(', '), bcc: COPY_EMAIL,
         subject: `[Planning] Décalage de votre chantier : ${ci.label || 'Sans nom'} — nouveau départ le ${formatDateFR(ciNewStart)}`,
         html, attachments,
       }).catch(e => console.error('[extend-conflict-notif]', e.message));
@@ -835,11 +836,13 @@ async function sendItemChangeNotification(item, action, opts = {}) {
   const attachments = [];
   if (fs.existsSync(faviconPath)) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_notif' });
 
-  const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
-  const fromEmail  = process.env.SMTP_USER || '';
+  const COPY_EMAIL    = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const fromEmail     = process.env.SMTP_USER || '';
+  const companyEmails = [...new Set(parseArr(co?.emails || '[]'))];
   await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
-    to:   COPY_EMAIL,
+    to:   companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
+    bcc:  companyEmails.length ? COPY_EMAIL : '',
     subject: `[Planning] Chantier ${action} : ${label} — ${companyName}`,
     html,
     attachments,
