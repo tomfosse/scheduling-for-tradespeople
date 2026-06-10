@@ -41,6 +41,12 @@
       linkLogs.textContent = 'Journaux';
       if (location.pathname === '/logs') linkLogs.classList.add('active');
       nav.appendChild(linkLogs);
+
+      const linkPreviews = document.createElement('a');
+      linkPreviews.href = '/email-previews';
+      linkPreviews.textContent = 'Prévisus mail';
+      if (location.pathname === '/email-previews') linkPreviews.classList.add('active');
+      nav.appendChild(linkPreviews);
     }
 
     const userEl = document.createElement('span');
