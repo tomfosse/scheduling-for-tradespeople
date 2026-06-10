@@ -1111,7 +1111,10 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     fs.unlinkSync(tmpPath);
 
     writeLog('RESTORE', `Base restaurée depuis NAS : ${filename}`, req.session.username);
-    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Redémarrez le serveur pour appliquer.` });
+    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Redémarrage en cours…` });
+
+    // Redémarrer le process pour recharger la base (pm2/nodemon relancera automatiquement)
+    setTimeout(() => process.exit(0), 500);
   } catch (e) {
     if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
     writeLog('RESTORE-ERREUR', `Échec restauration ${filename} : ${e.message}`, req.session.username);
