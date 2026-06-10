@@ -8,6 +8,7 @@ const crypto     = require('crypto');
 const fs         = require('fs');
 const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
+const PDFDocument = require('pdfkit');
 const { execFileSync } = require('child_process');
 
 const app  = express();
@@ -1466,6 +1467,122 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
 </script>
 </body>
 </html>`);
+});
+
+// ── Récap hebdomadaire PDF ────────────────────────────────────────
+
+function generateWeeklyPDF(items, companies, clients) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const chunks = [];
+    doc.on('data', c => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const today = getTodayParis();
+    const in60  = new Date(); in60.setDate(in60.getDate() + 60);
+    const in60s = toYMD(in60);
+
+    const upcoming = items
+      .filter(it => (it.extension_end || it.end) >= today && it.start <= in60s)
+      .sort((a, b) => a.start.localeCompare(b.start));
+
+    // En-tête
+    doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Récap Planning', { align: 'center' });
+    doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (60 jours)`, { align: 'center' });
+    doc.moveDown(1.5);
+
+    if (!upcoming.length) {
+      doc.fontSize(12).fillColor('#444').text('Aucun chantier à venir dans les 60 prochains jours.');
+      doc.end(); return;
+    }
+
+    // En-têtes tableau
+    const colX = [40, 170, 290, 370, 450];
+    const colW = [125, 115, 75,  75,  90];
+    const rowH = 22;
+
+    function drawHeader(y) {
+      doc.rect(40, y, 515, rowH).fill('#3c6289');
+      doc.fontSize(9).fillColor('#fff');
+      ['Société', 'Client', 'Début', 'Fin', 'État'].forEach((h, i) => {
+        doc.text(h, colX[i] + 4, y + 6, { width: colW[i], lineBreak: false });
+      });
+    }
+
+    const STATUS_FR = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé' };
+
+    let y = doc.y;
+    drawHeader(y);
+    y += rowH;
+
+    upcoming.forEach((it, idx) => {
+      if (y > 760) { doc.addPage(); y = 40; drawHeader(y); y += rowH; }
+      const co = companies.find(c => c.id === it.company_id || c.id === it.companyId);
+      const cl = clients.find(c => c.id === it.client_id || c.id === it.clientId);
+      const bg = idx % 2 === 0 ? '#f7f9fc' : '#ffffff';
+      doc.rect(40, y, 515, rowH).fill(bg);
+      doc.fontSize(8).fillColor('#222');
+      const cells = [
+        co?.name || '—',
+        cl?.name || '—',
+        formatDateFR(it.start),
+        formatDateFR(it.extension_end || it.end),
+        STATUS_FR[it.status] || it.status,
+      ];
+      cells.forEach((val, i) => {
+        doc.text(String(val), colX[i] + 4, y + 7, { width: colW[i] - 6, lineBreak: false, ellipsis: true });
+      });
+      // Ligne séparatrice
+      doc.moveTo(40, y + rowH).lineTo(555, y + rowH).strokeColor('#dde3ec').lineWidth(0.5).stroke();
+      y += rowH;
+    });
+
+    doc.end();
+  });
+}
+
+async function sendWeeklyRecap() {
+  const transport = getMailTransport();
+  if (!transport) { console.log('[recap] SMTP non configuré, ignoré.'); return; }
+
+  const items     = db.prepare('SELECT * FROM items ORDER BY start').all();
+  const companies = db.prepare('SELECT * FROM companies').all();
+  const clients   = db.prepare('SELECT * FROM clients').all();
+
+  try {
+    const pdfBuffer = await generateWeeklyPDF(items, companies, clients);
+    const today = getTodayParis();
+    const fromEmail = process.env.SMTP_USER || '';
+    const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
+
+    await getMailTransport().sendMail({
+      from:    `"Assist Renov Planning" <${fromEmail}>`,
+      to:      RECAP_TO,
+      subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
+      html: `<div style="font-family:sans-serif;padding:16px">
+        <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
+        <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (60 jours).</p>
+        <p style="color:#888;font-size:.85rem">Assist Renov Planning — envoi automatique chaque lundi</p>
+      </div>`,
+      attachments: [{ filename: `planning-${today}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
+    });
+
+    writeLog('RECAP', `Récap hebdomadaire PDF envoyé à ${RECAP_TO}`);
+    console.log('[recap] Récap hebdomadaire envoyé.');
+  } catch (e) {
+    writeLog('RECAP-ERREUR', `Échec envoi récap : ${e.message}`);
+    console.error('[recap] Erreur :', e.message);
+  }
+}
+
+// Chaque lundi à 7h00 (Paris)
+cron.schedule('0 7 * * 1', sendWeeklyRecap, { timezone: 'Europe/Paris' });
+
+// Endpoint pour forcer l'envoi
+app.post('/api/recap/run', requireAuth, requireAdmin, async (req, res) => {
+  await sendWeeklyRecap();
+  res.json({ ok: true });
 });
 
 // ── Start ──────────────────────────────────────────────────────────
