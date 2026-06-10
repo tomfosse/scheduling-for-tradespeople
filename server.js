@@ -1481,7 +1481,7 @@ function generateWeeklyPDF(items, companies, clients) {
 
     const today = getTodayParis();
     const in7   = new Date(); in7.setDate(in7.getDate() + 7);
-    const in60s = toYMD(in7);
+    const in60s = in7.toISOString().slice(0, 10);
 
     const upcoming = items
       .filter(it => (it.extension_end || it.end) >= today && it.start <= in60s)
