@@ -994,7 +994,7 @@ function runBackup() {
         '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
-        `${nasUser}@${nasHost}:${nasPath}`,
+        `${nasUser}@${nasHost}:${nasPath}/`,
       ], { timeout: 60000 });
       console.log('[backup] Sync NAS OK');
       writeLog('BACKUP', `Sync NAS ${nasHost}:${nasPath} OK`);
@@ -1038,7 +1038,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
         '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
-        `${nasUser}@${nasHost}:${nasPath}`,
+        `${nasUser}@${nasHost}:${nasPath}/`,
       ], { timeout: 60000 });
       writeLog('BACKUP', `Sync NAS OK`);
       res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'ok' });
