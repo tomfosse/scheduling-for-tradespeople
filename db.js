@@ -53,6 +53,8 @@ try { db.prepare("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT 'dev
 try { db.prepare("ALTER TABLE items ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN reminder_5d_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 try { db.prepare("ALTER TABLE items ADD COLUMN reminder_1d_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN extension_end TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").run(); } catch {}
 
 // ── Migrations clients ────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run(); } catch {}

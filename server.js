@@ -260,85 +260,14 @@ app.get('/api/items', (req, res) => {
 });
 
 app.post('/api/items/:id/extend', requireModifier, (req, res) => {
-  const { newEnd, color } = req.body;
+  const { newEnd } = req.body;
   const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Élément introuvable.' });
   if (!newEnd || newEnd <= item.end)
     return res.status(400).json({ error: 'La nouvelle date de fin doit être après la date de fin actuelle.' });
-
-  const oldEnd = item.end;
-
-  // Update item
-  const updateFields = color
-    ? db.prepare('UPDATE items SET end=?, custom_color=? WHERE id=?').run(newEnd, color, item.id)
-    : db.prepare('UPDATE items SET end=? WHERE id=?').run(newEnd, item.id);
-
-  // Shift same-company items that start after oldEnd and before/on newEnd
-  const conflicting = db.prepare(
-    'SELECT * FROM items WHERE company_id=? AND start > ? AND start <= ? AND id != ?'
-  ).all(item.company_id, oldEnd, newEnd, item.id);
-
-  const oldEndDate = new Date(oldEnd);
-  const newEndDate = new Date(newEnd);
-  const shiftDays  = Math.round((newEndDate - oldEndDate) / 86400000);
-
-  const shifted = [];
-  for (const ci of conflicting) {
-    const newStart = addDays(ci.start, shiftDays);
-    const newCiEnd = addDays(ci.end, shiftDays);
-    db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(newStart, newCiEnd, ci.id);
-    shifted.push({ ...ci, start: newStart, end: newCiEnd });
-  }
-
-  // Notify companies whose items were affected (any company)
-  const allAffected = db.prepare(
-    'SELECT i.*, co.name AS company_name, co.emails AS company_emails FROM items i LEFT JOIN companies co ON co.id=i.company_id WHERE i.start > ? AND i.start <= ? AND i.company_id != ?'
-  ).all(oldEnd, newEnd, item.company_id);
-
-  const transport = getMailTransport();
-  if (transport) {
-    const mainLabel = item.label || 'Sans nom';
-    const fromEmail = process.env.SMTP_USER || '';
-    const from = `"Assist Renov" <${fromEmail}>`;
-    // Group by company
-    const byCompany = {};
-    for (const ai of allAffected) {
-      if (!byCompany[ai.company_id]) byCompany[ai.company_id] = { name: ai.company_name, emails: parseArr(ai.company_emails), items: [] };
-      byCompany[ai.company_id].items.push(ai);
-    }
-    for (const [coId, coData] of Object.entries(byCompany)) {
-      if (!coData.emails.length) continue;
-      const affectedList = coData.items.map(ai =>
-        `<li>${esc(ai.label || 'Sans nom')} : nouveau début le ${formatDateFR(addDays(ai.start, shiftDays))}</li>`
-      ).join('');
-      const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;background:#f0f2f5;padding:32px 0">
-        <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;overflow:hidden">
-          <div style="background:#2c3e50;padding:20px 28px;color:#fff;font-size:1.1rem;font-weight:700">Assist Renov</div>
-          <div style="background:#e67e22;padding:10px 28px;color:#fff;font-size:.9rem;font-weight:600">
-            Décalage de chantier : ${esc(mainLabel)} prolongé jusqu'au ${formatDateFR(newEnd)}
-          </div>
-          <div style="padding:28px">
-            <p>Bonjour,</p>
-            <p>Le chantier <strong>${esc(mainLabel)}</strong> a été prolongé jusqu'au <strong>${formatDateFR(newEnd)}</strong>.</p>
-            <p>Les chantiers suivants de votre société ont été décalés :</p>
-            <ul>${affectedList}</ul>
-            <p style="color:#7f8c8d;font-size:.9rem">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
-          </div>
-          <div style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-            Ce message est envoyé automatiquement par le planning Assist Renov.
-          </div>
-        </div>
-      </body></html>`;
-      transport.sendMail({
-        from, to: coData.emails.join(', '),
-        subject: `[Planning] Décalage de chantier : ${mainLabel} prolongé jusqu'au ${formatDateFR(newEnd)}`,
-        html,
-      }).catch(e => console.error('[extend-notif]', e.message));
-    }
-  }
-
-  const updated = db.prepare('SELECT * FROM items WHERE id = ?').get(item.id);
-  res.json({ item: { ...updated, companyId: updated.company_id, clientId: updated.client_id }, shifted });
+  db.prepare('UPDATE items SET extension_end=? WHERE id=?').run(newEnd, item.id);
+  const row = db.prepare('SELECT * FROM items WHERE id=?').get(item.id);
+  res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
