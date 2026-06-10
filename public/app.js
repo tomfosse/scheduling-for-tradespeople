@@ -73,7 +73,7 @@ function buildContactsField(containerId, label, type = 'text') {
     inp.type = type === 'email' ? 'email' : (type === 'tel' ? 'tel' : 'text');
     inp.value = value;
     inp.placeholder = type === 'email' ? 'email@exemple.com' : '06 00 00 00 00';
-    inp.style.cssText = 'flex:1;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:.9rem';
+    inp.style.cssText = 'flex:1;min-width:0;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:.9rem';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = '×';
