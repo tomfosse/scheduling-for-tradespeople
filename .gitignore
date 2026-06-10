@@ -4,3 +4,6 @@ planner.db-shm
 planner.db-wal
 backups/
 .env
+.gitignore
+*.db
+logs
