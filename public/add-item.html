@@ -252,6 +252,17 @@
       return;
     }
 
+    const dayStart = new Date(start + 'T12:00:00').getDay();
+    const dayEnd   = new Date(end   + 'T12:00:00').getDay();
+    if (dayStart === 0 || dayStart === 6) {
+      showAlert('La date de début ne peut pas être un week-end.', 'error');
+      return;
+    }
+    if (dayEnd === 0 || dayEnd === 6) {
+      showAlert('La date de fin ne peut pas être un week-end.', 'error');
+      return;
+    }
+
     const id = document.getElementById('editId').value;
 
     _items = await DB.getItems();

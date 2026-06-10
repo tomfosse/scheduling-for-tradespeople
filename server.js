@@ -440,6 +440,11 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+function isWeekendDate(ymd) {
+  const d = new Date(ymd + 'T12:00:00').getDay();
+  return d === 0 || d === 6;
+}
+
 function addDays(ymd, days) {
   const [y, m, d] = ymd.split('-').map(Number);
   const date = new Date(y, m - 1, d + days);
@@ -463,6 +468,10 @@ app.post('/api/items', requirePlannerOrAbove, (req, res) => {
     return res.status(400).json({ error: 'La description est requise.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
+  if (isWeekendDate(start))
+    return res.status(400).json({ error: 'La date de début ne peut pas être un week-end.' });
+  if (isWeekendDate(end))
+    return res.status(400).json({ error: 'La date de fin ne peut pas être un week-end.' });
   const id = uid();
   db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status);
@@ -484,6 +493,10 @@ app.put('/api/items/:id', requirePlannerOrAbove, (req, res) => {
     return res.status(400).json({ error: 'La description est requise.' });
   if (end < start)
     return res.status(400).json({ error: 'La date de fin doit être après la date de début.' });
+  if (isWeekendDate(start))
+    return res.status(400).json({ error: 'La date de début ne peut pas être un week-end.' });
+  if (isWeekendDate(end))
+    return res.status(400).json({ error: 'La date de fin ne peut pas être un week-end.' });
 
   const oldRow = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   const info = db.prepare('UPDATE items SET company_id=?, client_id=?, start=?, end=?, notes=?, label=?, description=?, status=? WHERE id=?')
