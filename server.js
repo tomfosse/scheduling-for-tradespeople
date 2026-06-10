@@ -1329,4 +1329,42 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Assist Renov Planning démarré sur http://localhost:${PORT}`);
+  sendDeployNotification();
 });
+
+async function sendDeployNotification() {
+  const transport = getMailTransport();
+  if (!transport) return;
+
+  const now = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+  const fromEmail = process.env.SMTP_USER || '';
+  const DEPLOY_RECIPIENTS = ['tomfosse.contact@gmail.com', 'devis@assist-renov.com'];
+
+  try {
+    await transport.sendMail({
+      from:    `"Assist Renov Planning" <${fromEmail}>`,
+      to:      DEPLOY_RECIPIENTS.join(', '),
+      subject: '🚀 Mise à jour déployée — Assist Renov Planning',
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
+          <h2 style="color:#1a5f8a;margin-bottom:8px">Mise à jour déployée</h2>
+          <p style="color:#444">Le serveur <strong>Assist Renov Planning</strong> vient de redémarrer suite à une mise à jour.</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:.9rem">
+            <tr>
+              <td style="padding:8px 12px;background:#f5f7fa;color:#666;width:40%">Date</td>
+              <td style="padding:8px 12px;background:#f5f7fa">${now}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;color:#666">Environnement</td>
+              <td style="padding:8px 12px">${process.env.NODE_ENV || 'production'}</td>
+            </tr>
+          </table>
+          <p style="color:#888;font-size:.8rem;margin-top:24px">Assist Renov Planning — notification automatique</p>
+        </div>`,
+    });
+    writeLog('DEPLOY', `Notification de déploiement envoyée à ${DEPLOY_RECIPIENTS.join(', ')}`);
+  } catch (e) {
+    console.error('[deploy] Erreur envoi notification :', e.message);
+    writeLog('DEPLOY-ERREUR', `Échec notification déploiement : ${e.message}`);
+  }
+}
