@@ -343,6 +343,7 @@ td.today-col {
   .form-grid { grid-template-columns: 1fr; }
   .page-grid  { grid-template-columns: 1fr; }
   .field input, .field select, .field textarea { max-width: 100%; min-width: 0; }
+  input[type="date"] { -webkit-appearance: none; appearance: none; width: 100%; }
   .form-actions { flex-wrap: wrap; }
   main { padding: 12px; overflow-x: hidden; }
 
