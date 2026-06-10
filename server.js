@@ -991,7 +991,7 @@ function runBackup() {
 
     try {
       execFileSync('scp', [
-        '-i', sshKey,
+        '-O', '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
         `${nasUser}@${nasHost}:${nasPath}/`,
@@ -1035,7 +1035,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
 
     try {
       execFileSync('scp', [
-        '-i', sshKey,
+        '-O', '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
         `${nasUser}@${nasHost}:${nasPath}/`,
