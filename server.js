@@ -1116,8 +1116,8 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
     const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
 
+    db.pragma('foreign_keys = OFF');
     db.transaction(() => {
-      db.pragma('foreign_keys = OFF');
       for (const table of DELETE_ORDER) {
         db.prepare(`DELETE FROM ${table}`).run();
       }
@@ -1129,8 +1129,8 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
         const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
         for (const row of rows) insert.run(Object.values(row));
       }
-      db.pragma('foreign_keys = ON');
     })();
+    db.pragma('foreign_keys = ON');
 
     restoreDb.close();
     fs.unlinkSync(tmpPath);
