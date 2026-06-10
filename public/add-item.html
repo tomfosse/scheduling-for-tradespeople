@@ -233,6 +233,15 @@
     } catch(e) { showAlert(e.message, 'error'); }
   }
 
+  function checkConflicts(start, end, excludeId) {
+    return _items.filter(it => {
+      if (it.id === excludeId) return false;
+      const itEnd = it.extension_end || it.end;
+      // chevauchement : les deux périodes se croisent
+      return it.start <= end && itEnd >= start;
+    });
+  }
+
   document.getElementById('itemForm').addEventListener('submit', async e => {
     e.preventDefault();
     const start = document.getElementById('start').value;
@@ -244,6 +253,18 @@
     }
 
     const id = document.getElementById('editId').value;
+
+    _items = await DB.getItems();
+    const conflicts = checkConflicts(start, end, id || null);
+    if (conflicts.length) {
+      const names = conflicts.map(it => {
+        const co = _companies.find(c => c.id === it.companyId);
+        const ext = it.extension_end ? ` (prolongé jusqu'au ${it.extension_end})` : '';
+        return `• ${it.label || '(sans nom)'} — ${co ? co.name : '?'} du ${it.start} au ${it.end}${ext}`;
+      }).join('\n');
+      showAlert(`Conflit avec ${conflicts.length} élément(s) existant(s) :\n${names}`, 'error');
+      return;
+    }
     const item = {
       id:          id || undefined,
       companyId:   document.getElementById('companyId').value,
