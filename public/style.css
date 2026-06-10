@@ -75,7 +75,7 @@ nav a:hover, nav a.active {
 }
 
 /* ── LAYOUT ── */
-main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+main { padding: 24px; max-width: 1400px; margin: 0 auto; width: 100%; }
 
 h1 { font-size: 1.5rem; margin-bottom: 20px; color: var(--primary); }
 h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--primary); }
@@ -342,8 +342,9 @@ td.today-col {
 @media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
   .page-grid  { grid-template-columns: 1fr; }
-  .field input, .field select, .field textarea { max-width: 100%; }
-  main { padding: 12px; }
+  .field input, .field select, .field textarea { max-width: 100%; min-width: 0; }
+  .form-actions { flex-wrap: wrap; }
+  main { padding: 12px; overflow-x: hidden; }
   .planning-controls { flex-direction: column; align-items: flex-start; }
   .month-label { min-width: unset; }
   .modal { width: 95%; padding: 16px; }
@@ -357,7 +358,9 @@ td.today-col {
     flex-wrap: nowrap;
     padding: 0 16px;
     position: relative;
+    overflow: hidden;
   }
+  nav.nav-open { overflow: visible; }
   nav .logo { font-size: 1rem; }
 
   /* Tous les liens + boutons nav sont cachés par défaut sur mobile */

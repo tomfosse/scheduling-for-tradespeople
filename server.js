@@ -1387,7 +1387,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov Planning</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
           Ce message est envoyé automatiquement chaque lundi matin. Ne pas répondre à cet email.
@@ -1669,13 +1669,13 @@ async function sendWeeklyRecap() {
     const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
 
     await getMailTransport().sendMail({
-      from:    `"Assist Renov Planning" <${fromEmail}>`,
+      from:    `"Assist Renov" <${fromEmail}>`,
       to:      RECAP_TO,
       subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
       html: `<div style="font-family:sans-serif;padding:16px">
         <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
         <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (60 jours).</p>
-        <p style="color:#888;font-size:.85rem">Assist Renov Planning — envoi automatique chaque lundi</p>
+        <p style="color:#888;font-size:.85rem">Assist Renov — envoi automatique chaque lundi</p>
       </div>`,
       attachments: [{ filename: `planning-${today}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
     });
@@ -1700,7 +1700,7 @@ app.post('/api/recap/run', requireAuth, requireAdmin, async (req, res) => {
 // ── Start ──────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {
-  console.log(`Assist Renov Planning démarré sur http://localhost:${PORT}`);
+  console.log(`Assist Renov démarré sur http://localhost:${PORT}`);
   sendDeployNotification();
 });
 
@@ -1715,13 +1715,13 @@ async function sendDeployNotification() {
 
   try {
     await transport.sendMail({
-      from:    `"Assist Renov Planning" <${fromEmail}>`,
+      from:    `"Assist Renov" <${fromEmail}>`,
       to:      DEPLOY_RECIPIENTS.join(', '),
-      subject: '🚀 Mise à jour déployée — Assist Renov Planning',
+      subject: '🚀 Mise à jour déployée — Assist Renov',
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
           <h2 style="color:#1a5f8a;margin-bottom:8px">Mise à jour déployée</h2>
-          <p style="color:#444">Le serveur <strong>Assist Renov Planning</strong> vient de redémarrer suite à une mise à jour.</p>
+          <p style="color:#444">Le serveur <strong>Assist Renov</strong> vient de redémarrer suite à une mise à jour.</p>
           <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:.9rem">
             <tr>
               <td style="padding:8px 12px;background:#f5f7fa;color:#666;width:40%">Date</td>
@@ -1732,7 +1732,7 @@ async function sendDeployNotification() {
               <td style="padding:8px 12px">${process.env.NODE_ENV || 'production'}</td>
             </tr>
           </table>
-          <p style="color:#888;font-size:.8rem;margin-top:24px">Assist Renov Planning — notification automatique</p>
+          <p style="color:#888;font-size:.8rem;margin-top:24px">Assist Renov — notification automatique</p>
         </div>`,
     });
     writeLog('DEPLOY', `Notification de déploiement envoyée à ${DEPLOY_RECIPIENTS.join(', ')}`);
