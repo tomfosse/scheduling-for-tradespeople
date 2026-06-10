@@ -1313,6 +1313,92 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     </td></tr>
   </table>
 </body></html>`;
+  } else if (type === 'weekly-recap') {
+    const items     = db.prepare('SELECT * FROM items ORDER BY start').all();
+    const companies = db.prepare('SELECT * FROM companies').all();
+    const clients   = db.prepare('SELECT * FROM clients').all();
+    const today     = getTodayParis();
+    const in7       = new Date(); in7.setDate(in7.getDate() + 7);
+    const in7s      = in7.toISOString().slice(0, 10);
+    const upcoming  = items
+      .filter(it => (it.extension_end || it.end) >= today && it.start <= in7s)
+      .sort((a, b) => a.start.localeCompare(b.start));
+
+    const STATUS_FR = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé' };
+    const STATUS_COLOR = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
+
+    const faviconB64 = fs.existsSync(path.join(__dirname, 'public', 'favicon.png'))
+      ? `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'public', 'favicon.png')).toString('base64')}`
+      : '';
+    const logoHtml = faviconB64
+      ? `<img src="${faviconB64}" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
+      : '';
+
+    let rowsHtml = '';
+    if (!upcoming.length) {
+      rowsHtml = `<tr><td colspan="5" style="text-align:center;padding:20px;color:#7f8c8d;font-size:.9rem">Aucun chantier à venir dans les 7 prochains jours.</td></tr>`;
+    } else {
+      upcoming.forEach((it, idx) => {
+        const co = companies.find(c => c.id === it.company_id || c.id === it.companyId);
+        const cl = clients.find(c => c.id === it.client_id || c.id === it.clientId);
+        const bg = idx % 2 === 0 ? '#f7f9fc' : '#ffffff';
+        const sc = STATUS_COLOR[it.status] || '#999';
+        const sl = STATUS_FR[it.status] || it.status;
+        rowsHtml += `<tr style="background:${bg}">
+          <td style="padding:10px 12px;font-size:.88rem;color:#2c3e50;font-weight:600">${esc(co?.name || '—')}</td>
+          <td style="padding:10px 12px;font-size:.88rem;color:#2c3e50">${esc(cl?.name || '—')}</td>
+          <td style="padding:10px 12px;font-size:.88rem;color:#2c3e50">${esc(it.label || '—')}</td>
+          <td style="padding:10px 12px;font-size:.88rem;color:#7f8c8d;white-space:nowrap">${formatDateFR(it.start)} → ${formatDateFR(it.extension_end || it.end)}</td>
+          <td style="padding:10px 12px;font-size:.82rem"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:${sc}22;color:${sc};font-weight:700">${sl}</span></td>
+        </tr>`;
+      });
+    }
+
+    html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="620" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr><td style="background:#3c6289;padding:20px 28px">
+          <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+            <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="background:#819f34;padding:10px 28px">
+          <span style="color:#fff;font-size:.9rem;font-weight:600">📅 Récap planning — semaine du ${formatDateFR(today)}</span>
+        </td></tr>
+        <tr><td style="padding:24px 28px 8px">
+          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+            Bonjour,<br><br>
+            Voici le récapitulatif des <strong>${upcoming.length} chantier(s)</strong> à venir dans les 7 prochains jours.
+          </p>
+          <table width="100%" cellpadding="0" cellspacing="0" style="border-radius:8px;border:1px solid #dde3ec;overflow:hidden;margin-bottom:24px">
+            <thead>
+              <tr style="background:#3c6289">
+                <th style="padding:10px 12px;text-align:left;color:#fff;font-size:.82rem;font-weight:600">Société</th>
+                <th style="padding:10px 12px;text-align:left;color:#fff;font-size:.82rem;font-weight:600">Client</th>
+                <th style="padding:10px 12px;text-align:left;color:#fff;font-size:.82rem;font-weight:600">Chantier</th>
+                <th style="padding:10px 12px;text-align:left;color:#fff;font-size:.82rem;font-weight:600">Période</th>
+                <th style="padding:10px 12px;text-align:left;color:#fff;font-size:.82rem;font-weight:600">État</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov Planning</strong></p>
+        </td></tr>
+        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+          Ce message est envoyé automatiquement chaque lundi matin. Ne pas répondre à cet email.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
   } else {
     return res.status(404).send('<p>Type inconnu.</p>');
   }
@@ -1362,6 +1448,11 @@ app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
     <span class="tag orange">Extension</span>
     <h3>Décalage de chantier</h3>
     <p>Email envoyé à une société dont le chantier est décalé suite à une extension</p>
+  </a>
+  <a class="card" href="/api/email-preview/weekly-recap" target="_blank">
+    <span class="tag" style="background:#e8f5e9;color:#2e7d32">Récap</span>
+    <h3>Résumé hebdomadaire</h3>
+    <p>Email envoyé chaque lundi avec les chantiers à venir dans les 7 prochains jours</p>
   </a>
 </div>
 </body></html>`);
