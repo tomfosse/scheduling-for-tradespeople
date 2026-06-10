@@ -973,6 +973,7 @@ function runBackup() {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const stamp = new Date().toISOString().slice(0, 10);
     const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
+    db.pragma('wal_checkpoint(TRUNCATE)');
     fs.copyFileSync(DB_PATH, dest);
     console.log(`[backup] ${dest}`);
     writeLog('BACKUP', `Backup local créé : planner-${stamp}.db`);
@@ -1025,6 +1026,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
     const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
+    db.pragma('wal_checkpoint(TRUNCATE)');
     fs.copyFileSync(DB_PATH, dest);
     writeLog('BACKUP', `Backup local créé : planner-${stamp}.db`);
 
@@ -1106,9 +1108,13 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
-    // Remplacer la base
+    // Remplacer la base + supprimer les fichiers WAL pour éviter qu'ils écrasent la restauration
     fs.copyFileSync(tmpPath, DB_PATH);
     fs.unlinkSync(tmpPath);
+    for (const ext of ['-wal', '-shm']) {
+      const walFile = DB_PATH + ext;
+      if (fs.existsSync(walFile)) fs.unlinkSync(walFile);
+    }
 
     writeLog('RESTORE', `Base restaurée depuis NAS : ${filename}`, req.session.username);
     res.json({ ok: true, message: `Base restaurée depuis ${filename}. Redémarrage en cours…` });
