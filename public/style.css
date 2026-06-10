@@ -363,7 +363,7 @@ td.today-col {
   /* Tous les liens + boutons nav sont cachés par défaut sur mobile */
   nav a,
   nav > button,
-  nav > span {
+  nav > span:not(.logo) {
     display: none !important;
   }
 
@@ -381,7 +381,7 @@ td.today-col {
   nav.nav-open a,
   nav.nav-open > button,
   nav.nav-open > span {
-    display: flex;
+    display: flex !important;
   }
   nav.nav-open a {
     width: 100%;
@@ -397,6 +397,12 @@ td.today-col {
     width: 100%;
     padding: 8px 12px;
     font-size: .85rem;
+  }
+  /* Masquer quand même le burger dans le menu ouvert (il doit rester en position fermeture) */
+  nav.nav-open .nav-burger {
+    display: flex !important;
+    width: auto;
+    margin-left: auto;
   }
 
   /* Le bouton burger est TOUJOURS visible */
