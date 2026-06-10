@@ -1135,7 +1135,7 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     restoreDb.close();
     fs.unlinkSync(tmpPath);
 
-    writeLog('RESTORE', `Base restaurée depuis NAS : ${filename} (${TABLES.join(', ')})`, req.session.username);
+    writeLog('RESTORE', `Base restaurée depuis NAS : ${filename}`, req.session.username);
     res.json({ ok: true, message: `Base restaurée depuis ${filename}. Rechargez la page.` });
   } catch (e) {
     if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
