@@ -85,6 +85,17 @@ try { db.prepare("ALTER TABLE companies ADD COLUMN website TEXT NOT NULL DEFAULT
 try { db.prepare("ALTER TABLE companies ADD COLUMN phones TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE companies ADD COLUMN emails TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 
+// ── Migrations items (custom_color) ───────────────────────────────
+try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").run(); } catch {}
+
+// ── History table ─────────────────────────────────────────────────
+db.exec(`CREATE TABLE IF NOT EXISTS history (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+)`);
+
 // ── Seed default admin ────────────────────────────────────────────
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
 if (!userCount) {
