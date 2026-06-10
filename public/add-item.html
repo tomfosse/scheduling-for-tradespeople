@@ -216,84 +216,54 @@
   }
 
   function updateConflictPanel(clientId, start, end) {
-    const panel = document.getElementById('conflictPanel');
+    const panel  = document.getElementById('conflictPanel');
     const listEl = document.getElementById('conflictList');
     const editId = document.getElementById('editId').value;
 
-    if (!clientId || !start || !end) {
+    if (!clientId) {
       panel.style.display = 'none';
       return;
     }
 
-    // Tous les événements du même client (sauf l'événement en cours d'édition)
-    const clientItems = _items.filter(it => it.clientId === clientId && it.id !== editId);
+    // Tous les chantiers du même client (sauf l'item en cours d'édition), triés par date
+    const clientItems = _items
+      .filter(it => it.clientId === clientId && it.id !== editId)
+      .sort((a, b) => a.start.localeCompare(b.start));
 
     if (!clientItems.length) {
       panel.style.display = 'none';
       return;
     }
 
-    // Séparer : chevauchement direct vs événements proches (fenêtre de 30 jours avant/après)
-    const overlapItems = clientItems.filter(it => {
-      const effEnd = it.extension_end || it.end;
-      return it.start <= end && effEnd >= start;
-    });
-    const nearItems = clientItems.filter(it => {
-      const effEnd = it.extension_end || it.end;
-      const range = 30 * 86400000;
-      const s = new Date(start).getTime();
-      const e = new Date(end).getTime();
-      const itS = new Date(it.start).getTime();
-      const itE = new Date(effEnd).getTime();
-      const near = (itE >= s - range && itS <= e + range);
-      return near && !(it.start <= end && effEnd >= start);
-    });
-
-    const allRelevant = [...overlapItems, ...nearItems];
-    if (!allRelevant.length) {
-      panel.style.display = 'none';
-      return;
+    // Chevauchement direct (si les dates sont renseignées)
+    const overlapIds = new Set();
+    if (start && end && start <= end) {
+      for (const it of clientItems) {
+        const effEnd = it.extension_end || it.end;
+        if (it.start <= end && effEnd >= start) overlapIds.add(it.id);
+      }
     }
 
-    // Récupérer les dépendances déjà cochées
     const checkedIds = getCheckedDependencies();
 
     let html = '';
-    if (overlapItems.length) {
-      html += `<p style="font-size:.8rem;font-weight:600;color:#c0392b;margin:0 0 6px">🔴 Chevauchement direct — même période</p>`;
-      for (const it of overlapItems) {
-        const co = _companies.find(c => c.id === it.companyId);
-        const sc = STATUS_COLORS[it.status] || '#999';
-        const sl = STATUS_LABELS[it.status] || it.status;
-        const checked = checkedIds.includes(it.id) ? 'checked' : '';
-        html += `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:6px;background:#fff5f5;border:1px solid #f5c6c6;margin-bottom:6px;cursor:pointer">
-          <input type="checkbox" class="dep-checkbox" value="${it.id}" ${checked} style="margin-top:3px;flex-shrink:0">
-          <div style="font-size:.85rem;line-height:1.5">
-            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px;vertical-align:middle"></span>
-            <strong>${esc(it.label || '(sans nom)')}</strong>
-            <span style="color:var(--muted);font-size:.8rem"> — ${co ? esc(co.name) : '?'}</span><br>
-            <span style="color:var(--muted)">${it.start} → ${it.end}${it.extension_end ? ` (prolongé au ${it.extension_end})` : ''}</span>
-            <span style="color:#c0392b;font-size:.78rem;margin-left:6px">⚠ Conflit de période</span>
-          </div>
-        </label>`;
-      }
-    }
-    if (nearItems.length) {
-      html += `<p style="font-size:.8rem;font-weight:600;color:#e67e22;margin:${overlapItems.length?'10px':0} 0 6px">🟡 Événements proches (±30 jours)</p>`;
-      for (const it of nearItems) {
-        const co = _companies.find(c => c.id === it.companyId);
-        const sc = STATUS_COLORS[it.status] || '#999';
-        const checked = checkedIds.includes(it.id) ? 'checked' : '';
-        html += `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:6px;background:#fffbf3;border:1px solid #f5e4c0;margin-bottom:6px;cursor:pointer">
-          <input type="checkbox" class="dep-checkbox" value="${it.id}" ${checked} style="margin-top:3px;flex-shrink:0">
-          <div style="font-size:.85rem;line-height:1.5">
-            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px;vertical-align:middle"></span>
-            <strong>${esc(it.label || '(sans nom)')}</strong>
-            <span style="color:var(--muted);font-size:.8rem"> — ${co ? esc(co.name) : '?'}</span><br>
-            <span style="color:var(--muted)">${it.start} → ${it.end}${it.extension_end ? ` (prolongé au ${it.extension_end})` : ''}</span>
-          </div>
-        </label>`;
-      }
+    for (const it of clientItems) {
+      const co      = _companies.find(c => c.id === it.companyId);
+      const sc      = STATUS_COLORS[it.status] || '#999';
+      const checked = checkedIds.includes(it.id) ? 'checked' : '';
+      const isOverlap = overlapIds.has(it.id);
+      const rowBg    = isOverlap ? 'background:#fff5f5;border:1px solid #f5c6c6' : 'background:#f8f9fa;border:1px solid var(--border)';
+      const badge    = isOverlap ? `<span style="color:#c0392b;font-size:.75rem;margin-left:6px">⚠ chevauchement</span>` : '';
+
+      html += `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:6px;${rowBg};margin-bottom:6px;cursor:pointer">
+        <input type="checkbox" class="dep-checkbox" value="${it.id}" ${checked} style="margin-top:3px;flex-shrink:0">
+        <div style="font-size:.85rem;line-height:1.5">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px;vertical-align:middle"></span>
+          <strong>${esc(it.label || '(sans nom)')}</strong>
+          <span style="color:var(--muted);font-size:.8rem"> — ${co ? esc(co.name) : '?'}</span>${badge}<br>
+          <span style="color:var(--muted)">${it.start} → ${it.end}${it.extension_end ? ` (prolongé au ${it.extension_end})` : ''}</span>
+        </div>
+      </label>`;
     }
 
     listEl.innerHTML = html;
@@ -406,8 +376,17 @@
     } catch(e) { showAlert(e.message, 'error'); }
   });
 
-  ['companyId','clientId','start','end'].forEach(id => {
+  ['companyId','start','end'].forEach(id => {
     document.getElementById(id).addEventListener('change', updatePreview);
+  });
+
+  // Le changement de client recharge immédiatement le panneau de dépendances
+  document.getElementById('clientId').addEventListener('change', () => {
+    updatePreview();
+    const clientId = document.getElementById('clientId').value;
+    const start    = document.getElementById('start').value;
+    const end      = document.getElementById('end').value;
+    updateConflictPanel(clientId, start, end);
   });
 
   async function init() {
