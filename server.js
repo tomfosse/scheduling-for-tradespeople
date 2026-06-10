@@ -671,68 +671,67 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
   writeLog('EMAIL', `Notif décalage-dépendance envoyée à ${toList} pour "${shiftedItem.label}"`);
 }
 
-// Applique les décalages dus aux dépendances après création/modification d'un item.
-// Règle : si A dépend de B → A doit commencer après la fin de B.
+// Applique les décalages dus aux conflits/dépendances après création/modification d'un item.
+// Règle universelle : deux chantiers du même client ne peuvent pas se chevaucher.
+// L'item sauvegardé est décalé après tous les items existants qui le chevauchent.
+// Ensuite, les items qui chevauchent l'item sauvegardé (après son déplacement) sont décalés à leur tour.
 // Retourne la liste des décalages effectués.
 async function applyDependencyShifts(savedItemId, username) {
   const shifts = [];
 
-  // ── Étape 1 : l'item sauvegardé dépend de X qui se chevauche → décaler l'item sauvegardé ──
+  // ── Étape 1 : décaler l'item sauvegardé après tout item qui le chevauche ──
   let saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
   if (!saved) return shifts;
 
-  let depends_on = [];
-  try { depends_on = JSON.parse(saved.depends_on || '[]'); } catch {}
+  // Trouver tous les items du même client qui chevauchent l'item sauvegardé
+  // On trie par date de fin desc pour prendre le plus tardif en premier
+  const priors = db.prepare(`
+    SELECT * FROM items WHERE client_id=? AND id!=? ORDER BY end DESC
+  `).all(saved.client_id, savedItemId);
 
-  for (const depId of depends_on) {
-    // Recharger saved à chaque itération (ses dates peuvent avoir changé)
+  for (const prior of priors) {
     saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
-    const dep = db.prepare('SELECT * FROM items WHERE id=?').get(depId);
-    if (!dep) continue;
+    if (!itemsOverlap(saved, prior)) continue;
 
-    if (itemsOverlap(saved, dep)) {
-      const oldStart = saved.start;
-      const dur      = durationDays(saved);
-      const afterDep = addDays(dep.extension_end || dep.end, 1);
-      const newEnd   = addDays(afterDep, dur);
+    const oldStart  = saved.start;
+    const dur       = durationDays(saved);
+    const afterPrior = addDays(prior.extension_end || prior.end, 1);
+    const newEnd    = addDays(afterPrior, dur);
 
-      db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterDep, newEnd, savedItemId);
-      saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
+    db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterPrior, newEnd, savedItemId);
+    saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
 
-      writeLog('DÉCALAGE', `"${saved.label || savedItemId}" décalé (dépendance) : ${oldStart} → ${afterDep}`, username);
-      shifts.push({ itemId: savedItemId, label: saved.label, oldStart, newStart: afterDep, causeId: depId, causeLabel: dep.label });
+    writeLog('DÉCALAGE', `"${saved.label || savedItemId}" décalé (conflit) : ${oldStart} → ${afterPrior}`, username);
+    shifts.push({ itemId: savedItemId, label: saved.label, oldStart, newStart: afterPrior, causeId: prior.id, causeLabel: prior.label });
 
-      sendDependencyShiftEmail(saved, dep, oldStart, username).catch(e =>
-        writeLog('EMAIL-ERREUR', `Échec notif décalage-dep "${saved.label}" : ${e.message}`)
-      );
-    }
+    sendDependencyShiftEmail(saved, prior, oldStart, username).catch(e =>
+      writeLog('EMAIL-ERREUR', `Échec notif décalage "${saved.label}" : ${e.message}`)
+    );
   }
 
-  // ── Étape 2 : d'autres items dépendent de l'item sauvegardé → les décaler ──
+  // ── Étape 2 : décaler les items qui chevauchent désormais l'item sauvegardé ──
   saved = db.prepare('SELECT * FROM items WHERE id=?').get(savedItemId);
-  const allItems = db.prepare('SELECT * FROM items WHERE client_id=? AND id!=?').all(saved.client_id, savedItemId);
+  const followers = db.prepare(`
+    SELECT * FROM items WHERE client_id=? AND id!=? AND start > ? ORDER BY start ASC
+  `).all(saved.client_id, savedItemId, saved.start);
 
-  for (const other of allItems) {
-    let otherDeps = [];
-    try { otherDeps = JSON.parse(other.depends_on || '[]'); } catch {}
-    if (!otherDeps.includes(savedItemId)) continue;
+  for (const other of followers) {
+    if (!itemsOverlap(other, saved)) continue;
 
-    if (itemsOverlap(other, saved)) {
-      const oldStart = other.start;
-      const dur      = durationDays(other);
-      const afterSaved = addDays(saved.extension_end || saved.end, 1);
-      const newEnd     = addDays(afterSaved, dur);
+    const oldStart   = other.start;
+    const dur        = durationDays(other);
+    const afterSaved = addDays(saved.extension_end || saved.end, 1);
+    const newEnd     = addDays(afterSaved, dur);
 
-      db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterSaved, newEnd, other.id);
-      const shiftedOther = db.prepare('SELECT * FROM items WHERE id=?').get(other.id);
+    db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(afterSaved, newEnd, other.id);
+    const shiftedOther = db.prepare('SELECT * FROM items WHERE id=?').get(other.id);
 
-      writeLog('DÉCALAGE', `"${other.label || other.id}" décalé (dépendance inverse) : ${oldStart} → ${afterSaved}`, username);
-      shifts.push({ itemId: other.id, label: other.label, oldStart, newStart: afterSaved, causeId: savedItemId, causeLabel: saved.label });
+    writeLog('DÉCALAGE', `"${other.label || other.id}" décalé (conflit aval) : ${oldStart} → ${afterSaved}`, username);
+    shifts.push({ itemId: other.id, label: other.label, oldStart, newStart: afterSaved, causeId: savedItemId, causeLabel: saved.label });
 
-      sendDependencyShiftEmail(shiftedOther, saved, oldStart, username).catch(e =>
-        writeLog('EMAIL-ERREUR', `Échec notif décalage-dep "${other.label}" : ${e.message}`)
-      );
-    }
+    sendDependencyShiftEmail(shiftedOther, saved, oldStart, username).catch(e =>
+      writeLog('EMAIL-ERREUR', `Échec notif décalage "${other.label}" : ${e.message}`)
+    );
   }
 
   return shifts;
