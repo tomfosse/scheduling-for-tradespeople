@@ -1104,29 +1104,33 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
       tmpPath,
     ], { timeout: 60000 });
 
-    // Sauvegarder l'actuelle avant d'écraser (checkpoint WAL d'abord)
+    // Sauvegarder l'actuelle avant d'écraser
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
-    // Fermer proprement la connexion SQLite, puis remplacer le fichier
-    try { db.close(); } catch {}
-    fs.copyFileSync(tmpPath, DB_PATH);
+    // Ouvrir le fichier de restauration et copier les données dans la connexion live
+    const Database = require('better-sqlite3');
+    const restoreDb = new Database(tmpPath, { readonly: true });
+    const TABLES = ['companies', 'clients', 'items', 'history', 'users'];
+
+    db.transaction(() => {
+      for (const table of TABLES) {
+        db.prepare(`DELETE FROM ${table}`).run();
+        const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
+        if (!rows.length) continue;
+        const cols = Object.keys(rows[0]);
+        const placeholders = cols.map(() => '?').join(', ');
+        const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
+        for (const row of rows) insert.run(Object.values(row));
+      }
+    })();
+
+    restoreDb.close();
     fs.unlinkSync(tmpPath);
-    for (const ext of ['-wal', '-shm']) {
-      const walFile = DB_PATH + ext;
-      if (fs.existsSync(walFile)) fs.unlinkSync(walFile);
-    }
 
-    writeLog('RESTORE', `Base restaurée depuis NAS : ${filename}`, req.session.username);
-    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Redémarrage en cours…` });
-
-    // Redémarrer le process pour recharger la base
-    setTimeout(() => {
-      // Toucher server.js pour déclencher node --watch, sinon exit pour pm2
-      try { fs.utimesSync(__filename, new Date(), new Date()); } catch {}
-      process.exit(0);
-    }, 500);
+    writeLog('RESTORE', `Base restaurée depuis NAS : ${filename} (${TABLES.join(', ')})`, req.session.username);
+    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Rechargez la page.` });
   } catch (e) {
     if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
     writeLog('RESTORE-ERREUR', `Échec restauration ${filename} : ${e.message}`, req.session.username);
