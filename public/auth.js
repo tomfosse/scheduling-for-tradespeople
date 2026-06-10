@@ -28,12 +28,19 @@
     }
 
     if (isAdmin) {
+      const page = location.pathname.split('/').pop();
+
       const linkUsers = document.createElement('a');
       linkUsers.href = '/users';
       linkUsers.textContent = 'Utilisateurs';
-      const page = location.pathname.split('/').pop();
       if (page === 'users') linkUsers.classList.add('active');
       nav.appendChild(linkUsers);
+
+      const linkLogs = document.createElement('a');
+      linkLogs.href = '/logs';
+      linkLogs.textContent = 'Journaux';
+      if (location.pathname === '/logs') linkLogs.classList.add('active');
+      nav.appendChild(linkLogs);
     }
 
     const userEl = document.createElement('span');
