@@ -1035,7 +1035,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const ciEnd    = addDays(item.end, 4);
     const newStart = addDays(item.end, 3);
     const newEnd2  = addDays(item.end, 7);
-    const logoHtml = `<img src="LOGO_PLACEHOLDER" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`;
+    const logoHtml = `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`;
     html = `<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
