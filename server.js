@@ -1027,8 +1027,77 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
       { label: 'État',             from: 'Devis signé',                              to: 'Chantier en cours' },
     ];
     html = buildChangeNotifHtml({ ...item, company_name: co?.name, client_name: cl?.name, client_phones: cl?.phones, client_emails: cl?.emails }, 'modifié', { username: req.session.username, diff: sampleDiff });
+  } else if (type === 'extend-conflict') {
+    const co  = db.prepare('SELECT * FROM companies WHERE id=?').get(item.company_id);
+    const cl  = db.prepare('SELECT * FROM clients WHERE id=?').get(item.client_id);
+    const mainItem = { ...item, company_name: co?.name || '—', label: item.label || 'Chantier A' };
+    const ciStart  = item.end;
+    const ciEnd    = addDays(item.end, 4);
+    const newStart = addDays(item.end, 3);
+    const newEnd2  = addDays(item.end, 7);
+    const logoHtml = `<img src="LOGO_PLACEHOLDER" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`;
+    html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr><td style="background:#2c3e50;padding:20px 28px">
+          <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+            <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="background:#e67e22;padding:10px 28px">
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Décalage de chantier — ${esc(item.label || 'Chantier B')}</span>
+        </td></tr>
+        <tr><td style="padding:28px 28px 8px">
+          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+          <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+            Le chantier <strong>${esc(mainItem.label)}</strong> (${esc(mainItem.company_name)})
+            a été prolongé jusqu'au <strong>${formatDateFR(addDays(item.end, 2))}</strong>.<br>
+            En conséquence, votre chantier <strong>${esc(item.label || 'Chantier B')}</strong>
+            pour le client <strong>${esc(cl?.name || '—')}</strong>
+            a été décalé et démarrera le <strong>${formatDateFR(newStart)}</strong>.
+          </p>
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+            <tr><td style="padding:16px 20px">
+              <table width="100%" cellpadding="0" cellspacing="6">
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Chantier décalé</td>
+                  <td style="font-size:.95rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${esc(item.label || 'Chantier B')}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                  <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${esc(cl?.name || '—')}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Ancien début</td>
+                  <td style="font-size:.95rem;color:#c0392b;text-decoration:line-through;padding-bottom:8px">${formatDateFR(ciStart)}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Nouveau début</td>
+                  <td style="font-size:.95rem;color:#27ae60;font-weight:700;padding-bottom:8px">${formatDateFR(newStart)}</td>
+                </tr>
+                <tr>
+                  <td style="color:#7f8c8d;font-size:.85rem">Nouvelle fin</td>
+                  <td style="font-size:.95rem;color:#27ae60;font-weight:700">${formatDateFR(newEnd2)}</td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+        </td></tr>
+        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+          Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
   } else {
-    return res.status(404).send('<p>Type inconnu. Types disponibles : reminder-5d, reminder-1d, change-created, change-modified</p>');
+    return res.status(404).send('<p>Type inconnu.</p>');
   }
 
   // Remplacer les images CID par le logo en base64 pour la preview
@@ -1071,6 +1140,11 @@ app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
     <span class="tag orange">Notification</span>
     <h3>Chantier modifié</h3>
     <p>Email envoyé lors de la modification d'un chantier</p>
+  </a>
+  <a class="card" href="/api/email-preview/extend-conflict" target="_blank">
+    <span class="tag orange">Extension</span>
+    <h3>Décalage de chantier</h3>
+    <p>Email envoyé à une société dont le chantier est décalé suite à une extension</p>
   </a>
 </div>
 </body></html>`);
