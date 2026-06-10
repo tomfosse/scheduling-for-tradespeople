@@ -1052,6 +1052,73 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
+// ── Lister les backups sur le NAS ────────────────────────────────
+app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
+  const nasHost = process.env.NAS_HOST || '80.13.167.101';
+  const nasUser = process.env.NAS_USER || 'tomfosse';
+  const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
+  const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+
+  try {
+    const output = execFileSync('ssh', [
+      '-i', sshKey, '-o', 'StrictHostKeyChecking=no',
+      `${nasUser}@${nasHost}`,
+      `ls -1 ${nasPath}/*.db 2>/dev/null | xargs -I{} sh -c 'echo {}|xargs -I@ sh -c "stat -c @,%s @"' 2>/dev/null || ls -1 ${nasPath}/ 2>/dev/null`,
+    ], { timeout: 15000 }).toString().trim();
+
+    const files = execFileSync('ssh', [
+      '-i', sshKey, '-o', 'StrictHostKeyChecking=no',
+      `${nasUser}@${nasHost}`,
+      `ls -1 ${nasPath}/ 2>/dev/null`,
+    ], { timeout: 15000 }).toString().trim()
+      .split('\n')
+      .filter(f => f.endsWith('.db'))
+      .sort().reverse()
+      .map(name => ({ name }));
+
+    res.json(files);
+  } catch (e) {
+    res.status(500).json({ error: e.stderr?.toString() || e.message });
+  }
+});
+
+// ── Restaurer depuis le NAS ───────────────────────────────────────
+app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
+  const { filename } = req.body;
+  if (!filename || !filename.endsWith('.db') || filename.includes('/'))
+    return res.status(400).json({ error: 'Nom de fichier invalide.' });
+
+  const nasHost  = process.env.NAS_HOST || '80.13.167.101';
+  const nasUser  = process.env.NAS_USER || 'tomfosse';
+  const nasPath  = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
+  const sshKey   = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+  const tmpPath  = path.join(BACKUP_DIR, `restore-tmp-${Date.now()}.db`);
+
+  try {
+    // Télécharger depuis le NAS
+    execFileSync('scp', [
+      '-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no',
+      `${nasUser}@${nasHost}:${nasPath}/${filename}`,
+      tmpPath,
+    ], { timeout: 60000 });
+
+    // Sauvegarder l'actuelle avant d'écraser
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
+
+    // Remplacer la base
+    fs.copyFileSync(tmpPath, DB_PATH);
+    fs.unlinkSync(tmpPath);
+
+    writeLog('RESTORE', `Base restaurée depuis NAS : ${filename}`, req.session.username);
+    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Redémarrez le serveur pour appliquer.` });
+  } catch (e) {
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    writeLog('RESTORE-ERREUR', `Échec restauration ${filename} : ${e.message}`, req.session.username);
+    res.status(500).json({ error: e.stderr?.toString() || e.message });
+  }
+});
+
 // Forcer l'envoi J-1 : reset le flag puis envoie immédiatement
 app.post('/api/reminders/force-1d', requireAuth, requireAdmin, async (req, res) => {
   const info = db.prepare("UPDATE items SET reminder_1d_sent=0 WHERE start = date('now', '+1 days') AND status != 'chantier_termine'").run();
