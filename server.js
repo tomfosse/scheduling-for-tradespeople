@@ -8,6 +8,7 @@ const crypto     = require('crypto');
 const fs         = require('fs');
 const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
+const { execFileSync } = require('child_process');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -974,14 +975,37 @@ function runBackup() {
     const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
     fs.copyFileSync(DB_PATH, dest);
     console.log(`[backup] ${dest}`);
+    writeLog('BACKUP', `Backup local créé : planner-${stamp}.db`);
 
     const cutoff = Date.now() - BACKUP_KEEP * 24 * 60 * 60 * 1000;
     for (const f of fs.readdirSync(BACKUP_DIR)) {
       const fp = path.join(BACKUP_DIR, f);
       if (fs.statSync(fp).mtimeMs < cutoff) { fs.unlinkSync(fp); console.log(`[backup] supprimé ${f}`); }
     }
+
+    // ── Sync NAS Synology ──
+    const nasHost = process.env.NAS_HOST || '80.13.167.101';
+    const nasUser = process.env.NAS_USER || 'tomfosse';
+    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
+    const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+
+    try {
+      execFileSync('rsync', [
+        '-az', '--delete',
+        '-e', `ssh -i ${sshKey} -o StrictHostKeyChecking=no`,
+        BACKUP_DIR + '/',
+        `${nasUser}@${nasHost}:${nasPath}`,
+      ], { timeout: 60000 });
+      console.log('[backup] Sync NAS OK');
+      writeLog('BACKUP', `Sync NAS ${nasHost}:${nasPath} OK`);
+    } catch (e) {
+      console.error('[backup] Erreur sync NAS :', e.message);
+      writeLog('BACKUP-ERREUR', `Échec sync NAS : ${e.message}`);
+    }
+
   } catch (e) {
     console.error('[backup] erreur :', e.message);
+    writeLog('BACKUP-ERREUR', `Échec backup local : ${e.message}`);
   }
 }
 
