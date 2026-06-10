@@ -34,7 +34,7 @@ for (const f of fs.readdirSync(BACKUP_DIR)) {
 // Sync NAS
 const nasHost = process.env.NAS_HOST || '80.13.167.101';
 const nasUser = process.env.NAS_USER || 'tomfosse';
-const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
+const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
 const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
 
 console.log(`\n📡 Sync NAS ${nasUser}@${nasHost}:${nasPath} …`);

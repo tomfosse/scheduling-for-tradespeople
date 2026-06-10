@@ -986,7 +986,7 @@ function runBackup() {
     // ── Sync NAS Synology ──
     const nasHost = process.env.NAS_HOST || '80.13.167.101';
     const nasUser = process.env.NAS_USER || 'tomfosse';
-    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
+    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
     const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
 
     try {
@@ -1030,7 +1030,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
 
     const nasHost = process.env.NAS_HOST || '80.13.167.101';
     const nasUser = process.env.NAS_USER || 'tomfosse';
-    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING/';
+    const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
     const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
 
     try {
