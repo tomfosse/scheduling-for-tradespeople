@@ -338,8 +338,7 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
       }
       const emails = parseArr(ci.company_emails);
       const COPY_EMAIL2 = process.env.REMINDER_CC || 'devis@assist-renov.com';
-      const toList = emails.length ? emails.join(', ') : COPY_EMAIL2;
-      const bccList = emails.length ? COPY_EMAIL2 : undefined;
+      const toList = [...emails, COPY_EMAIL2].join(', ');
 
       const logoHtml = fs.existsSync(faviconPath)
         ? `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
@@ -422,7 +421,7 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
 </body></html>`;
 
       transport.sendMail({
-        from, to: toList, bcc: bccList,
+        from, to: toList,
         subject: `[Planning] Décalage de votre chantier : ${ci.label || 'Sans nom'} — nouveau départ le ${formatDateFR(ciNewStart)}`,
         html, attachments,
       }).then(() => {
