@@ -259,13 +259,135 @@ app.get('/api/items', (req, res) => {
     .map(r => ({ ...r, companyId: r.company_id, clientId: r.client_id })));
 });
 
-app.post('/api/items/:id/extend', requireModifier, (req, res) => {
+app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
   const { newEnd } = req.body;
   const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Élément introuvable.' });
-  if (!newEnd || newEnd <= item.end)
+  const baseEnd = item.extension_end || item.end;
+  if (!newEnd || newEnd <= baseEnd)
     return res.status(400).json({ error: 'La nouvelle date de fin doit être après la date de fin actuelle.' });
+
   db.prepare('UPDATE items SET extension_end=? WHERE id=?').run(newEnd, item.id);
+
+  // Trouver les chantiers en conflit (qui commencent pendant la période d'extension)
+  const conflicting = db.prepare(`
+    SELECT i.*, co.name AS company_name, co.emails AS company_emails,
+           cl.name AS client_name
+    FROM items i
+    LEFT JOIN companies co ON co.id = i.company_id
+    LEFT JOIN clients cl   ON cl.id = i.client_id
+    WHERE i.start > ? AND i.start <= ? AND i.id != ?
+  `).all(baseEnd, newEnd, item.id);
+
+  const mainItem = db.prepare('SELECT i.*, co.name AS company_name FROM items i LEFT JOIN companies co ON co.id=i.company_id WHERE i.id=?').get(item.id);
+
+  if (conflicting.length) {
+    const newStart = addDays(newEnd, 1);
+    const transport = getMailTransport();
+    const fromEmail = process.env.SMTP_USER || '';
+    const from      = `"Assist Renov" <${fromEmail}>`;
+    const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+
+    for (const ci of conflicting) {
+      // Décaler le chantier : même durée, début = newEnd + 1
+      const duration = Math.round((new Date(ci.end) - new Date(ci.start)) / 86400000);
+      const ciNewStart = newStart;
+      const ciNewEnd   = addDays(newStart, duration);
+      db.prepare('UPDATE items SET start=?, end=? WHERE id=?').run(ciNewStart, ciNewEnd, ci.id);
+
+      // Envoyer un mail à la société du chantier décalé
+      if (!transport) continue;
+      const emails = parseArr(ci.company_emails);
+      if (!emails.length) continue;
+
+      const logoHtml = fs.existsSync(faviconPath)
+        ? `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
+        : '';
+      const attachments = fs.existsSync(faviconPath)
+        ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_ext' }]
+        : [];
+
+      const html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr>
+          <td style="background:#2c3e50;padding:20px 28px">
+            <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+              <tr>
+                <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#e67e22;padding:10px 28px">
+            <span style="color:#fff;font-size:.9rem;font-weight:600">Décalage de chantier — ${esc(ci.label || 'Sans nom')}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px">
+            <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+            <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
+              Le chantier <strong>${esc(mainItem?.label || 'Sans nom')}</strong>
+              (${esc(mainItem?.company_name || '—')})
+              a été prolongé jusqu'au <strong>${formatDateFR(newEnd)}</strong>.<br>
+              En conséquence, votre chantier <strong>${esc(ci.label || 'Sans nom')}</strong>
+              pour le client <strong>${esc(ci.client_name || '—')}</strong>
+              a été décalé et démarrera le <strong>${formatDateFR(ciNewStart)}</strong>.
+            </p>
+            <table width="100%" cellpadding="0" cellspacing="0"
+                   style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:24px">
+              <tr><td style="padding:16px 20px">
+                <table width="100%" cellpadding="0" cellspacing="6">
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Chantier décalé</td>
+                    <td style="font-size:.95rem;font-weight:700;color:#2c3e50;padding-bottom:8px">${esc(ci.label || 'Sans nom')}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Client</td>
+                    <td style="font-size:.95rem;color:#2c3e50;padding-bottom:8px">${esc(ci.client_name || '—')}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Ancien début</td>
+                    <td style="font-size:.95rem;color:#c0392b;text-decoration:line-through;padding-bottom:8px">${formatDateFR(ci.start)}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Nouveau début</td>
+                    <td style="font-size:.95rem;color:#27ae60;font-weight:700;padding-bottom:8px">${formatDateFR(ciNewStart)}</td>
+                  </tr>
+                  <tr>
+                    <td style="color:#7f8c8d;font-size:.85rem">Nouvelle fin</td>
+                    <td style="font-size:.95rem;color:#27ae60;font-weight:700">${formatDateFR(ciNewEnd)}</td>
+                  </tr>
+                </table>
+              </td></tr>
+            </table>
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+      transport.sendMail({
+        from, to: emails.join(', '),
+        subject: `[Planning] Décalage de votre chantier : ${ci.label || 'Sans nom'} — nouveau départ le ${formatDateFR(ciNewStart)}`,
+        html, attachments,
+      }).catch(e => console.error('[extend-conflict-notif]', e.message));
+    }
+  }
+
   const row = db.prepare('SELECT * FROM items WHERE id=?').get(item.id);
   res.json({ ...row, companyId: row.company_id, clientId: row.client_id });
 });
