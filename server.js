@@ -276,8 +276,8 @@ app.post('/api/items/:id/extend', requireModifier, async (req, res) => {
     FROM items i
     LEFT JOIN companies co ON co.id = i.company_id
     LEFT JOIN clients cl   ON cl.id = i.client_id
-    WHERE i.start > ? AND i.start <= ? AND i.id != ?
-  `).all(baseEnd, newEnd, item.id);
+    WHERE i.start > ? AND i.start <= ? AND i.id != ? AND i.client_id = ?
+  `).all(baseEnd, newEnd, item.id, item.client_id);
 
   const mainItem = db.prepare('SELECT i.*, co.name AS company_name FROM items i LEFT JOIN companies co ON co.id=i.company_id WHERE i.id=?').get(item.id);
 
