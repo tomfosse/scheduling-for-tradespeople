@@ -22,6 +22,14 @@
     const nav = document.querySelector('nav');
     if (!nav) return;
 
+    // ── Burger mobile ──
+    const burger = document.createElement('button');
+    burger.className = 'nav-burger';
+    burger.setAttribute('aria-label', 'Menu');
+    burger.innerHTML = '<span></span><span></span><span></span>';
+    burger.onclick = () => nav.classList.toggle('nav-open');
+    nav.appendChild(burger);
+
     const isViewer   = window._userRole === 'viewer';
     const isPlanneur = window._userRole === 'planneur';
 
