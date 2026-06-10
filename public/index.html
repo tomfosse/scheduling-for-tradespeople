@@ -62,11 +62,11 @@
     <div class="alert" id="extensionAlert"></div>
     <div class="form-grid single" style="margin-top:8px">
       <div class="field">
-        <label>Nouvelle date de fin *</label>
-        <input type="date" id="extNewEnd">
+        <label>Nombre de jours à ajouter *</label>
+        <input type="number" id="extDays" min="1" max="365" placeholder="Ex : 3">
       </div>
+      <p id="extPreview" style="font-size:.85rem;color:var(--muted);margin:0">L'extension sera affichée en jaune fluo dans le planning.</p>
     </div>
-    <p style="font-size:.85rem;color:var(--muted);margin-top:4px">L'extension sera affichée en jaune fluo dans le planning.</p>
     <div class="modal-actions">
       <button class="btn btn-success btn-sm" id="extConfirm">Confirmer l'extension</button>
       <button class="btn btn-ghost btn-sm" id="extCancel">Annuler</button>
@@ -588,11 +588,25 @@
     if (!activeItemId) return;
     const item = _items.find(i => i.id === activeItemId);
     if (!item) return;
-    document.getElementById('extNewEnd').min = item.end;
-    document.getElementById('extNewEnd').value = '';
+    document.getElementById('extDays').value = '';
+    document.getElementById('extPreview').textContent = `Date de fin actuelle : ${item.extension_end || item.end}`;
     document.getElementById('extensionAlert').className = 'alert';
     document.getElementById('detailModal').classList.remove('open');
     document.getElementById('extensionModal').classList.add('open');
+  });
+
+  document.getElementById('extDays').addEventListener('input', () => {
+    const days = parseInt(document.getElementById('extDays').value);
+    const item = _items.find(i => i.id === activeItemId);
+    if (!item || !days || days < 1) {
+      document.getElementById('extPreview').textContent = `Date de fin actuelle : ${item ? (item.extension_end || item.end) : ''}`;
+      return;
+    }
+    const baseEnd = item.extension_end || item.end;
+    const [y, m, d] = baseEnd.split('-').map(Number);
+    const newDate = new Date(y, m - 1, d + days);
+    const newEnd = `${newDate.getFullYear()}-${String(newDate.getMonth()+1).padStart(2,'0')}-${String(newDate.getDate()).padStart(2,'0')}`;
+    document.getElementById('extPreview').textContent = `Nouvelle date de fin : ${newEnd}`;
   });
 
   document.getElementById('extCancel').addEventListener('click', () => {
@@ -605,14 +619,18 @@
 
   document.getElementById('extConfirm').addEventListener('click', async () => {
     if (!activeItemId) return;
-    const newEnd = document.getElementById('extNewEnd').value;
-    const color  = document.getElementById('extColor').value;
-    if (!newEnd) {
+    const days = parseInt(document.getElementById('extDays').value);
+    const item = _items.find(i => i.id === activeItemId);
+    if (!item || !days || days < 1) {
       const al = document.getElementById('extensionAlert');
-      al.textContent = 'Veuillez saisir une nouvelle date de fin.';
+      al.textContent = 'Veuillez saisir un nombre de jours valide.';
       al.className = 'alert alert-error show';
       return;
     }
+    const baseEnd = item.extension_end || item.end;
+    const [y, m, d] = baseEnd.split('-').map(Number);
+    const newDate = new Date(y, m - 1, d + days);
+    const newEnd = `${newDate.getFullYear()}-${String(newDate.getMonth()+1).padStart(2,'0')}-${String(newDate.getDate()).padStart(2,'0')}`;
     try {
       await DB.extendItem(activeItemId, { newEnd });
       document.getElementById('extensionModal').classList.remove('open');
