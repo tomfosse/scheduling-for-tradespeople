@@ -1415,6 +1415,33 @@ app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
+function restoreFromDb(restoreDb) {
+  const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
+  const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
+
+  // Tables présentes dans le backup
+  const backupTables = new Set(
+    restoreDb.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name)
+  );
+
+  db.pragma('foreign_keys = OFF');
+  db.transaction(() => {
+    for (const table of DELETE_ORDER) {
+      try { db.prepare(`DELETE FROM ${table}`).run(); } catch {}
+    }
+    for (const table of INSERT_ORDER) {
+      if (!backupTables.has(table)) continue;
+      const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
+      if (!rows.length) continue;
+      const cols = Object.keys(rows[0]);
+      const placeholders = cols.map(() => '?').join(', ');
+      const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
+      for (const row of rows) insert.run(Object.values(row));
+    }
+  })();
+  db.pragma('foreign_keys = ON');
+}
+
 // ── Restaurer depuis le NAS ───────────────────────────────────────
 app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
   const { filename } = req.body;
@@ -1440,29 +1467,9 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
-    // Ouvrir le fichier de restauration et copier les données dans la connexion live
     const Database = require('better-sqlite3');
     const restoreDb = new Database(tmpPath, { readonly: true });
-    // Ordre : d'abord les tables dépendantes, puis les parents
-    const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
-    const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
-
-    db.pragma('foreign_keys = OFF');
-    db.transaction(() => {
-      for (const table of DELETE_ORDER) {
-        db.prepare(`DELETE FROM ${table}`).run();
-      }
-      for (const table of INSERT_ORDER) {
-        const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
-        if (!rows.length) continue;
-        const cols = Object.keys(rows[0]);
-        const placeholders = cols.map(() => '?').join(', ');
-        const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
-        for (const row of rows) insert.run(Object.values(row));
-      }
-    })();
-    db.pragma('foreign_keys = ON');
-
+    restoreFromDb(restoreDb);
     restoreDb.close();
     fs.unlinkSync(tmpPath);
 
@@ -1492,22 +1499,7 @@ app.post('/api/backups/restore-local', requireAuth, requireAdmin, (req, res) => 
 
     const Database = require('better-sqlite3');
     const restoreDb = new Database(srcPath, { readonly: true });
-    const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
-    const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
-
-    db.pragma('foreign_keys = OFF');
-    db.transaction(() => {
-      for (const table of DELETE_ORDER) db.prepare(`DELETE FROM ${table}`).run();
-      for (const table of INSERT_ORDER) {
-        const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
-        if (!rows.length) continue;
-        const cols = Object.keys(rows[0]);
-        const placeholders = cols.map(() => '?').join(', ');
-        const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
-        for (const row of rows) insert.run(Object.values(row));
-      }
-    })();
-    db.pragma('foreign_keys = ON');
+    restoreFromDb(restoreDb);
     restoreDb.close();
 
     writeLog('RESTORE', `Base restaurée depuis backup local : ${filename}`, req.session.username);
