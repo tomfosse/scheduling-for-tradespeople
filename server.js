@@ -768,9 +768,6 @@ app.post('/api/items', requirePlannerOrAbove, async (req, res) => {
   const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
   writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end})`, req.session.username);
-  sendItemChangeNotification(row, 'créé').catch(e => {
-    writeLog('EMAIL-ERREUR', `Échec notif création "${row.label}" : ${e.message}`);
-  });
   // Décalages automatiques par dépendances
   const shifts = await applyDependencyShifts(id, req.session.username);
   row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
@@ -1810,11 +1807,6 @@ app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
     <span class="tag green">Relance</span>
     <h3>Rappel J-1</h3>
     <p>Email envoyé la veille du début d'un chantier</p>
-  </a>
-  <a class="card" href="/api/email-preview/change-created" target="_blank">
-    <span class="tag" style="background:#d4edda;color:#155724">Notification</span>
-    <h3>Chantier créé</h3>
-    <p>Email envoyé lors de la création d'un chantier</p>
   </a>
   <a class="card" href="/api/email-preview/change-modified" target="_blank">
     <span class="tag orange">Notification</span>
