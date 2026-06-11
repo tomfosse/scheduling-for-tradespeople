@@ -1396,6 +1396,36 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
+// ── Backup NAS manuel (sans créer un nouveau fichier local) ──────
+app.post('/api/backups/run-nas', requireAuth, requireAdmin, (req, res) => {
+  const nasHost = process.env.NAS_HOST || '80.13.167.101';
+  const nasUser = process.env.NAS_USER || 'tomfosse';
+  const nasPath = process.env.NAS_PATH || '/volume1/BACKUP-PLANNING';
+  const sshKey  = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const filename = `planner-${stamp}.db`;
+    const dest = path.join(BACKUP_DIR, filename);
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    fs.copyFileSync(DB_PATH, dest);
+
+    execFileSync('scp', [
+      '-O', '-i', sshKey,
+      '-o', 'StrictHostKeyChecking=no',
+      dest,
+      `${nasUser}@${nasHost}:${nasPath}/`,
+    ], { timeout: 60000 });
+
+    writeLog('BACKUP', `Backup NAS manuel OK : ${filename}`);
+    res.json({ ok: true, file: filename });
+  } catch (e) {
+    writeLog('BACKUP-ERREUR', `Échec backup NAS manuel : ${e.message}`);
+    res.status(500).json({ ok: false, error: e.stderr?.toString() || e.message });
+  }
+});
+
 // ── Lister les backups sur le NAS ────────────────────────────────
 app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
   const nasHost = process.env.NAS_HOST || '80.13.167.101';
@@ -1945,7 +1975,10 @@ ${ADMIN_NAV}
 <div class="section">
   <div class="section-header">
     <h2>&#128190; Backups NAS</h2>
-    <button class="btn btn-ghost" onclick="loadNas()">↻ Actualiser</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" id="runNasBackupBtn" onclick="runNasBackup()">+ Backup NAS maintenant</button>
+      <button class="btn btn-ghost" onclick="loadNas()">↻ Actualiser</button>
+    </div>
   </div>
   <div id="nasList"><p class="msg">Cliquez sur "Actualiser" pour lister les backups du NAS.</p></div>
 </div>
@@ -1989,6 +2022,18 @@ function buildTable(files, source) {
     </tr>\`;
   }
   return h + '</tbody></table>';
+}
+
+async function runNasBackup() {
+  const btn = document.getElementById('runNasBackupBtn');
+  btn.disabled = true; btn.textContent = 'En cours…';
+  try {
+    const res = await fetch('/api/backups/run-nas', { method: 'POST' }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Erreur inconnue');
+    showAlert('Backup NAS créée : ' + res.file, true);
+    await loadNas();
+  } catch(e) { showAlert('Erreur : ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = '+ Backup NAS maintenant'; }
 }
 
 async function runBackup() {
