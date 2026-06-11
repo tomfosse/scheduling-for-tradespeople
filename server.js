@@ -1934,7 +1934,10 @@ ${ADMIN_NAV}
 <div class="section">
   <div class="section-header">
     <h2>💾 Backups locaux</h2>
-    <button class="btn btn-ghost" onclick="loadLocal()">↻ Actualiser</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" id="runBackupBtn" onclick="runBackup()">+ Backup maintenant</button>
+      <button class="btn btn-ghost" onclick="loadLocal()">↻ Actualiser</button>
+    </div>
   </div>
   <div id="localList"><p class="msg">Chargement…</p></div>
 </div>
@@ -1986,6 +1989,18 @@ function buildTable(files, source) {
     </tr>\`;
   }
   return h + '</tbody></table>';
+}
+
+async function runBackup() {
+  const btn = document.getElementById('runBackupBtn');
+  btn.disabled = true; btn.textContent = 'En cours…';
+  try {
+    const res = await fetch('/api/backups/run', { method: 'POST' }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Erreur inconnue');
+    showAlert('Backup créée : ' + res.file, true);
+    await loadLocal();
+  } catch(e) { showAlert('Erreur : ' + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = '+ Backup maintenant'; }
 }
 
 async function loadLocal() {
