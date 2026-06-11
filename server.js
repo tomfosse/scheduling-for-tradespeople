@@ -1334,6 +1334,11 @@ const BACKUP_DIR  = path.join(__dirname, 'backups');
 const DB_PATH     = path.join(__dirname, 'planner.db');
 const BACKUP_KEEP = 7;
 
+function localStamp() {
+  return new Date().toLocaleString('sv', { timeZone: 'Europe/Paris' })
+    .replace(' ', '-').replace(/:/g, '-');
+}
+
 function runBackup() {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -1401,7 +1406,7 @@ app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
 app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const stamp = localStamp();
     const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
     db.pragma('wal_checkpoint(TRUNCATE)');
     fs.copyFileSync(DB_PATH, dest);
@@ -1440,7 +1445,7 @@ app.post('/api/backups/run-nas', requireAuth, requireAdmin, (req, res) => {
 
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const stamp = localStamp();
     const filename = `planner-${stamp}.db`;
     const dest = path.join(BACKUP_DIR, filename);
     db.pragma('wal_checkpoint(TRUNCATE)');
@@ -1547,7 +1552,7 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     ], { timeout: 60000 });
 
     // Sauvegarder l'actuelle avant d'écraser
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const stamp = localStamp();
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
@@ -1577,7 +1582,7 @@ app.post('/api/backups/restore-local', requireAuth, requireAdmin, (req, res) => 
     return res.status(404).json({ error: 'Fichier introuvable.' });
 
   try {
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const stamp = localStamp();
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
     fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
 
