@@ -69,6 +69,7 @@
         }),
       });
       const data = await r.json();
+      if (r.status === 503) { location.replace('/maintenance'); return; }
       if (!r.ok) throw new Error(data.error);
       location.replace('/');
     } catch(err) {

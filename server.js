@@ -84,11 +84,16 @@ function serializeClient(row) {
   };
 }
 
+// ── Mode maintenance ──────────────────────────────────────────────
+let maintenanceMode = false;
+
 // ── Auth middleware ───────────────────────────────────────────────
 
 function requireAuth(req, res, next) {
-  if (req.session?.userId) return next();
-  res.status(401).json({ error: 'Non authentifié.' });
+  if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
+  if (maintenanceMode && req.session.role !== 'admin')
+    return res.status(503).json({ error: 'maintenance' });
+  next();
 }
 
 function requireAdmin(req, res, next) {
@@ -121,6 +126,10 @@ app.post('/api/login', (req, res) => {
     return res.status(401).json({ error: 'Identifiant ou mot de passe incorrect.' });
   }
 
+  const role = user.role || (user.is_admin ? 'admin' : 'modifier');
+  if (maintenanceMode && role !== 'admin')
+    return res.status(503).json({ error: 'maintenance' });
+
   req.session.userId   = user.id;
   req.session.username = user.username;
   req.session.role     = user.role || (user.is_admin ? 'admin' : 'modifier');
@@ -136,8 +145,20 @@ app.post('/api/logout', (req, res) => {
   });
 });
 
+app.get('/api/maintenance', requireAuth, requireAdmin, (req, res) => {
+  res.json({ enabled: maintenanceMode });
+});
+
+app.post('/api/maintenance', requireAuth, requireAdmin, (req, res) => {
+  maintenanceMode = !!req.body.enabled;
+  writeLog('ADMIN', `Mode maintenance ${maintenanceMode ? 'activé' : 'désactivé'}`, req.session.username);
+  res.json({ enabled: maintenanceMode });
+});
+
 app.get('/api/me', (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
+  if (maintenanceMode && req.session.role !== 'admin')
+    return res.status(503).json({ error: 'maintenance' });
   res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
 });
 
@@ -318,6 +339,20 @@ app.post('/api/change-password', requireAuth, (req, res) => {
 
 app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+app.get('/maintenance', (req, res) => {
+  res.send(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maintenance — Assist Renov</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="shortcut icon" href="/favicon.png">
+</head><body style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)">
+<div class="card" style="max-width:420px;width:90%;text-align:center;padding:40px 32px">
+  <div style="font-size:3rem;margin-bottom:16px">🔧</div>
+  <h1 style="font-size:1.4rem;margin-bottom:12px">Site en maintenance</h1>
+  <p style="color:var(--muted);font-size:.95rem">L'application est temporairement indisponible.<br>Réessayez dans quelques instants.</p>
+</div></body></html>`);
 });
 
 // ── Toutes les routes API protégées ──────────────────────────────

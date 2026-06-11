@@ -1,6 +1,7 @@
 // Vérifie la session au chargement de chaque page protégée
 (async function checkAuth() {
   const r = await fetch('/api/me');
+  if (r.status === 503) { location.replace('/maintenance'); return; }
   if (!r.ok) { location.replace('/login'); return; }
   const { username, isAdmin, role } = await r.json();
 
@@ -67,6 +68,26 @@
       linkBackups.textContent = 'Backups';
       if (location.pathname === '/backups') linkBackups.classList.add('active');
       nav.appendChild(linkBackups);
+
+      const btnMaint = document.createElement('button');
+      btnMaint.id = '_maintBtn';
+      btnMaint.className = 'btn btn-ghost btn-sm';
+      btnMaint.style.cssText = 'margin-left:4px;border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.8)';
+      btnMaint.title = 'Mode maintenance';
+      async function refreshMaint() {
+        const s = await fetch('/api/maintenance').then(r => r.json()).catch(() => ({ enabled: false }));
+        btnMaint.textContent = s.enabled ? '🔧 Maintenance ON' : '🔧 Maintenance';
+        btnMaint.style.background = s.enabled ? 'rgba(231,76,60,.5)' : '';
+      }
+      btnMaint.onclick = async () => {
+        const s = await fetch('/api/maintenance').then(r => r.json());
+        const next = !s.enabled;
+        if (!confirm(next ? 'Activer le mode maintenance ? Les utilisateurs non-admin seront déconnectés.' : 'Désactiver le mode maintenance ?')) return;
+        await fetch('/api/maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: next }) });
+        refreshMaint();
+      };
+      refreshMaint();
+      nav.appendChild(btnMaint);
     }
 
     const userEl = document.createElement('span');
