@@ -94,6 +94,12 @@ try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 
+// ── Migrations items (création différée) ──────────────────────────
+try { db.prepare("ALTER TABLE items ADD COLUMN created_at TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE items ADD COLUMN notif_creation_sent INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+// Les items déjà existants avant cette migration sont considérés comme déjà notifiés
+try { db.prepare("UPDATE items SET notif_creation_sent=1 WHERE notif_creation_sent=0 AND created_at IS NULL").run(); } catch {}
+
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (
   id TEXT PRIMARY KEY,
