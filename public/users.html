@@ -70,16 +70,6 @@
 
   </div>
 
-  <!-- Backups NAS -->
-  <div class="card" style="margin-top:24px">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-      <h2 style="margin:0">Backups NAS</h2>
-      <button class="btn btn-ghost btn-sm" onclick="loadNasBackups()">↻ Actualiser</button>
-    </div>
-    <div id="nasBackupList">
-      <p style="color:var(--muted);font-size:.9rem">Cliquez sur "Actualiser" pour lister les backups disponibles sur le NAS.</p>
-    </div>
-  </div>
 
 </main>
 
@@ -207,48 +197,5 @@
   renderList();
 </script>
 
-<!-- ── Backups NAS ─────────────────────────────────────────────── -->
-<script>
-async function loadNasBackups() {
-  const container = document.getElementById('nasBackupList');
-  container.innerHTML = '<p style="color:var(--muted);font-size:.9rem">Chargement…</p>';
-  try {
-    const files = await API.get('/api/backups/nas');
-    if (!files.length) {
-      container.innerHTML = '<p style="color:var(--muted);font-size:.9rem">Aucun backup trouvé sur le NAS.</p>';
-      return;
-    }
-    let html = '<table class="list-table"><thead><tr><th>Fichier</th><th></th></tr></thead><tbody>';
-    for (const f of files) {
-      html += `<tr>
-        <td style="font-size:.85rem;font-family:monospace">${f.name}</td>
-        <td style="text-align:right">
-          <button class="btn btn-primary btn-sm" onclick="restoreNas('${f.name}')">Restaurer</button>
-        </td>
-      </tr>`;
-    }
-    html += '</tbody></table>';
-    container.innerHTML = html;
-  } catch(e) {
-    container.innerHTML = `<p style="color:var(--danger);font-size:.9rem">Erreur : ${e.message}</p>`;
-  }
-}
-
-window.restoreNas = async function(filename) {
-  if (!confirm(`Restaurer la base depuis "${filename}" ?\n\nLa base actuelle sera sauvegardée avant l'opération.`)) return;
-  const btn = event.target;
-  btn.disabled = true;
-  btn.textContent = 'En cours…';
-  try {
-    const res = await API.post('/api/backups/restore', { filename });
-    alert(res.message || 'Restauration effectuée. Rechargez la page.');
-    location.reload();
-  } catch(e) {
-    alert('Erreur : ' + e.message);
-    btn.disabled = false;
-    btn.textContent = 'Restaurer';
-  }
-};
-</script>
 </body>
 </html>
