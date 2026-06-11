@@ -1475,6 +1475,49 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
+// ── Restaurer depuis un backup local ─────────────────────────────
+app.post('/api/backups/restore-local', requireAuth, requireAdmin, (req, res) => {
+  const { filename } = req.body;
+  if (!filename || !filename.endsWith('.db') || filename.includes('/'))
+    return res.status(400).json({ error: 'Nom de fichier invalide.' });
+
+  const srcPath = path.join(BACKUP_DIR, filename);
+  if (!fs.existsSync(srcPath))
+    return res.status(404).json({ error: 'Fichier introuvable.' });
+
+  try {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
+    fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore-${stamp}.db`));
+
+    const Database = require('better-sqlite3');
+    const restoreDb = new Database(srcPath, { readonly: true });
+    const DELETE_ORDER = ['history', 'items', 'clients', 'companies', 'users'];
+    const INSERT_ORDER = ['users', 'companies', 'clients', 'items', 'history'];
+
+    db.pragma('foreign_keys = OFF');
+    db.transaction(() => {
+      for (const table of DELETE_ORDER) db.prepare(`DELETE FROM ${table}`).run();
+      for (const table of INSERT_ORDER) {
+        const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
+        if (!rows.length) continue;
+        const cols = Object.keys(rows[0]);
+        const placeholders = cols.map(() => '?').join(', ');
+        const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
+        for (const row of rows) insert.run(Object.values(row));
+      }
+    })();
+    db.pragma('foreign_keys = ON');
+    restoreDb.close();
+
+    writeLog('RESTORE', `Base restaurée depuis backup local : ${filename}`, req.session.username);
+    res.json({ ok: true, message: `Base restaurée depuis ${filename}. Rechargez la page.` });
+  } catch (e) {
+    writeLog('RESTORE-ERREUR', `Échec restauration locale ${filename} : ${e.message}`, req.session.username);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Forcer l'envoi J-1 : reset le flag puis envoie immédiatement
 app.post('/api/reminders/force-1d', requireAuth, requireAdmin, async (req, res) => {
   const info = db.prepare("UPDATE items SET reminder_1d_sent=0 WHERE start = date('now', '+1 days') AND status != 'chantier_termine'").run();
@@ -1788,14 +1831,23 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
   res.send(html);
 });
 
+const ADMIN_NAV = `<nav style="background:#2c3e50;padding:0 24px;display:flex;gap:4px;align-items:center;height:48px">
+  <span style="color:#fff;font-weight:700;margin-right:12px;font-size:.95rem">Assist Renov</span>
+  <a href="/" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Planning</a>
+  <a href="/email-previews" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Emails</a>
+  <a href="/backups" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Backups</a>
+  <a href="/logs" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Journal</a>
+</nav>`;
+
 app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
   res.send(`<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="UTF-8"><title>Prévisualisation emails</title>
-<style>body{font-family:sans-serif;background:#f0f2f5;padding:32px}h1{color:#2c3e50;margin-bottom:24px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}.card{background:#fff;border-radius:10px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-decoration:none;color:#2c3e50;display:block;transition:transform .15s}.card:hover{transform:translateY(-2px)}.card h3{margin:0 0 8px;font-size:1rem}.card p{margin:0;font-size:.85rem;color:#7f8c8d}.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600;margin-bottom:10px}.green{background:#d4edda;color:#155724}.orange{background:#ffecd2;color:#9a4e00}a.back{color:#3498db;text-decoration:none;font-size:.9rem;display:inline-block;margin-bottom:20px}</style>
+<style>body{font-family:sans-serif;background:#f0f2f5;margin:0}main{padding:32px}h1{color:#2c3e50;margin-bottom:24px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}.card{background:#fff;border-radius:10px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-decoration:none;color:#2c3e50;display:block;transition:transform .15s}.card:hover{transform:translateY(-2px)}.card h3{margin:0 0 8px;font-size:1rem}.card p{margin:0;font-size:.85rem;color:#7f8c8d}.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600;margin-bottom:10px}.green{background:#d4edda;color:#155724}.orange{background:#ffecd2;color:#9a4e00}</style>
 </head>
 <body>
-<a class="back" href="/">← Retour au planning</a>
+${ADMIN_NAV}
+<main>
 <h1>Prévisualisation des emails</h1>
 <div class="grid">
   <a class="card" href="/api/email-preview/reminder-5d" target="_blank">
@@ -1829,6 +1881,135 @@ app.get('/email-previews', requireAuth, requireAdmin, (req, res) => {
     <p>Email envoyé lors de la création d'un compte avec les identifiants de connexion</p>
   </a>
 </div>
+</main>
+</body></html>`);
+});
+
+app.get('/backups', requireAuth, requireAdmin, (req, res) => {
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><title>Backups — Assist Renov</title>
+<style>
+  *{box-sizing:border-box}body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;margin:0}
+  main{padding:32px;max-width:900px}h1{color:#2c3e50;margin-bottom:8px}
+  .subtitle{color:#7f8c8d;font-size:.9rem;margin-bottom:28px}
+  .section{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.07);margin-bottom:24px;overflow:hidden}
+  .section-header{padding:18px 24px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between}
+  .section-header h2{margin:0;font-size:1rem;color:#2c3e50}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 16px;text-align:left;font-size:.875rem;border-bottom:1px solid #f0f2f5}
+  th{color:#7f8c8d;font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;background:#fafbfc}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#f8f9fa}
+  .btn{display:inline-block;padding:5px 14px;border-radius:6px;border:none;cursor:pointer;font-size:.82rem;font-weight:600}
+  .btn-primary{background:#3498db;color:#fff}.btn-primary:hover{background:#2980b9}
+  .btn-ghost{background:#f0f2f5;color:#2c3e50;border:1px solid #dde3ec}.btn-ghost:hover{background:#e5e9ef}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600}
+  .badge-local{background:#d4edda;color:#155724}.badge-nas{background:#cce5ff;color:#004085}
+  .msg{padding:16px 24px;font-size:.875rem;color:#7f8c8d}
+  .error{color:#c0392b}.success{color:#27ae60}
+  #alert{padding:12px 20px;font-size:.875rem;display:none;border-radius:6px;margin-bottom:16px}
+  .alert-ok{background:#d4edda;color:#155724}.alert-err{background:#f8d7da;color:#721c24}
+</style>
+</head>
+<body>
+${ADMIN_NAV}
+<main>
+<h1>Backups</h1>
+<p class="subtitle">Sauvegardes locales (toutes les heures, 7 jours) et NAS. La base actuelle est sauvegardée avant toute restauration.</p>
+<div id="alert"></div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>💾 Backups locaux</h2>
+    <button class="btn btn-ghost" onclick="loadLocal()">↻ Actualiser</button>
+  </div>
+  <div id="localList"><p class="msg">Chargement…</p></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>🖧 Backups NAS</h2>
+    <button class="btn btn-ghost" onclick="loadNas()">↻ Actualiser</button>
+  </div>
+  <div id="nasList"><p class="msg">Cliquez sur "Actualiser" pour lister les backups du NAS.</p></div>
+</div>
+</main>
+
+<script>
+function parseDate(name) {
+  // planner-2026-06-11T14-00.db  ou  planner-2026-06-11T14-00-00.db
+  const m = name.match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
+  if (!m) return name;
+  return m[1] + ' à ' + m[2] + 'h' + m[3];
+}
+
+function showAlert(msg, ok) {
+  const el = document.getElementById('alert');
+  el.textContent = msg;
+  el.className = ok ? 'alert-ok' : 'alert-err';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+function buildTable(files, source) {
+  if (!files.length) return '<p class="msg">Aucun backup trouvé.</p>';
+  let h = '<table><thead><tr><th>Fichier</th><th>Date</th><th>Source</th><th></th></tr></thead><tbody>';
+  for (const f of files) {
+    const badge = source === 'nas'
+      ? '<span class="badge badge-nas">NAS</span>'
+      : '<span class="badge badge-local">Local</span>';
+    h += \`<tr>
+      <td style="font-family:monospace;font-size:.8rem">\${f.name}</td>
+      <td>\${parseDate(f.name)}</td>
+      <td>\${badge}</td>
+      <td style="text-align:right"><button class="btn btn-primary" onclick="restore('\${f.name}', '\${source}', this)">Restaurer</button></td>
+    </tr>\`;
+  }
+  return h + '</tbody></table>';
+}
+
+async function loadLocal() {
+  const el = document.getElementById('localList');
+  el.innerHTML = '<p class="msg">Chargement…</p>';
+  try {
+    const files = await fetch('/api/backups').then(r => r.json());
+    el.innerHTML = buildTable(files, 'local');
+  } catch(e) { el.innerHTML = '<p class="msg error">Erreur : ' + e.message + '</p>'; }
+}
+
+async function loadNas() {
+  const el = document.getElementById('nasList');
+  el.innerHTML = '<p class="msg">Connexion au NAS…</p>';
+  try {
+    const files = await fetch('/api/backups/nas').then(r => r.json());
+    if (files.error) throw new Error(files.error);
+    el.innerHTML = buildTable(files, 'nas');
+  } catch(e) { el.innerHTML = '<p class="msg error">Erreur : ' + e.message + '</p>'; }
+}
+
+async function restore(filename, source, btn) {
+  if (!confirm('Restaurer "' + filename + '" ?\\n\\nLa base actuelle sera sauvegardée avant l\\'opération.')) return;
+  btn.disabled = true; btn.textContent = 'En cours…';
+  try {
+    const endpoint = source === 'nas' ? '/api/backups/restore' : '/api/backups/restore-local';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename })
+    }).then(r => r.json());
+    if (res.error) throw new Error(res.error);
+    showAlert(res.message || 'Restauration effectuée.', true);
+    setTimeout(() => location.reload(), 2000);
+  } catch(e) {
+    showAlert('Erreur : ' + e.message, false);
+    btn.disabled = false; btn.textContent = 'Restaurer';
+  }
+}
+
+loadLocal();
+</script>
 </body></html>`);
 });
 
@@ -1894,6 +2075,7 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
   <span class="logo">Assist Renov</span>
   <a href="/">Planning</a>
   <a href="/email-previews">Emails</a>
+  <a href="/backups">Backups</a>
   <a href="/logs">Journal</a>
 </nav>
 <main>
