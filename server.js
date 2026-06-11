@@ -1394,6 +1394,16 @@ function parseDateFromFilename(name) {
   return `${day}/${month}/${year}`;
 }
 
+function sortKeyFromFilename(name) {
+  const nums = name.replace(/\.db$/, '').match(/\d+/g);
+  if (!nums) return 0;
+  const yi = nums.findIndex(n => n.length === 4 && parseInt(n) >= 2020);
+  if (yi === -1) return 0;
+  const [year, month, day, hour = '00', min = '00', sec = '00'] = nums.slice(yi);
+  if (!year || !month || !day) return 0;
+  return parseInt(`${year}${month.padStart(2,'0')}${day.padStart(2,'0')}${hour.padStart(2,'0')}${min.padStart(2,'0')}${sec.padStart(2,'0')}`);
+}
+
 app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
   if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
   const files = fs.readdirSync(BACKUP_DIR)
@@ -1488,7 +1498,7 @@ app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
     ], { timeout: 15000 }).toString().trim()
       .split('\n')
       .filter(f => f.endsWith('.db'))
-      .sort((a, b) => b.localeCompare(a))
+      .sort((a, b) => sortKeyFromFilename(b) - sortKeyFromFilename(a))
       .map(name => ({ name, date: parseDateFromFilename(name) || '—' }));
 
     res.json(files);
