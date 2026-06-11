@@ -1433,10 +1433,18 @@ function restoreFromDb(restoreDb) {
       if (!backupTables.has(table)) continue;
       const rows = restoreDb.prepare(`SELECT * FROM ${table}`).all();
       if (!rows.length) continue;
-      const cols = Object.keys(rows[0]);
+
+      // Colonnes disponibles dans la table live (schéma actuel)
+      const liveCols = new Set(
+        db.prepare(`PRAGMA table_info(${table})`).all().map(r => r.name)
+      );
+      // Colonnes présentes dans le backup ET dans la table live
+      const cols = Object.keys(rows[0]).filter(c => liveCols.has(c));
+      if (!cols.length) continue;
+
       const placeholders = cols.map(() => '?').join(', ');
       const insert = db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`);
-      for (const row of rows) insert.run(Object.values(row));
+      for (const row of rows) insert.run(cols.map(c => row[c]));
     }
   })();
   db.pragma('foreign_keys = ON');
