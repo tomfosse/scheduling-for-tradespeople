@@ -1939,16 +1939,17 @@ ${ADMIN_NAV}
 
 <script>
 function parseDate(name) {
-  // planner-2026-06-11T14-00.db ou planner-2026-06-11T14-00-00.db
-  let m = name.match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
-  if (m) return m[1] + ' à ' + m[2] + 'h' + m[3];
-  // pre-restore-2026-06-10-14-53-37.db ou planner-2026-06-10-14-53-37.db (tirets partout)
-  m = name.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/);
-  if (m) return m[1] + '-' + m[2] + '-' + m[3] + ' à ' + m[4] + 'h' + m[5];
-  // planner-2026-06-10.db (date seule)
-  m = name.match(/(\d{4}-\d{2}-\d{2})/);
-  if (m) return m[1];
-  return '—';
+  // Extraire toutes les séquences de chiffres du nom de fichier
+  const nums = name.replace(/\.db$/,'').match(/\d+/g);
+  if (!nums) return '—';
+  // Chercher l'index du bloc année (4 chiffres, >= 2020)
+  const yi = nums.findIndex(n => n.length === 4 && parseInt(n) >= 2020);
+  if (yi === -1) return '—';
+  const year = nums[yi], month = nums[yi+1], day = nums[yi+2];
+  const hour = nums[yi+3], min = nums[yi+4];
+  if (!year || !month || !day) return '—';
+  if (hour && min) return year + '-' + month + '-' + day + ' à ' + hour + 'h' + min;
+  return year + '-' + month + '-' + day;
 }
 
 function showAlert(msg, ok) {
