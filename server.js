@@ -1343,12 +1343,23 @@ function runBackup() {
 
 cron.schedule('0 * * * *', runBackup, { timezone: 'Europe/Paris' });
 
+function parseDateFromFilename(name) {
+  const nums = name.replace(/\.db$/, '').match(/\d+/g);
+  if (!nums) return null;
+  const yi = nums.findIndex(n => n.length === 4 && parseInt(n) >= 2020);
+  if (yi === -1) return null;
+  const [year, month, day, hour, min] = nums.slice(yi);
+  if (!year || !month || !day) return null;
+  if (hour && min) return `${day}/${month}/${year} ${hour}h${min}`;
+  return `${day}/${month}/${year}`;
+}
+
 app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
   if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
   const files = fs.readdirSync(BACKUP_DIR)
     .filter(f => f.endsWith('.db'))
     .sort().reverse()
-    .map(f => ({ name: f, size: fs.statSync(path.join(BACKUP_DIR, f)).size }));
+    .map(f => ({ name: f, size: fs.statSync(path.join(BACKUP_DIR, f)).size, date: parseDateFromFilename(f) || '—' }));
   res.json(files);
 });
 
@@ -1407,7 +1418,7 @@ app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
       .split('\n')
       .filter(f => f.endsWith('.db'))
       .sort().reverse()
-      .map(name => ({ name }));
+      .map(name => ({ name, date: parseDateFromFilename(name) || '—' }));
 
     res.json(files);
   } catch (e) {
@@ -1969,7 +1980,7 @@ function buildTable(files, source) {
       : '<span class="badge badge-local">Local</span>';
     h += \`<tr>
       <td style="font-family:monospace;font-size:.8rem">\${f.name}</td>
-      <td>\${parseDate(f.name)}</td>
+      <td>\${f.date || '—'}</td>
       <td>\${badge}</td>
       <td style="text-align:right"><button class="btn btn-primary" onclick="restore('\${f.name}', '\${source}', this)">Restaurer</button></td>
     </tr>\`;
