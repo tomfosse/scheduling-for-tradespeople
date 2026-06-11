@@ -1297,12 +1297,12 @@ cron.schedule('0 8 * * *', sendReminders, { timezone: 'Europe/Paris' });
 
 const BACKUP_DIR  = path.join(__dirname, 'backups');
 const DB_PATH     = path.join(__dirname, 'planner.db');
-const BACKUP_KEEP = 30;
+const BACKUP_KEEP = 7;
 
 function runBackup() {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = new Date().toISOString().slice(0, 16).replace(/:/g, '-');
     const dest  = path.join(BACKUP_DIR, `planner-${stamp}.db`);
     db.pragma('wal_checkpoint(TRUNCATE)');
     fs.copyFileSync(DB_PATH, dest);
@@ -1341,7 +1341,7 @@ function runBackup() {
   }
 }
 
-cron.schedule('0 3 * * *', runBackup, { timezone: 'Europe/Paris' });
+cron.schedule('0 * * * *', runBackup, { timezone: 'Europe/Paris' });
 
 app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
   if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
