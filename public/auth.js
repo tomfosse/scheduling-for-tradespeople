@@ -61,6 +61,12 @@
       linkPreviews.textContent = 'Prévisus mail';
       if (location.pathname === '/email-previews') linkPreviews.classList.add('active');
       nav.appendChild(linkPreviews);
+
+      const linkBackups = document.createElement('a');
+      linkBackups.href = '/backups';
+      linkBackups.textContent = 'Backups';
+      if (location.pathname === '/backups') linkBackups.classList.add('active');
+      nav.appendChild(linkBackups);
     }
 
     const userEl = document.createElement('span');
