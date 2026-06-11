@@ -1398,8 +1398,9 @@ app.get('/api/backups', requireAuth, requireAdmin, (req, res) => {
   if (!fs.existsSync(BACKUP_DIR)) return res.json([]);
   const files = fs.readdirSync(BACKUP_DIR)
     .filter(f => f.endsWith('.db'))
-    .sort().reverse()
-    .map(f => ({ name: f, size: fs.statSync(path.join(BACKUP_DIR, f)).size, date: parseDateFromFilename(f) || '—' }));
+    .map(f => { const s = fs.statSync(path.join(BACKUP_DIR, f)); return { name: f, size: s.size, mtime: s.mtimeMs, date: parseDateFromFilename(f) || '—' }; })
+    .sort((a, b) => b.mtime - a.mtime)
+    .map(({ name, size, date }) => ({ name, size, date }));
   res.json(files);
 });
 
@@ -1487,7 +1488,7 @@ app.get('/api/backups/nas', requireAuth, requireAdmin, (req, res) => {
     ], { timeout: 15000 }).toString().trim()
       .split('\n')
       .filter(f => f.endsWith('.db'))
-      .sort().reverse()
+      .sort((a, b) => b.localeCompare(a))
       .map(name => ({ name, date: parseDateFromFilename(name) || '—' }));
 
     res.json(files);
