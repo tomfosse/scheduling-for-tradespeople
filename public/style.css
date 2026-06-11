@@ -453,3 +453,15 @@ td.today-col {
 @media (max-width: 480px) {
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ── FOOTER ── */
+.site-footer {
+  background: #111;
+  border-top: 1px solid #2a2a2a;
+  padding: 16px 24px;
+  text-align: center;
+  font-size: .8rem;
+  color: rgba(255,255,255,.35);
+  letter-spacing: .3px;
+  margin-top: 40px;
+}

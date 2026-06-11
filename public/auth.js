@@ -115,10 +115,19 @@
     nav.appendChild(btnLogout);
   }
 
+  function injectFooter() {
+    if (document.querySelector('.site-footer')) return;
+    const footer = document.createElement('footer');
+    footer.className = 'site-footer';
+    footer.textContent = 'Fait avec ❤️ en France';
+    document.body.appendChild(footer);
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectNav);
+    document.addEventListener('DOMContentLoaded', () => { injectNav(); injectFooter(); });
   } else {
     injectNav();
+    injectFooter();
   }
 })();
 
