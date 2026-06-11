@@ -1930,7 +1930,7 @@ ${ADMIN_NAV}
 
 <div class="section">
   <div class="section-header">
-    <h2>🖧 Backups NAS</h2>
+    <h2>&#128190; Backups NAS</h2>
     <button class="btn btn-ghost" onclick="loadNas()">↻ Actualiser</button>
   </div>
   <div id="nasList"><p class="msg">Cliquez sur "Actualiser" pour lister les backups du NAS.</p></div>
@@ -1939,10 +1939,16 @@ ${ADMIN_NAV}
 
 <script>
 function parseDate(name) {
-  // planner-2026-06-11T14-00.db  ou  planner-2026-06-11T14-00-00.db
-  const m = name.match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
-  if (!m) return name;
-  return m[1] + ' à ' + m[2] + 'h' + m[3];
+  // planner-2026-06-11T14-00.db ou planner-2026-06-11T14-00-00.db
+  let m = name.match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
+  if (m) return m[1] + ' à ' + m[2] + 'h' + m[3];
+  // pre-restore-2026-06-10-14-53-37.db ou planner-2026-06-10-14-53-37.db (tirets partout)
+  m = name.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3] + ' à ' + m[4] + 'h' + m[5];
+  // planner-2026-06-10.db (date seule)
+  m = name.match(/(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  return '—';
 }
 
 function showAlert(msg, ok) {
