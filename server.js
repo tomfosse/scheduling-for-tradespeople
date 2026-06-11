@@ -762,13 +762,15 @@ app.post('/api/items', requirePlannerOrAbove, async (req, res) => {
     return res.status(400).json({ error: 'La date de fin ne peut pas être un week-end.' });
   const dependsOnJson = JSON.stringify(Array.isArray(depends_on) ? depends_on : []);
   const id = uid();
-  const createdAt = new Date().toISOString();
-  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status, depends_on, created_at, notif_creation_sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
-    .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson, createdAt);
+  db.prepare('INSERT INTO items (id, company_id, client_id, start, end, notes, label, description, status, depends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, companyId, clientId, start, end, notes.trim(), label.trim(), description.trim(), status, dependsOnJson);
   let row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   const coName = db.prepare('SELECT name FROM companies WHERE id=?').get(companyId)?.name || companyId;
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
-  writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end}) — notif prévue dans 24h`, req.session.username);
+  writeLog('CHANTIER', `Créé : "${label.trim()}" — ${coName} / ${clName} (${start} → ${end})`, req.session.username);
+  sendItemChangeNotification(row, 'créé').catch(e => {
+    writeLog('EMAIL-ERREUR', `Échec notif création "${row.label}" : ${e.message}`);
+  });
   // Décalages automatiques par dépendances
   const shifts = await applyDependencyShifts(id, req.session.username);
   row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
@@ -874,31 +876,6 @@ function autoUpdateStatuses() {
 
 autoUpdateStatuses();
 cron.schedule('0 0 * * *', autoUpdateStatuses, { timezone: 'Europe/Paris' });
-
-// ── Notification création différée (24h après) ────────────────────
-
-async function sendPendingCreationNotifs() {
-  const now = Date.now();
-  const pending = db.prepare(`
-    SELECT * FROM items
-    WHERE notif_creation_sent = 0
-      AND created_at IS NOT NULL
-      AND (? - unixepoch(created_at) * 1000) >= 86400000
-  `).all(now);
-
-  for (const item of pending) {
-    try {
-      await sendItemChangeNotification(item, 'créé');
-      db.prepare('UPDATE items SET notif_creation_sent=1 WHERE id=?').run(item.id);
-      writeLog('EMAIL', `Notif création différée envoyée pour "${item.label || item.id}"`);
-    } catch (e) {
-      writeLog('EMAIL-ERREUR', `Échec notif création différée "${item.label || item.id}" : ${e.message}`);
-    }
-  }
-}
-
-// Toutes les heures, envoyer les notifications de création en attente
-cron.schedule('0 * * * *', sendPendingCreationNotifs, { timezone: 'Europe/Paris' });
 
 // ── Relances mail ─────────────────────────────────────────────────
 
