@@ -292,12 +292,13 @@
 
           const item = lane.find(it => it.s <= d && it.e >= d);
           if (item) {
-            // Find end of this contiguous weekday segment within the item
-            let segEnd = d;
-            while (segEnd < item.e && !isWeekend(currentYear, currentMonth, segEnd + 1)) segEnd++;
-
-            const segSpan = segEnd - d + 1;
-            const isFirstSeg = (d === item.s || (d > item.s && isWeekend(currentYear, currentMonth, d - 1)));
+            const segEnd = item.e;
+            // Count only weekday columns for colspan
+            let segSpan = 0;
+            for (let dd = d; dd <= segEnd; dd++) {
+              if (!isWeekend(currentYear, currentMonth, dd)) segSpan++;
+            }
+            const isFirstSeg = (d === item.s || d === Math.max(item.s, 1));
 
             const co = _companies.find(x => x.id === item.companyId);
             const cl = _clients.find(x => x.id === item.clientId);
@@ -313,14 +314,18 @@
             const segInMain = segEnd <= mainEnd;
             const segInExt  = d > mainEnd;
 
+            // Count weekday cols for flex proportions (main vs extension)
+            let mainWDCols = 0, extWDCols = 0;
+            for (let dd = d; dd <= segEnd; dd++) {
+              if (isWeekend(currentYear, currentMonth, dd)) continue;
+              if (dd <= mainEnd) mainWDCols++; else extWDCols++;
+            }
+
             if (item.has_ext && !segInMain && !segInExt) {
-              // Mixed segment: main part then extension part
-              const mainPart = mainEnd - d + 1;
-              const extPart  = segEnd - mainEnd;
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
                 <div style="display:flex;height:32px;overflow:hidden;border-radius:4px;gap:1px">
-                  <span class="plan-block" style="background:${mainColor};flex:${mainPart};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
-                  <span data-id="${item.id}" style="background:#f0e020;flex:${extPart};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
+                  <span class="plan-block" style="background:${mainColor};flex:${mainWDCols};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
+                  <span data-id="${item.id}" style="background:#f0e020;flex:${extWDCols};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
                 </div>
               </td>`;
             } else if (item.has_ext && segInExt) {
