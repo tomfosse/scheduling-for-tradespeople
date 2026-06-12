@@ -191,10 +191,10 @@
 
     let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
     for (let d = 1; d <= days; d++) {
-      const we  = isWeekend(currentYear, currentMonth, d);
+      if (isWeekend(currentYear, currentMonth, d)) continue;
       const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const tod = ymd === today;
-      const cls = [we ? 'weekend' : '', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+      const cls = tod ? 'today-col' : '';
       const dayName = DAYS_FR[new Date(currentYear, currentMonth, d).getDay()];
       th += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span></th>`;
     }
@@ -286,9 +286,6 @@
           const we = isWeekend(currentYear, currentMonth, d);
 
           if (we) {
-            const tod = ymd(d) === today;
-            const cls = ['day-cell', 'weekend', tod ? 'today-col' : ''].filter(Boolean).join(' ');
-            html += `<td class="${cls}"></td>`;
             d++;
             continue;
           }
