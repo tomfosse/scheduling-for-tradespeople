@@ -298,7 +298,10 @@
             for (let dd = d; dd <= segEnd; dd++) {
               if (!isWeekend(currentYear, currentMonth, dd)) segSpan++;
             }
-            const isFirstSeg = (d === item.s || d === Math.max(item.s, 1));
+            // First visible weekday of the item (item may start on a hidden weekend)
+            let firstVisible = item.s;
+            while (firstVisible <= item.e && isWeekend(currentYear, currentMonth, firstVisible)) firstVisible++;
+            const isFirstSeg = (d === firstVisible);
 
             const co = _companies.find(x => x.id === item.companyId);
             const cl = _clients.find(x => x.id === item.clientId);
