@@ -2279,8 +2279,8 @@ function generateWeeklyPDF(items, companies, clients) {
     doc.on('error', reject);
 
     const today = getTodayParis();
-    const in60  = new Date(); in60.setDate(in60.getDate() + 60);
-    const in60s = in60.toISOString().slice(0, 10);
+    const in7   = new Date(); in7.setDate(in7.getDate() + 7);
+    const in60s = in7.toISOString().slice(0, 10);
 
     const upcoming = items
       .filter(it => (it.extension_end || it.end) >= today && it.start <= in60s)
@@ -2288,7 +2288,7 @@ function generateWeeklyPDF(items, companies, clients) {
 
     // En-tête
     doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Récap Planning', { align: 'center' });
-    doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (60 jours)`, { align: 'center' });
+    doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (7 jours)`, { align: 'center' });
     doc.moveDown(1.5);
 
     if (!upcoming.length) {
@@ -2354,20 +2354,22 @@ async function sendWeeklyRecap() {
     const today = getTodayParis();
     const fromEmail = process.env.SMTP_USER || '';
     const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
+    const RECAP_CC  = process.env.RECAP_CC    || 'devis@assist-renov.com';
 
     await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      RECAP_TO,
+      cc:      RECAP_CC,
       subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
       html: `<div style="font-family:sans-serif;padding:16px">
         <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
-        <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (60 jours).</p>
+        <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (7 jours).</p>
         <p style="color:#888;font-size:.85rem">Assist Renov — envoi automatique chaque lundi</p>
       </div>`,
       attachments: [{ filename: `planning-${today}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
     });
 
-    writeLog('RECAP', `Récap hebdomadaire PDF envoyé à ${RECAP_TO}`);
+    writeLog('RECAP', `Récap hebdomadaire PDF envoyé à ${RECAP_TO}, cc: ${RECAP_CC}`);
     console.log('[recap] Récap hebdomadaire envoyé.');
   } catch (e) {
     writeLog('RECAP-ERREUR', `Échec envoi récap : ${e.message}`);
