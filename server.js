@@ -2354,12 +2354,10 @@ async function sendWeeklyRecap() {
     const today = getTodayParis();
     const fromEmail = process.env.SMTP_USER || '';
     const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
-    const RECAP_CC  = process.env.RECAP_CC    || 'devis@assist-renov.com';
 
     await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      RECAP_TO,
-      cc:      RECAP_CC,
       subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
       html: `<div style="font-family:sans-serif;padding:16px">
         <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
@@ -2369,7 +2367,7 @@ async function sendWeeklyRecap() {
       attachments: [{ filename: `planning-${today}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
     });
 
-    writeLog('RECAP', `Récap hebdomadaire PDF envoyé à ${RECAP_TO}, cc: ${RECAP_CC}`);
+    writeLog('RECAP', `Récap hebdomadaire PDF envoyé à ${RECAP_TO}`);
     console.log('[recap] Récap hebdomadaire envoyé.');
   } catch (e) {
     writeLog('RECAP-ERREUR', `Échec envoi récap : ${e.message}`);
