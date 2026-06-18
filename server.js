@@ -1396,7 +1396,7 @@ function runBackup() {
   }
 }
 
-cron.schedule('0 * * * *', runBackup, { timezone: 'Europe/Paris' });
+cron.schedule('0 2 * * *', runBackup, { timezone: 'Europe/Paris' });
 
 function parseDateFromFilename(name) {
   const nums = name.replace(/\.db$/, '').match(/\d+/g);
