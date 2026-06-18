@@ -6,7 +6,7 @@ const { execFileSync } = require('child_process');
 
 const BACKUP_DIR = path.join(__dirname, '..', 'backups');
 const DB_PATH    = path.join(__dirname, '..', 'planner.db');
-const BACKUP_KEEP = 30;
+const BACKUP_KEEP = 7;
 
 if (!fs.existsSync(DB_PATH)) {
   console.error('❌ Base de données introuvable :', DB_PATH);
@@ -46,7 +46,16 @@ try {
     `${nasUser}@${nasHost}:${nasPath}/`,
   ], { timeout: 60000, stdio: 'inherit' });
   console.log('✅ Sync NAS OK');
+
+  // Nettoyage NAS : supprimer les backups de plus de 7 jours
+  execFileSync('ssh', [
+    '-i', sshKey,
+    '-o', 'StrictHostKeyChecking=no',
+    `${nasUser}@${nasHost}`,
+    `find ${nasPath} -name "planner-*.db" -mtime +${BACKUP_KEEP - 1} -delete`,
+  ], { timeout: 30000, stdio: 'inherit' });
+  console.log('✅ Nettoyage NAS OK');
 } catch (e) {
-  console.error('❌ Erreur sync NAS :', e.message);
+  console.error('❌ Erreur sync/nettoyage NAS :', e.message);
   process.exit(1);
 }

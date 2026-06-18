@@ -1370,6 +1370,21 @@ function runBackup() {
       ], { timeout: 60000 });
       console.log('[backup] Sync NAS OK');
       writeLog('BACKUP', `Sync NAS ${nasHost}:${nasPath} OK`);
+
+      // Nettoyage NAS : supprimer les backups de plus de 7 jours
+      try {
+        execFileSync('ssh', [
+          '-i', sshKey,
+          '-o', 'StrictHostKeyChecking=no',
+          `${nasUser}@${nasHost}`,
+          `find ${nasPath} -name "planner-*.db" -mtime +${BACKUP_KEEP - 1} -delete`,
+        ], { timeout: 30000 });
+        console.log('[backup] Nettoyage NAS OK');
+        writeLog('BACKUP', `Nettoyage NAS : backups > ${BACKUP_KEEP}j supprimés`);
+      } catch (e) {
+        console.error('[backup] Erreur nettoyage NAS :', e.message);
+        writeLog('BACKUP-ERREUR', `Échec nettoyage NAS : ${e.message}`);
+      }
     } catch (e) {
       console.error('[backup] Erreur sync NAS :', e.message);
       writeLog('BACKUP-ERREUR', `Échec sync NAS : ${e.message}`);
