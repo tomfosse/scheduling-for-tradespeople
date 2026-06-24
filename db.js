@@ -102,6 +102,39 @@ db.exec(`CREATE TABLE IF NOT EXISTS history (
   created_at TEXT NOT NULL
 )`);
 
+// ── Appointments table ────────────────────────────────────────────
+db.exec(`CREATE TABLE IF NOT EXISTS appointments (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  time TEXT NOT NULL DEFAULT '',
+  duration_minutes INTEGER NOT NULL DEFAULT 60,
+  notes TEXT NOT NULL DEFAULT '',
+  visio_link TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'scheduled',
+  created_at TEXT NOT NULL,
+  reminder_24h_sent INTEGER NOT NULL DEFAULT 0,
+  followup_72h_sent INTEGER NOT NULL DEFAULT 0
+)`);
+
+// ── Quotes table ──────────────────────────────────────────────────
+db.exec(`CREATE TABLE IF NOT EXISTS quotes (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  amount REAL NOT NULL DEFAULT 0,
+  file_url TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'devis_envoye',
+  created_at TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT '',
+  signed_at TEXT NOT NULL DEFAULT '',
+  reminder_w1_sent INTEGER NOT NULL DEFAULT 0,
+  reminder_w2_sent INTEGER NOT NULL DEFAULT 0,
+  reminder_w3_sent INTEGER NOT NULL DEFAULT 0,
+  reminder_w4_sent INTEGER NOT NULL DEFAULT 0
+)`);
+
 // ── Seed default admin ────────────────────────────────────────────
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;
 if (!userCount) {

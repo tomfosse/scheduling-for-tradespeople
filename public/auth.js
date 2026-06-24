@@ -9,7 +9,7 @@
 
   // Rediriger les lecteurs et planneurs hors des pages non autorisées
   const VIEWER_ALLOWED   = ['', 'index.html'];
-  const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item'];
+  const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item', 'interactions'];
   if (window._userRole === 'viewer') {
     const page = location.pathname.replace(/^\//, '') || 'index.html';
     if (!VIEWER_ALLOWED.includes(page)) { location.replace('/'); return; }
@@ -35,8 +35,19 @@
     const isPlanneur = window._userRole === 'planneur';
 
     // Masquer les liens non autorisés
+    // Ajouter le lien Interactions (visible par tous sauf viewers)
+    const linkInteractions = document.createElement('a');
+    linkInteractions.href = '/interactions';
+    linkInteractions.textContent = 'Interactions';
+    const page = location.pathname.replace(/^\//, '') || 'index.html';
+    if (page === 'interactions') linkInteractions.classList.add('active');
+    // Insérer après le lien Clients ou avant + Élément
+    const addItemLink = nav.querySelector('a[href="/add-item"]');
+    if (addItemLink) nav.insertBefore(linkInteractions, addItemLink);
+    else nav.appendChild(linkInteractions);
+
     if (isViewer) {
-      nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"]').forEach(a => a.remove());
+      nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
     }
     if (isPlanneur) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"]').forEach(a => a.remove());

@@ -2399,6 +2399,520 @@ app.post('/api/recap/run', requireAuth, requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Interactions : Rendez-vous ─────────────────────────────────────
+
+const ASSIST_RENOV_CONTACT = {
+  phone: process.env.ASSIST_PHONE || '02.51.10.66.45',
+  email: process.env.ASSIST_EMAIL || 'devis@assist-renov.com',
+  address: process.env.ASSIST_ADDRESS || '12 rue de l\'Exemple, 85000 La Roche-sur-Yon',
+  website: process.env.ASSIST_WEBSITE || 'www.assist-renov.com',
+};
+
+function buildEmailWrapper(bannerColor, bannerText, bodyHtml) {
+  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+  const hasFavicon  = fs.existsSync(faviconPath);
+  const logoHtml    = hasFavicon
+    ? `<img src="cid:favicon_int" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
+    : '';
+  const attachments = [];
+  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_int' });
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr>
+          <td style="background:#2c3e50;padding:20px 28px">
+            <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+              <tr>
+                <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:${bannerColor};padding:10px 28px">
+            <span style="color:#fff;font-size:.9rem;font-weight:600">${bannerText}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px">
+            ${bodyHtml}
+            <div style="margin-top:24px;padding-top:16px;border-top:1px solid #eee;font-size:.85rem;color:#666">
+              <strong style="color:#2c3e50">Assist Renov</strong><br>
+              📞 <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#3498db">${ASSIST_RENOV_CONTACT.phone}</a><br>
+              ✉️ <a href="mailto:${ASSIST_RENOV_CONTACT.email}" style="color:#3498db">${ASSIST_RENOV_CONTACT.email}</a><br>
+              📍 ${ASSIST_RENOV_CONTACT.address}<br>
+              🌐 ${ASSIST_RENOV_CONTACT.website}
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
+            Ce message est envoyé automatiquement par Assist Renov. Ne pas répondre à cet email.
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  return { html, attachments };
+}
+
+function formatDateTimeFR(date, time) {
+  const dateFR = formatDateFR(date);
+  return time ? `${dateFR} à ${time}` : dateFR;
+}
+
+async function sendAppointmentConfirmation(appt, client) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const emails = parseArr(client.emails);
+  if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
+
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const body = `
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Nous vous confirmons votre rendez-vous avec Assist Renov.
+    </p>
+    <table width="100%" cellpadding="0" cellspacing="0"
+           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:20px">
+      <tr><td style="padding:16px 20px">
+        <table width="100%" cellpadding="0" cellspacing="6">
+          <tr>
+            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Date et heure</td>
+            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${dateFR}</td>
+          </tr>
+          ${appt.duration_minutes ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Durée</td>
+            <td style="color:#2c3e50">${appt.duration_minutes} minutes</td>
+          </tr>` : ''}
+          ${appt.visio_link ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Lien visio</td>
+            <td><a href="${esc(appt.visio_link)}" style="color:#3498db">${esc(appt.visio_link)}</a></td>
+          </tr>` : ''}
+          ${appt.notes ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Notes</td>
+            <td style="color:#2c3e50;font-size:.9rem">${esc(appt.notes)}</td>
+          </tr>` : ''}
+        </table>
+      </td></tr>
+    </table>
+    <p style="margin:0 0 12px;font-size:.95rem;color:#2c3e50">En cas d'empêchement, n'hésitez pas à nous contacter.</p>
+    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+
+  const { html, attachments } = buildEmailWrapper('#27ae60', 'Confirmation de rendez-vous', body);
+  const fromEmail = process.env.SMTP_USER || '';
+  try {
+    await transport.sendMail({
+      from: `"Assist Renov" <${fromEmail}>`,
+      to: emails.join(', '),
+      subject: `Confirmation de votre rendez-vous du ${dateFR}`,
+      html, attachments,
+    });
+    writeLog('EMAIL', `RDV confirmation envoyée à ${client.name} (${emails.join(', ')})`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `RDV confirmation échouée : ${e.message}`); }
+}
+
+async function sendAppointmentReminder24h(appt, client) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const emails = parseArr(client.emails);
+  if (!emails.length) return;
+
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const body = `
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Nous vous rappelons votre rendez-vous <strong>demain</strong> avec Assist Renov.
+    </p>
+    <table width="100%" cellpadding="0" cellspacing="0"
+           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:20px">
+      <tr><td style="padding:16px 20px">
+        <table width="100%" cellpadding="0" cellspacing="6">
+          <tr>
+            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Date et heure</td>
+            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${dateFR}</td>
+          </tr>
+          ${appt.visio_link ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Lien visio</td>
+            <td><a href="${esc(appt.visio_link)}" style="color:#3498db">${esc(appt.visio_link)}</a></td>
+          </tr>` : ''}
+        </table>
+      </td></tr>
+    </table>
+    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+
+  const { html, attachments } = buildEmailWrapper('#e67e22', 'Rappel rendez-vous — demain', body);
+  const fromEmail = process.env.SMTP_USER || '';
+  try {
+    await transport.sendMail({
+      from: `"Assist Renov" <${fromEmail}>`,
+      to: emails.join(', '),
+      subject: `Rappel : votre rendez-vous demain ${dateFR}`,
+      html, attachments,
+    });
+    db.prepare('UPDATE appointments SET reminder_24h_sent=1 WHERE id=?').run(appt.id);
+    writeLog('EMAIL', `RDV rappel 24h envoyé à ${client.name}`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `RDV rappel 24h échoué : ${e.message}`); }
+}
+
+async function sendAppointmentFollowup72h(appt, client) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const emails = parseArr(client.emails);
+  if (!emails.length) return;
+
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const body = `
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Suite à notre rendez-vous du <strong>${dateFR}</strong>, nous tenons à vous informer que
+      nous travaillons activement sur votre devis.
+    </p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Vous recevrez une proposition détaillée dans les meilleurs délais. N'hésitez pas à nous contacter
+      si vous avez des questions ou souhaitez des précisions.
+    </p>
+    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+
+  const { html, attachments } = buildEmailWrapper('#3498db', 'Suivi de votre rendez-vous', body);
+  const fromEmail = process.env.SMTP_USER || '';
+  try {
+    await transport.sendMail({
+      from: `"Assist Renov" <${fromEmail}>`,
+      to: emails.join(', '),
+      subject: `Suivi de votre rendez-vous du ${dateFR} — nous travaillons sur votre devis`,
+      html, attachments,
+    });
+    db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
+    writeLog('EMAIL', `RDV suivi 72h envoyé à ${client.name}`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `RDV suivi 72h échoué : ${e.message}`); }
+}
+
+async function processAppointmentEmails() {
+  const today = getTodayParis();
+  const [y, m, d] = today.split('-').map(Number);
+  const tomorrow = new Date(y, m - 1, d + 1);
+  const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
+  const threeDaysAgo = new Date(y, m - 1, d - 3);
+  const threeDaysAgoStr = `${threeDaysAgo.getFullYear()}-${String(threeDaysAgo.getMonth()+1).padStart(2,'0')}-${String(threeDaysAgo.getDate()).padStart(2,'0')}`;
+
+  // Reminders 24h before
+  const toRemind = db.prepare(`
+    SELECT a.*, c.name AS client_name, c.emails AS client_emails
+    FROM appointments a
+    LEFT JOIN clients c ON c.id = a.client_id
+    WHERE a.date = ? AND a.status = 'scheduled' AND a.reminder_24h_sent = 0
+  `).all(tomorrowStr);
+  for (const appt of toRemind) {
+    const client = { name: appt.client_name, emails: appt.client_emails };
+    await sendAppointmentReminder24h(appt, client);
+  }
+
+  // Follow-up 72h after
+  const toFollowup = db.prepare(`
+    SELECT a.*, c.name AS client_name, c.emails AS client_emails
+    FROM appointments a
+    LEFT JOIN clients c ON c.id = a.client_id
+    WHERE a.date = ? AND a.status = 'scheduled' AND a.followup_72h_sent = 0
+  `).all(threeDaysAgoStr);
+  for (const appt of toFollowup) {
+    const client = { name: appt.client_name, emails: appt.client_emails };
+    await sendAppointmentFollowup72h(appt, client);
+  }
+}
+
+cron.schedule('0 9 * * *', processAppointmentEmails, { timezone: 'Europe/Paris' });
+
+// ── CRUD Rendez-vous ──────────────────────────────────────────────
+
+app.get('/api/appointments', requireAuth, (req, res) => {
+  const { clientId } = req.query;
+  let rows;
+  if (clientId) {
+    rows = db.prepare(`
+      SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.phones AS client_phones
+      FROM appointments a LEFT JOIN clients c ON c.id = a.client_id
+      WHERE a.client_id = ? ORDER BY a.date DESC, a.time DESC
+    `).all(clientId);
+  } else {
+    rows = db.prepare(`
+      SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.phones AS client_phones
+      FROM appointments a LEFT JOIN clients c ON c.id = a.client_id
+      ORDER BY a.date DESC, a.time DESC
+    `).all();
+  }
+  res.json(rows);
+});
+
+app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
+  const { client_id, date, time, duration_minutes, notes, visio_link } = req.body;
+  if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  const id = uid();
+  const created_at = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?)
+  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at);
+
+  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
+  writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
+
+  // Envoyer confirmation au client
+  await sendAppointmentConfirmation(appt, client);
+
+  res.json(appt);
+});
+
+app.put('/api/appointments/:id', requireAuth, requireModifier, (req, res) => {
+  const { date, time, duration_minutes, notes, visio_link, status } = req.body;
+  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
+  if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+
+  db.prepare(`
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=? WHERE id=?
+  `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
+         notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status, req.params.id);
+  writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);
+  res.json(db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id));
+});
+
+app.delete('/api/appointments/:id', requireAuth, requireModifier, (req, res) => {
+  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
+  if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+  db.prepare('DELETE FROM appointments WHERE id=?').run(req.params.id);
+  writeLog('RDV', `Rendez-vous ${req.params.id} supprimé`, req.session.username);
+  res.json({ ok: true });
+});
+
+// ── Emails Devis ──────────────────────────────────────────────────
+
+async function sendQuoteNotification(quote, client) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const clientEmails = parseArr(client.emails);
+  const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const fromEmail = process.env.SMTP_USER || '';
+
+  const link = quote.file_url
+    ? `<p style="margin:8px 0 20px"><a href="${esc(quote.file_url)}" style="display:inline-block;background:#3498db;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-weight:600">Consulter le devis</a></p>`
+    : '';
+
+  const body = `
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Nous avons le plaisir de vous faire parvenir votre devis.
+    </p>
+    <table width="100%" cellpadding="0" cellspacing="0"
+           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:16px">
+      <tr><td style="padding:16px 20px">
+        <table width="100%" cellpadding="0" cellspacing="6">
+          <tr>
+            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Référence</td>
+            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${esc(quote.title)}</td>
+          </tr>
+          ${quote.description ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
+            <td style="color:#2c3e50;font-size:.9rem">${esc(quote.description)}</td>
+          </tr>` : ''}
+          ${quote.amount ? `<tr>
+            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Montant</td>
+            <td style="font-size:1rem;font-weight:700;color:#27ae60">${Number(quote.amount).toLocaleString('fr-FR', { style:'currency', currency:'EUR' })}</td>
+          </tr>` : ''}
+        </table>
+      </td></tr>
+    </table>
+    ${link}
+    <p style="margin:0 0 12px;font-size:.95rem;color:#2c3e50">
+      Pour toute question, n'hésitez pas à nous contacter. Nous restons à votre disposition.
+    </p>
+    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+
+  const { html, attachments } = buildEmailWrapper('#27ae60', 'Votre devis Assist Renov', body);
+  const subject = `Votre devis — ${quote.title}`;
+
+  try {
+    if (clientEmails.length) {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: clientEmails.join(', '),
+        bcc: DEVIS_EMAIL,
+        subject,
+        html, attachments,
+      });
+    } else {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: DEVIS_EMAIL,
+        subject: `[COPIE] ${subject} — ${client.name}`,
+        html, attachments,
+      });
+    }
+    writeLog('EMAIL', `Devis envoyé à ${client.name} (${clientEmails.join(', ')})`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `Devis envoi échoué : ${e.message}`); }
+}
+
+async function sendQuoteReminder(quote, client, weekNum) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const clientEmails = parseArr(client.emails);
+  const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const fromEmail = process.env.SMTP_USER || '';
+
+  const link = quote.file_url
+    ? `<p style="margin:8px 0 20px"><a href="${esc(quote.file_url)}" style="display:inline-block;background:#3498db;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-weight:600">Consulter le devis</a></p>`
+    : '';
+
+  const body = `
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Nous revenons vers vous concernant le devis <strong>${esc(quote.title)}</strong>
+      que nous vous avons fait parvenir.
+    </p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
+      Avez-vous eu l'occasion de le consulter ? Nous restons disponibles pour répondre
+      à toutes vos questions ou apporter des modifications si nécessaire.
+    </p>
+    ${link}
+    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+
+  const { html, attachments } = buildEmailWrapper('#e67e22', `Relance devis — ${quote.title}`, body);
+  const subject = `Relance devis — ${quote.title}`;
+  const weekCol = `reminder_w${weekNum}_sent`;
+
+  try {
+    if (clientEmails.length) {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: clientEmails.join(', '),
+        bcc: DEVIS_EMAIL,
+        subject,
+        html, attachments,
+      });
+    } else {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: DEVIS_EMAIL,
+        subject: `[COPIE] ${subject} — ${client.name}`,
+        html, attachments,
+      });
+    }
+    db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
+    writeLog('EMAIL', `Devis relance S${weekNum} envoyée — ${client.name} "${quote.title}"`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `Devis relance S${weekNum} échouée : ${e.message}`); }
+}
+
+async function processQuoteReminders() {
+  const today = getTodayParis();
+  const [y, m, d] = today.split('-').map(Number);
+  const todayMs = new Date(y, m - 1, d).getTime();
+
+  const quotes = db.prepare(`
+    SELECT q.*, c.name AS client_name, c.emails AS client_emails
+    FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
+    WHERE q.status = 'devis_envoye' AND q.sent_at != ''
+  `).all();
+
+  for (const quote of quotes) {
+    const sentMs = new Date(quote.sent_at).getTime();
+    const daysDiff = Math.floor((todayMs - sentMs) / 86400000);
+    const client = { name: quote.client_name, emails: quote.client_emails };
+
+    if (daysDiff >= 7  && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
+    if (daysDiff >= 14 && !quote.reminder_w2_sent) await sendQuoteReminder(quote, client, 2);
+    if (daysDiff >= 21 && !quote.reminder_w3_sent) await sendQuoteReminder(quote, client, 3);
+    if (daysDiff >= 28 && !quote.reminder_w4_sent) await sendQuoteReminder(quote, client, 4);
+  }
+}
+
+cron.schedule('0 9 * * *', processQuoteReminders, { timezone: 'Europe/Paris' });
+
+// ── CRUD Devis ────────────────────────────────────────────────────
+
+app.get('/api/quotes', requireAuth, (req, res) => {
+  const { clientId } = req.query;
+  let rows;
+  if (clientId) {
+    rows = db.prepare(`
+      SELECT q.*, c.name AS client_name
+      FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
+      WHERE q.client_id = ? ORDER BY q.created_at DESC
+    `).all(clientId);
+  } else {
+    rows = db.prepare(`
+      SELECT q.*, c.name AS client_name
+      FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
+      ORDER BY q.created_at DESC
+    `).all();
+  }
+  res.json(rows);
+});
+
+app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
+  const { client_id, title, description, amount, file_url } = req.body;
+  if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  const id = uid();
+  const now = new Date().toISOString();
+  const today = getTodayParis();
+  db.prepare(`
+    INSERT INTO quotes (id, client_id, title, description, amount, file_url, status, created_at, sent_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
+  `).run(id, client_id, title, description || '', amount || 0, file_url || '', now, today);
+
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
+  writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}`, req.session.username);
+
+  await sendQuoteNotification(quote, client);
+
+  res.json(quote);
+});
+
+app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
+  const { title, description, amount, file_url, status } = req.body;
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
+
+  let signed_at = quote.signed_at;
+  if (status === 'devis_signe' && !signed_at) signed_at = getTodayParis();
+  if (status === 'devis_envoye') signed_at = '';
+
+  db.prepare(`
+    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, status=?, signed_at=? WHERE id=?
+  `).run(
+    title ?? quote.title, description ?? quote.description,
+    amount ?? quote.amount, file_url ?? quote.file_url,
+    status ?? quote.status, signed_at, req.params.id
+  );
+  writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);
+  res.json(db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id));
+});
+
+app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
+  db.prepare('DELETE FROM quotes WHERE id=?').run(req.params.id);
+  writeLog('DEVIS', `Devis ${req.params.id} supprimé`, req.session.username);
+  res.json({ ok: true });
+});
+
+// Route page interactions
+app.get('/interactions', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'interactions.html'));
+});
+
 // ── Start ──────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {

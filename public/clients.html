@@ -140,7 +140,7 @@
     document.getElementById('listContainer').innerHTML = html;
   }
 
-  function openFiche(id) {
+  async function openFiche(id) {
     const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     const missions = _items.filter(i => i.clientId === id);
@@ -187,13 +187,44 @@
       histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucune mission pour ce client.</p>`;
     }
 
+    // Charger les devis du client
+    const quotes = await fetch(`/api/quotes?clientId=${id}`).then(r=>r.json()).catch(()=>[]);
+    const QSTATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
+    const QCOLOR  = { devis_envoye:'#856404', devis_signe:'#1a7a45' };
+    const QBG     = { devis_envoye:'#fff3cd', devis_signe:'#d1f0e0' };
+    let devisPanel = '';
+    if (quotes.length) {
+      devisPanel = `<table class="list-table">
+        <thead><tr><th>Référence</th><th>Montant</th><th>Envoyé le</th><th>Statut</th></tr></thead><tbody>`;
+      for (const q of quotes) {
+        const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
+        const sc = QCOLOR[q.status]||'#666';
+        const bg = QBG[q.status]||'#eee';
+        const sl = QSTATUS[q.status]||q.status;
+        const link = q.file_url ? ` <a href="${esc(q.file_url)}" target="_blank" style="font-size:.8rem;color:#3498db">📄</a>` : '';
+        devisPanel += `<tr>
+          <td><strong>${esc(q.title)}</strong>${link}</td>
+          <td style="color:#27ae60;font-weight:600">${amount}</td>
+          <td style="color:var(--muted);font-size:.85rem">${q.sent_at||'—'}</td>
+          <td><span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:.78rem;font-weight:600;background:${bg};color:${sc}">${sl}</span></td>
+        </tr>`;
+      }
+      devisPanel += '</tbody></table>';
+      devisPanel += `<p style="margin-top:8px;text-align:right"><a href="/interactions" class="btn btn-ghost btn-sm">Gérer les devis →</a></p>`;
+    } else {
+      devisPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun devis pour ce client.</p>
+        <a href="/interactions" class="btn btn-ghost btn-sm">Ajouter un devis →</a>`;
+    }
+
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
         <button class="tab-btn" data-tab="historique">Historique (${missions.length})</button>
+        <button class="tab-btn" data-tab="devis">Devis (${quotes.length})</button>
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
-      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>`;
+      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>
+      <div class="tab-panel" id="fiche-tab-devis">${devisPanel}</div>`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {

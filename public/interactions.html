@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactions - Assist Renov</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+  <style>
+    .tabs { display:flex; gap:8px; margin-bottom:20px; border-bottom:2px solid var(--border); padding-bottom:0; }
+    .tab-btn {
+      padding:10px 20px; border:none; background:none; cursor:pointer;
+      font-size:.95rem; color:var(--muted); border-bottom:3px solid transparent;
+      margin-bottom:-2px; transition:color .15s,border-color .15s;
+    }
+    .tab-btn.active { color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    .status-badge {
+      display:inline-block; padding:2px 10px; border-radius:20px;
+      font-size:.78rem; font-weight:600; white-space:nowrap;
+    }
+    .status-scheduled { background:#e8f4fd; color:#2980b9; }
+    .status-done      { background:#eafaf1; color:#27ae60; }
+    .status-cancelled { background:#fdf2f2; color:#e74c3c; }
+    .status-devis_envoye { background:#fff3cd; color:#856404; }
+    .status-devis_signe  { background:#d1f0e0; color:#1a7a45; }
+    .interactions-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    @media(max-width:800px){ .interactions-grid { grid-template-columns:1fr; } }
+    .quote-amount { font-size:1.05rem; font-weight:700; color:var(--success); }
+    .reminder-dots { display:flex; gap:4px; margin-top:4px; }
+    .reminder-dot {
+      width:10px; height:10px; border-radius:50%; border:2px solid #ccc; background:#fff;
+    }
+    .reminder-dot.sent { background:#27ae60; border-color:#27ae60; }
+    .reminder-dot.pending { background:#fff; border-color:#e67e22; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="logo"><img src="/favicon.png" alt="logo" class="nav-favicon"> Planning</span>
+  <a href="/">Planning</a>
+  <a href="/societes">Sociétés</a>
+  <a href="/clients">Clients</a>
+  <a href="/interactions" class="active">Interactions</a>
+  <a href="/add-item">+ Élément</a>
+</nav>
+
+<main>
+  <h1>Interactions</h1>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="rdv">📅 Rendez-vous</button>
+    <button class="tab-btn" data-tab="devis">📄 Devis</button>
+  </div>
+
+  <!-- ─── Onglet Rendez-vous ─────────────────────────────────────── -->
+  <div class="tab-panel active" id="tab-rdv">
+    <div class="interactions-grid">
+
+      <!-- Formulaire RDV -->
+      <div class="card" id="rdvFormCard">
+        <h2 id="rdvFormTitle">Nouveau rendez-vous</h2>
+        <div class="alert" id="rdvAlert"></div>
+        <form id="rdvForm">
+          <input type="hidden" id="rdvEditId">
+          <div class="form-grid single">
+            <div class="field">
+              <label>Client *</label>
+              <select id="rdvClientId" required>
+                <option value="">— Choisir un client —</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Date *</label>
+              <input type="date" id="rdvDate" required>
+            </div>
+            <div class="field">
+              <label>Heure</label>
+              <input type="time" id="rdvTime">
+            </div>
+            <div class="field">
+              <label>Durée (minutes)</label>
+              <input type="number" id="rdvDuration" value="60" min="15" step="15">
+            </div>
+            <div class="field">
+              <label>Lien visioconférence</label>
+              <input type="url" id="rdvVisio" placeholder="https://meet.google.com/...">
+            </div>
+            <div class="field">
+              <label>Notes</label>
+              <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-success" id="rdvSubmitBtn">Enregistrer</button>
+            <button type="button" class="btn btn-ghost" id="rdvCancelBtn" style="display:none">Annuler</button>
+          </div>
+        </form>
+        <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
+          Un email de confirmation sera envoyé automatiquement au client à la création.<br>
+          Un rappel sera envoyé 24h avant, et un suivi 72h après le rendez-vous.
+        </p>
+      </div>
+
+      <!-- Liste RDV -->
+      <div class="card" style="padding:0">
+        <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
+          <h2>Rendez-vous</h2>
+          <select id="rdvFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
+            <option value="">Tous les statuts</option>
+            <option value="scheduled">Planifié</option>
+            <option value="done">Effectué</option>
+            <option value="cancelled">Annulé</option>
+          </select>
+        </div>
+        <div class="list-wrap" id="rdvList">Chargement…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Onglet Devis ───────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-devis">
+    <div class="interactions-grid">
+
+      <!-- Formulaire Devis -->
+      <div class="card" id="devisFormCard">
+        <h2 id="devisFormTitle">Ajouter un devis</h2>
+        <div class="alert" id="devisAlert"></div>
+        <form id="devisForm">
+          <input type="hidden" id="devisEditId">
+          <div class="form-grid single">
+            <div class="field">
+              <label>Client *</label>
+              <select id="devisClientId" required>
+                <option value="">— Choisir un client —</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Référence / Titre *</label>
+              <input type="text" id="devisTitle" placeholder="Ex : Rénovation salle de bain" required>
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <textarea id="devisDescription" rows="3" placeholder="Détails des travaux…"></textarea>
+            </div>
+            <div class="field">
+              <label>Montant (€)</label>
+              <input type="number" id="devisAmount" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div class="field">
+              <label>Lien vers le devis (PDF ou partage)</label>
+              <input type="url" id="devisFileUrl" placeholder="https://…">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-success" id="devisSubmitBtn">Envoyer le devis</button>
+            <button type="button" class="btn btn-ghost" id="devisCancelBtn" style="display:none">Annuler</button>
+          </div>
+        </form>
+        <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
+          Le client recevra le devis par email (copie à devis@assist-renov.com).<br>
+          Des relances seront envoyées chaque semaine pendant 4 semaines si le devis n'est pas signé.
+        </p>
+      </div>
+
+      <!-- Liste Devis -->
+      <div class="card" style="padding:0">
+        <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
+          <h2>Devis</h2>
+          <select id="devisFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
+            <option value="">Tous les statuts</option>
+            <option value="devis_envoye">Envoyé</option>
+            <option value="devis_signe">Signé</option>
+          </select>
+        </div>
+        <div class="list-wrap" id="devisList">Chargement…</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script src="auth.js"></script>
+<script>
+  let _clients = [], _appointments = [], _quotes = [];
+  const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
+
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function showAlert(id, msg, type='success') {
+    const el = document.getElementById(id);
+    el.textContent = msg; el.className = `alert alert-${type} show`;
+    setTimeout(() => el.classList.remove('show'), 4000);
+  }
+
+  // ── Tabs ──────────────────────────────────────────────────────────
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ── Init ──────────────────────────────────────────────────────────
+  async function init() {
+    _clients = await DB.getClients();
+    await Promise.all([loadAppointments(), loadQuotes()]);
+    populateClientSelects();
+  }
+
+  function populateClientSelects() {
+    const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    document.getElementById('devisClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+  }
+
+  // ── Rendez-vous ───────────────────────────────────────────────────
+  const RDV_STATUS = { scheduled:'Planifié', done:'Effectué', cancelled:'Annulé' };
+  const RDV_CLASS  = { scheduled:'status-scheduled', done:'status-done', cancelled:'status-cancelled' };
+
+  async function loadAppointments() {
+    _appointments = await fetch('/api/appointments').then(r=>r.json());
+    renderAppointments();
+  }
+
+  function renderAppointments() {
+    const filter = document.getElementById('rdvFilterStatus').value;
+    const list = filter ? _appointments.filter(a => a.status === filter) : _appointments;
+    const el = document.getElementById('rdvList');
+
+    if (!list.length) {
+      el.innerHTML = '<div class="empty"><p>Aucun rendez-vous trouvé.</p></div>';
+      return;
+    }
+
+    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Notes</th><th>Statut</th><th></th></tr></thead><tbody>';
+    for (const a of list) {
+      const dateStr = a.date + (a.time ? ' ' + a.time : '');
+      const visioBtn = a.visio_link
+        ? `<a href="${esc(a.visio_link)}" target="_blank" class="btn btn-ghost btn-sm" title="Lien visio">🎥</a>`
+        : '';
+      html += `<tr>
+        <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
+        <td>${esc(a.client_name || '—')}</td>
+        <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.notes || '—')}</td>
+        <td><span class="status-badge ${RDV_CLASS[a.status]||''}">${RDV_STATUS[a.status]||a.status}</span></td>
+        <td style="white-space:nowrap">
+          ${visioBtn}
+          ${canEdit() ? `
+            <button class="btn btn-ghost btn-sm" onclick="editRdv('${a.id}')">Modifier</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteRdv('${a.id}')">Suppr.</button>
+          ` : ''}
+        </td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    el.innerHTML = html;
+  }
+
+  document.getElementById('rdvFilterStatus').addEventListener('change', renderAppointments);
+
+  document.getElementById('rdvForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = document.getElementById('rdvEditId').value;
+    const payload = {
+      client_id: document.getElementById('rdvClientId').value,
+      date: document.getElementById('rdvDate').value,
+      time: document.getElementById('rdvTime').value,
+      duration_minutes: parseInt(document.getElementById('rdvDuration').value) || 60,
+      visio_link: document.getElementById('rdvVisio').value,
+      notes: document.getElementById('rdvNotes').value,
+    };
+    if (!payload.client_id || !payload.date) return showAlert('rdvAlert','Client et date requis.','error');
+
+    const url = id ? `/api/appointments/${id}` : '/api/appointments';
+    const method = id ? 'PUT' : 'POST';
+    const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (!r.ok) { const d=await r.json(); return showAlert('rdvAlert', d.error||'Erreur','error'); }
+    showAlert('rdvAlert', id ? 'Rendez-vous mis à jour.' : 'Rendez-vous créé et confirmation envoyée au client.');
+    resetRdvForm();
+    await loadAppointments();
+  });
+
+  function resetRdvForm() {
+    document.getElementById('rdvEditId').value = '';
+    document.getElementById('rdvForm').reset();
+    document.getElementById('rdvFormTitle').textContent = 'Nouveau rendez-vous';
+    document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
+    document.getElementById('rdvCancelBtn').style.display = 'none';
+  }
+
+  function editRdv(id) {
+    const a = _appointments.find(x => x.id === id);
+    if (!a) return;
+    document.getElementById('rdvEditId').value = id;
+    document.getElementById('rdvClientId').value = a.client_id;
+    document.getElementById('rdvDate').value = a.date;
+    document.getElementById('rdvTime').value = a.time || '';
+    document.getElementById('rdvDuration').value = a.duration_minutes || 60;
+    document.getElementById('rdvVisio').value = a.visio_link || '';
+    document.getElementById('rdvNotes').value = a.notes || '';
+    document.getElementById('rdvFormTitle').textContent = 'Modifier le rendez-vous';
+    document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
+    document.getElementById('rdvCancelBtn').style.display = '';
+    document.getElementById('rdvFormCard').scrollIntoView({ behavior:'smooth' });
+  }
+
+  document.getElementById('rdvCancelBtn').onclick = resetRdvForm;
+
+  async function deleteRdv(id) {
+    if (!confirm('Supprimer ce rendez-vous ?')) return;
+    const r = await fetch(`/api/appointments/${id}`, { method:'DELETE' });
+    if (!r.ok) return showAlert('rdvAlert','Erreur lors de la suppression.','error');
+    showAlert('rdvAlert','Rendez-vous supprimé.');
+    await loadAppointments();
+  }
+
+  // ── Devis ─────────────────────────────────────────────────────────
+  const DEVIS_STATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
+  const DEVIS_CLASS  = { devis_envoye:'status-devis_envoye', devis_signe:'status-devis_signe' };
+
+  async function loadQuotes() {
+    _quotes = await fetch('/api/quotes').then(r=>r.json());
+    renderQuotes();
+  }
+
+  function renderQuotes() {
+    const filter = document.getElementById('devisFilterStatus').value;
+    const list = filter ? _quotes.filter(q => q.status === filter) : _quotes;
+    const el = document.getElementById('devisList');
+
+    if (!list.length) {
+      el.innerHTML = '<div class="empty"><p>Aucun devis trouvé.</p></div>';
+      return;
+    }
+
+    let html = '<table class="list-table"><thead><tr><th>Référence</th><th>Client</th><th>Montant</th><th>Relances</th><th>Statut</th><th></th></tr></thead><tbody>';
+    for (const q of list) {
+      const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
+      const w1 = q.reminder_w1_sent, w2 = q.reminder_w2_sent, w3 = q.reminder_w3_sent, w4 = q.reminder_w4_sent;
+      const noRelances = q.status === 'devis_signe';
+      const dots = noRelances ? '<span style="color:var(--muted);font-size:.8rem">—</span>' : `
+        <div class="reminder-dots" title="Relances hebdomadaires">
+          <span class="reminder-dot ${w1?'sent':''}" title="S+1"></span>
+          <span class="reminder-dot ${w2?'sent':''}" title="S+2"></span>
+          <span class="reminder-dot ${w3?'sent':''}" title="S+3"></span>
+          <span class="reminder-dot ${w4?'sent':''}" title="S+4"></span>
+        </div>`;
+      const linkBtn = q.file_url
+        ? `<a href="${esc(q.file_url)}" target="_blank" class="btn btn-ghost btn-sm" title="Ouvrir le devis">📄</a>`
+        : '';
+
+      // Toggle statut
+      const statusToggle = canEdit() ? (q.status === 'devis_envoye'
+        ? `<button class="btn btn-success btn-sm" onclick="signQuote('${q.id}')">Marquer signé</button>`
+        : `<button class="btn btn-ghost btn-sm" onclick="unsignQuote('${q.id}')">Réouvrir</button>`)
+        : '';
+
+      html += `<tr>
+        <td>
+          <strong>${esc(q.title)}</strong>
+          <br><span style="color:var(--muted);font-size:.78rem">${q.sent_at ? 'Envoyé le ' + q.sent_at : ''}</span>
+        </td>
+        <td>${esc(q.client_name||'—')}</td>
+        <td class="quote-amount">${amount}</td>
+        <td>${dots}</td>
+        <td><span class="status-badge ${DEVIS_CLASS[q.status]||''}">${DEVIS_STATUS[q.status]||q.status}</span></td>
+        <td style="white-space:nowrap">
+          ${linkBtn}
+          ${canEdit() ? `
+            <button class="btn btn-ghost btn-sm" onclick="editDevis('${q.id}')">Modifier</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteDevis('${q.id}')">Suppr.</button>
+          ` : ''}
+          ${statusToggle}
+        </td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    el.innerHTML = html;
+  }
+
+  document.getElementById('devisFilterStatus').addEventListener('change', renderQuotes);
+
+  document.getElementById('devisForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = document.getElementById('devisEditId').value;
+    const payload = {
+      client_id: document.getElementById('devisClientId').value,
+      title: document.getElementById('devisTitle').value.trim(),
+      description: document.getElementById('devisDescription').value,
+      amount: parseFloat(document.getElementById('devisAmount').value) || 0,
+      file_url: document.getElementById('devisFileUrl').value,
+    };
+    if (!payload.client_id || !payload.title) return showAlert('devisAlert','Client et titre requis.','error');
+
+    const url = id ? `/api/quotes/${id}` : '/api/quotes';
+    const method = id ? 'PUT' : 'POST';
+    const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (!r.ok) { const d=await r.json(); return showAlert('devisAlert',d.error||'Erreur','error'); }
+    showAlert('devisAlert', id ? 'Devis mis à jour.' : 'Devis créé et envoyé au client.');
+    resetDevisForm();
+    await loadQuotes();
+  });
+
+  function resetDevisForm() {
+    document.getElementById('devisEditId').value = '';
+    document.getElementById('devisForm').reset();
+    document.getElementById('devisFormTitle').textContent = 'Ajouter un devis';
+    document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
+    document.getElementById('devisCancelBtn').style.display = 'none';
+  }
+
+  function editDevis(id) {
+    const q = _quotes.find(x => x.id === id);
+    if (!q) return;
+    document.getElementById('devisEditId').value = id;
+    document.getElementById('devisClientId').value = q.client_id;
+    document.getElementById('devisTitle').value = q.title;
+    document.getElementById('devisDescription').value = q.description || '';
+    document.getElementById('devisAmount').value = q.amount || '';
+    document.getElementById('devisFileUrl').value = q.file_url || '';
+    document.getElementById('devisFormTitle').textContent = 'Modifier le devis';
+    document.getElementById('devisSubmitBtn').textContent = 'Mettre à jour';
+    document.getElementById('devisCancelBtn').style.display = '';
+    document.getElementById('devisFormCard').scrollIntoView({ behavior:'smooth' });
+  }
+
+  document.getElementById('devisCancelBtn').onclick = resetDevisForm;
+
+  async function signQuote(id) {
+    if (!confirm('Marquer ce devis comme signé ? Les relances automatiques seront arrêtées.')) return;
+    const r = await fetch(`/api/quotes/${id}`, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ status:'devis_signe' })
+    });
+    if (!r.ok) return showAlert('devisAlert','Erreur.','error');
+    showAlert('devisAlert','Devis marqué comme signé. Plus de relances automatiques.');
+    await loadQuotes();
+  }
+
+  async function unsignQuote(id) {
+    if (!confirm('Remettre ce devis en statut "Envoyé" ?')) return;
+    const r = await fetch(`/api/quotes/${id}`, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ status:'devis_envoye' })
+    });
+    if (!r.ok) return showAlert('devisAlert','Erreur.','error');
+    await loadQuotes();
+  }
+
+  async function deleteDevis(id) {
+    if (!confirm('Supprimer ce devis définitivement ?')) return;
+    const r = await fetch(`/api/quotes/${id}`, { method:'DELETE' });
+    if (!r.ok) return showAlert('devisAlert','Erreur.','error');
+    showAlert('devisAlert','Devis supprimé.');
+    await loadQuotes();
+  }
+
+  init();
+</script>
+</body>
+</html>
