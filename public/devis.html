@@ -278,7 +278,7 @@
             + '</div>';
         }
 
-        html += '<div class="quote-row">';
+        html += '<div class="quote-row" data-quote-id="' + q.id + '">';
         html += '<div class="quote-main">';
         html += '<div class="quote-title">' + esc(q.title) + '</div>';
         if (q.company_name) html += '<div class="quote-company">' + esc(q.company_name) + '</div>';
@@ -427,7 +427,18 @@
     await loadQuotes();
   }
 
-  init();
+  init().then(function() {
+    var openId = new URLSearchParams(location.search).get('open');
+    if (openId) {
+      var el = document.querySelector('[data-quote-id="' + openId + '"]');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.transition = 'background .3s';
+        el.style.background = '#fffde7';
+        setTimeout(function() { el.style.background = ''; }, 2000);
+      }
+    }
+  });
 </script>
 </body>
 </html>

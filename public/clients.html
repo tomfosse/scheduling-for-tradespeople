@@ -344,7 +344,13 @@
     }
   }
 
-  setTimeout(() => { applyRoleUI(); renderList(); }, 100);
+  setTimeout(() => {
+    applyRoleUI();
+    renderList().then(function() {
+      var openId = new URLSearchParams(location.search).get('open');
+      if (openId) openFiche(openId);
+    });
+  }, 100);
 </script>
 </body>
 </html>

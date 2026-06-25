@@ -294,7 +294,7 @@
       var visioLink = a.visio_link || '';
       var visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
 
-      html += '<div class="rdv-card">';
+      html += '<div class="rdv-card" data-rdv-id="' + a.id + '">';
       html += '<div class="rdv-card-top">';
       html += '<div class="rdv-date-block">';
       html += '<div class="day">' + esc(d.day) + '</div>';
@@ -422,7 +422,19 @@
     showAlert(d.message || 'Email de remerciement programmé dans 15 minutes.');
   }
 
-  init();
+  init().then(function() {
+    var openId = new URLSearchParams(location.search).get('open');
+    if (openId) {
+      var el = document.querySelector('[data-rdv-id="' + openId + '"]');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.transition = 'box-shadow .3s, background .3s';
+        el.style.background = '#fffde7';
+        el.style.boxShadow = '0 0 0 3px #f59e0b';
+        setTimeout(function() { el.style.background = ''; el.style.boxShadow = ''; }, 2500);
+      }
+    }
+  });
 </script>
 </body>
 </html>

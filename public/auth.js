@@ -155,29 +155,49 @@
       nav.appendChild(wrapper);
     }
 
-    const userEl = document.createElement('span');
-    userEl.style.cssText = 'color:rgba(255,255,255,.6);font-size:.85rem;margin-left:8px';
-    userEl.textContent = username;
+    // User avatar dropdown
+    const userWrapper = document.createElement('div');
+    userWrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center;margin-left:8px';
 
-    const btnPwd = document.createElement('button');
-    btnPwd.textContent = '🔑';
-    btnPwd.title = 'Changer le mot de passe';
-    btnPwd.className = 'btn btn-ghost btn-sm';
-    btnPwd.style.cssText = 'padding:6px 8px;margin-left:4px';
-    btnPwd.onclick = openChangePassword;
+    const initials = username.slice(0,2).toUpperCase();
+    const userToggle = document.createElement('button');
+    userToggle.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.2);border-radius:20px;padding:4px 12px 4px 4px;cursor:pointer;color:#fff;font-size:.85rem;transition:background .15s';
+    userToggle.innerHTML = '<span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.25);display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0">' + initials + '</span><span>' + username + '</span><span style="font-size:.65rem;opacity:.7">▾</span>';
+    userToggle.onmouseenter = () => { userToggle.style.background = 'rgba(255,255,255,.25)'; };
+    userToggle.onmouseleave = () => { userToggle.style.background = 'rgba(255,255,255,.15)'; };
 
-    const btnLogout = document.createElement('button');
-    btnLogout.textContent = 'Déconnexion';
-    btnLogout.className = 'btn btn-ghost btn-sm';
-    btnLogout.style.cssText = 'margin-left:4px';
-    btnLogout.onclick = async () => {
+    const userDropdown = document.createElement('div');
+    userDropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 8px);right:0;background:#fff;border:1px solid #e0e0e0;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);min-width:170px;z-index:999;overflow:hidden';
+
+    const pwdItem = document.createElement('button');
+    pwdItem.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:none;border-bottom:1px solid #f0f0f0;cursor:pointer;font-size:.88rem;color:#333;text-align:left';
+    pwdItem.innerHTML = '<span>🔑</span> Changer le mot de passe';
+    pwdItem.onmouseenter = () => { pwdItem.style.background = '#f8f8f8'; };
+    pwdItem.onmouseleave = () => { pwdItem.style.background = ''; };
+    pwdItem.onclick = () => { userDropdown.style.display = 'none'; openChangePassword(); };
+
+    const logoutItem = document.createElement('button');
+    logoutItem.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:none;cursor:pointer;font-size:.88rem;color:#e74c3c;text-align:left';
+    logoutItem.innerHTML = '<span>↩</span> Déconnexion';
+    logoutItem.onmouseenter = () => { logoutItem.style.background = '#fff5f5'; };
+    logoutItem.onmouseleave = () => { logoutItem.style.background = ''; };
+    logoutItem.onclick = async () => {
       await fetch('/api/logout', { method: 'POST' });
       location.replace('/login');
     };
 
-    nav.appendChild(userEl);
-    nav.appendChild(btnPwd);
-    nav.appendChild(btnLogout);
+    userDropdown.appendChild(pwdItem);
+    userDropdown.appendChild(logoutItem);
+
+    userToggle.onclick = (e) => {
+      e.stopPropagation();
+      userDropdown.style.display = userDropdown.style.display === 'block' ? 'none' : 'block';
+    };
+    document.addEventListener('click', () => { userDropdown.style.display = 'none'; });
+
+    userWrapper.appendChild(userToggle);
+    userWrapper.appendChild(userDropdown);
+    nav.appendChild(userWrapper);
   }
 
   if (document.readyState === 'loading') {

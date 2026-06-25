@@ -443,17 +443,17 @@ app.get('/api/search', requireAuth, (req, res) => {
   const like = '%' + q + '%';
   const results = [];
 
-  db.prepare(`SELECT id, name, 'client' as type FROM clients WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
-    .forEach(r => results.push({ type: 'client', id: r.id, label: r.name, sub: 'Client', url: '/clients#' + r.id }));
+  db.prepare(`SELECT id, name FROM clients WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'client', id: r.id, label: r.name, sub: 'Client', url: '/clients?open=' + r.id }));
 
-  db.prepare(`SELECT id, name, 'company' as type FROM companies WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
-    .forEach(r => results.push({ type: 'company', id: r.id, label: r.name, sub: 'Société', url: '/societes#' + r.id }));
+  db.prepare(`SELECT id, name FROM companies WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'company', id: r.id, label: r.name, sub: 'Société', url: '/societes?open=' + r.id }));
 
   db.prepare(`SELECT q.id, q.title, q.status, c.name as client_name FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.title LIKE ? OR c.name LIKE ? ORDER BY q.created_at DESC LIMIT 8`).all(like, like)
-    .forEach(r => results.push({ type: 'quote', id: r.id, label: r.title, sub: 'Devis · ' + r.client_name, url: '/devis' }));
+    .forEach(r => results.push({ type: 'quote', id: r.id, label: r.title, sub: 'Devis · ' + r.client_name, url: '/devis?open=' + r.id }));
 
   db.prepare(`SELECT a.id, a.date, a.notes, c.name as client_name FROM appointments a JOIN clients c ON c.id = a.client_id WHERE c.name LIKE ? OR a.notes LIKE ? ORDER BY a.date DESC LIMIT 8`).all(like, like)
-    .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + r.client_name, sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv' }));
+    .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + r.client_name, sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv?open=' + r.id }));
 
   res.json(results.slice(0, 20));
 });
