@@ -385,9 +385,12 @@
           : `<button class="btn btn-ghost btn-sm" onclick="unsignQuote('${q.id}')">Réouvrir</button>`)
           : '';
 
+        const firstUrl = filesList.length ? filesList[0].url : null;
         html += `<tr>
           <td>
-            <strong>${esc(q.title)}</strong>
+            ${firstUrl
+              ? `<a href="${esc(firstUrl)}" target="_blank" style="color:inherit;text-decoration:none"><strong>${esc(q.title)}</strong> <span style="color:var(--muted);font-size:.85rem">📄</span></a>`
+              : `<strong>${esc(q.title)}</strong>`}
             ${q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : ''}
             ${dots}
           </td>
