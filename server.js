@@ -4503,9 +4503,6 @@ app.post('/api/sign/:token', async (req, res) => {
           </td></tr>
         </table>
 
-        <p style="margin:0 0 20px;font-size:.88rem;color:#8899aa;line-height:1.5">
-          Conservez cet email comme preuve de votre accord. Nous allons maintenant planifier les prochaines étapes de votre projet.
-        </p>
         <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
           Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.
         </p>
@@ -4709,7 +4706,6 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
           </table>
         </td></tr>
       </table>
-      <p style="margin:0 0 20px;font-size:.88rem;color:#8899aa;line-height:1.5">Conservez cet email comme preuve de votre accord. Nous allons maintenant planifier les prochaines étapes de votre projet.</p>
       <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.</p>
       <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
     `;
