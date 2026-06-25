@@ -3205,7 +3205,7 @@ app.get('/mes-devis/:clientId', (req, res) => {
 <body>
 
 <div class="hero">
-  <div class="hero-logo">🏗️</div>
+  <div class="hero-logo"><img src="/favicon.png" alt="${appName}" style="width:48px;height:48px;border-radius:12px;display:block"></div>
   <h1>${appName}</h1>
   <p>Votre espace devis personnalisé</p>
   <div class="hero-badge">👤 ${client.name}</div>
