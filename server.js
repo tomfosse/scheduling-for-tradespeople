@@ -4104,12 +4104,15 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
   }
 
   function viewAudit(quoteId) {
-    const entries = _audits[quoteId] || [];
-    let html = '<table style="width:100%;border-collapse:collapse">';
+    var entries = _audits[quoteId] || [];
+    var html = '';
     entries.forEach(function(e) {
-      html += '<tr style="border-bottom:1px solid #f0f2f5"><td style="padding:8px 12px 8px 0;color:#64748b;white-space:nowrap;vertical-align:top">' + e.at + '</td><td style="padding:8px 0">' + e.event + '</td></tr>';
+      var detail = e.ip ? '<br><span style="color:#94a3b8;font-size:.78rem">IP : ' + e.ip + (e.ua ? ' — ' + e.ua : '') + '</span>' : '';
+      html += '<div style="padding:10px 0;border-bottom:1px solid #f0f2f5">'
+        + '<div style="color:#64748b;font-size:.78rem;margin-bottom:3px">' + e.at + '</div>'
+        + '<div style="color:#1e293b;font-size:.88rem;word-break:break-word">' + e.event + detail + '</div>'
+        + '</div>';
     });
-    html += '</table>';
     if (!entries.length) html = '<p style="color:#94a3b8">Aucun événement enregistré.</p>';
     document.getElementById('auditBody').innerHTML = html;
     document.getElementById('auditModal').classList.add('open');
@@ -4377,7 +4380,9 @@ app.post('/api/sign/:token', async (req, res) => {
 
   // Audit log
   const audit = (() => { try { return JSON.parse(quote.signature_audit || '[]'); } catch { return []; } })();
-  audit.push({ at: nowFr, event: `Document consulté et signé par "${name.trim()}" — IP : ${ip} — UA : ${ua.slice(0,80)}` });
+  const displayIp = (ip === '::1' || ip === '127.0.0.1') ? 'localhost' : ip;
+  const browser = ua.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  audit.push({ at: nowFr, event: `Signé par "${name.trim()}"`, ip: displayIp, ua: browser });
 
   // Mettre à jour statut
   db.prepare(`UPDATE quotes SET
