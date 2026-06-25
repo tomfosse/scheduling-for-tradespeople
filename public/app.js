@@ -141,9 +141,8 @@ function parseYMD(s) {
     wrapper.className = 'nav-search';
     wrapper.innerHTML = '<span class="nav-search-icon">🔍</span><input type="search" placeholder="Rechercher…" id="globalSearchInput" autocomplete="off"><div class="nav-search-results" id="globalSearchResults"></div>';
 
-    var lastLink = nav.querySelector('a:last-of-type');
-    if (lastLink) nav.insertBefore(wrapper, lastLink);
-    else nav.appendChild(wrapper);
+    // Always append last so auth.js items (Interactions, Admin) appear before search
+    nav.appendChild(wrapper);
 
     var input = document.getElementById('globalSearchInput');
     var dropdown = document.getElementById('globalSearchResults');

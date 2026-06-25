@@ -84,12 +84,12 @@
     interactionsWrapper.appendChild(interactionsDropdown);
 
     const addItemLink = nav.querySelector('a[href="/add-item"]');
-    if (addItemLink) {
-      nav.insertBefore(interactionsWrapper, addItemLink);
-      addItemLink.remove();
-    } else {
-      nav.appendChild(interactionsWrapper);
-    }
+    if (addItemLink) addItemLink.remove();
+
+    // Insert before search bar if present, otherwise append
+    const searchEl = nav.querySelector('.nav-search');
+    if (searchEl) nav.insertBefore(interactionsWrapper, searchEl);
+    else nav.appendChild(interactionsWrapper);
 
     if (isViewer || isArtisan) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
@@ -164,15 +164,16 @@
 
       wrapper.appendChild(toggle);
       wrapper.appendChild(dropdown);
-      nav.appendChild(wrapper);
+      const searchEl2 = nav.querySelector('.nav-search');
+      if (searchEl2) nav.insertBefore(wrapper, searchEl2);
+      else nav.appendChild(wrapper);
     }
 
-    // Divider before user
+    // Divider before user — goes after search
     const divider2 = document.createElement('div');
     divider2.className = 'nav-divider';
-    nav.appendChild(divider2);
 
-    // User avatar dropdown
+    // User avatar dropdown (appended at end, after search)
     const userWrapper = document.createElement('div');
     userWrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center;margin-left:8px';
 
