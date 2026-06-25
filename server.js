@@ -3963,7 +3963,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
   <div class="card" style="padding:0">
     <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
       <h2>Devis — demandes de signature</h2>
-      <span style="font-size:.82rem;color:#64748b">Signature électronique simple (eIDAS) — horodatée, tracée, auditée</span>
+      <span style="font-size:.82rem;color:#64748b">Signature électronique — horodatée, tracée, auditée</span>
     </div>
     <table class="list-table">
       <thead><tr><th>Devis</th><th>Email client</th><th>Statut</th><th>Preuve</th><th></th></tr></thead>
@@ -4174,7 +4174,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
             </div>
             <p style="margin:16px 0 0;font-size:.82rem;color:#9ca3af">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
             <hr style="border:none;border-top:1px solid #f0f0f0;margin:20px 0">
-            <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist Pros — Signature électronique simple conforme eIDAS</p>
+            <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist-Renov — Signature électronique sécurisée</p>
           </div>
         </div>`
       });
@@ -4254,13 +4254,12 @@ app.get('/signer/:token', (req, res) => {
     <div class="sig-consent">
       <label>
         <input type="checkbox" id="sigConsent">
-        <span>Je soussigné(e) <strong id="sigNameDisplay">___________</strong>, déclare avoir pris connaissance du devis <strong>${esc(quote.title)}</strong> et l'accepte sans réserve dans son intégralité. Cette signature électronique a la même valeur qu'une signature manuscrite conformément au règlement eIDAS n°910/2014.</span>
+        <span>Je soussigné(e) <strong id="sigNameDisplay">___________</strong>, déclare avoir pris connaissance du devis <strong>${esc(quote.title)}</strong> et l'accepte sans réserve dans son intégralité.</span>
       </label>
     </div>
     <button class="sig-btn" id="sigBtn" disabled onclick="submitSignature()">✍️ Signer le devis</button>
     <p class="sig-legal">
       Signature horodatée et tracée — IP, date, heure et identifiant conservés.<br>
-      Conforme au règlement européen eIDAS n°910/2014 (signature électronique simple).<br>
       Un email de confirmation vous sera envoyé.
     </p>
   </div>
@@ -4355,7 +4354,7 @@ app.post('/api/sign/:token', async (req, res) => {
             page.drawText('Signé électroniquement', { x: px + 8, y: py + boxH - 18, size: 9, font, color: rgb(0.1, 0.42, 0.24) });
             page.drawText(name.trim(), { x: px + 8, y: py + boxH - 32, size: 10, font, color: rgb(0.06, 0.26, 0.15) });
             page.drawText(new Date().toLocaleString('fr-FR'), { x: px + 8, y: py + 8, size: 7, font: fontSmall, color: rgb(0.4, 0.5, 0.45) });
-            page.drawText('eIDAS', { x: px + boxW - 40, y: py + 8, size: 7, font: fontSmall, color: rgb(0.5, 0.6, 0.55) });
+            page.drawText('Assist-Renov', { x: px + boxW - 72, y: py + 8, size: 7, font: fontSmall, color: rgb(0.5, 0.6, 0.55) });
 
             const stampedBytes = await pdfDoc.save();
             const stampedName = filename.replace('.pdf', '') + '-signe.pdf';
@@ -4421,7 +4420,7 @@ app.post('/api/sign/:token', async (req, res) => {
               Date et heure : ${nowFr}<br>
               ${pdfHash ? `Empreinte du document (SHA-256) : <code style="font-size:.75rem">${pdfHash.slice(0,32)}…</code><br>` : ''}
             </div>
-            <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord. Signature conforme au règlement eIDAS n°910/2014.</p>
+            <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord.</p>
           </div>
         </div>`
       });
