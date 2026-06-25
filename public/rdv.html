@@ -8,14 +8,47 @@
   <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
   <style>
     .status-badge {
-      display:inline-block; padding:2px 10px; border-radius:20px;
+      display:inline-block; padding:3px 12px; border-radius:20px;
       font-size:.78rem; font-weight:600; white-space:nowrap;
     }
     .status-scheduled { background:#e8f4fd; color:#2980b9; }
     .status-done      { background:#eafaf1; color:#27ae60; }
     .status-cancelled { background:#fdf2f2; color:#e74c3c; }
-    .interactions-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-    @media(max-width:800px){ .interactions-grid { grid-template-columns:1fr; } }
+
+    .rdv-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px; gap: 12px; flex-wrap: wrap;
+    }
+    .rdv-toolbar h1 { margin: 0; }
+    .rdv-filters { display: flex; gap: 8px; align-items: center; }
+
+    .rdv-card {
+      background: #fff; border: 1.5px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px;
+      overflow: hidden; transition: box-shadow .15s;
+    }
+    .rdv-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+    .rdv-card-top {
+      display: flex; align-items: flex-start; gap: 16px;
+      padding: 16px 20px; cursor: default;
+    }
+    .rdv-date-block {
+      text-align: center; min-width: 52px;
+      background: #f0f4ff; border-radius: 10px; padding: 8px 10px; flex-shrink: 0;
+    }
+    .rdv-date-block .day { font-size: 1.5rem; font-weight: 800; line-height: 1; color: #2c3e6b; }
+    .rdv-date-block .month { font-size: .7rem; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
+    .rdv-date-block .time { font-size: .75rem; color: #6b7280; margin-top: 4px; }
+    .rdv-meta { flex: 1; min-width: 0; }
+    .rdv-client { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .rdv-companies { font-size: .8rem; color: var(--muted); margin-top: 3px; }
+    .rdv-notes { font-size: .82rem; color: #555; margin-top: 5px; font-style: italic; white-space: pre-wrap; }
+    .rdv-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 0 20px 14px 88px; }
+
+    @media(max-width:600px) {
+      .rdv-actions { padding-left: 20px; }
+      .rdv-date-block { min-width: 44px; }
+    }
   </style>
 </head>
 <body>
@@ -29,74 +62,73 @@
 </nav>
 
 <main>
-  <h1>Rendez-vous</h1>
-
-  <div class="interactions-grid">
-
-    <!-- Formulaire RDV -->
-    <div class="card" id="rdvFormCard">
-      <h2 id="rdvFormTitle">Nouveau rendez-vous</h2>
-      <div class="alert" id="rdvAlert"></div>
-      <form id="rdvForm">
-        <input type="hidden" id="rdvEditId">
-        <div class="form-grid single">
-          <div class="field">
-            <label>Client *</label>
-            <select id="rdvClientId" required>
-              <option value="">— Choisir un client —</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Date *</label>
-            <input type="date" id="rdvDate" required>
-          </div>
-          <div class="field">
-            <label>Heure</label>
-            <input type="time" id="rdvTime">
-          </div>
-          <div class="field">
-            <label>Entreprises concernées</label>
-            <div id="rdvParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
-            <div id="rdvAddRow" style="display:none;gap:8px;align-items:center">
-              <select id="rdvCompanyAdd" style="flex:1">
-                <option value="">— Choisir une entreprise —</option>
-              </select>
-              <button type="button" class="btn btn-success btn-sm" onclick="confirmAddCompany()" style="white-space:nowrap">Ajouter</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="hideAddRow()">✕</button>
-            </div>
-            <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter une entreprise</button>
-          </div>
-          <div class="field">
-            <label>Notes</label>
-            <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
-          </div>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-success" id="rdvSubmitBtn">Enregistrer</button>
-          <button type="button" class="btn btn-ghost" id="rdvCancelBtn" style="display:none">Annuler</button>
-        </div>
-      </form>
-      <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
-        Un email de confirmation sera envoyé automatiquement au client à la création.<br>
-        Un rappel sera envoyé 24h avant le rendez-vous.
-      </p>
-    </div>
-
-    <!-- Liste RDV -->
-    <div class="card" style="padding:0">
-      <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
-        <h2>Rendez-vous</h2>
-        <select id="rdvFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
-          <option value="">Tous les statuts</option>
-          <option value="scheduled">Planifié</option>
-          <option value="done">Effectué</option>
-          <option value="cancelled">Annulé</option>
-        </select>
-      </div>
-      <div class="list-wrap" id="rdvList">Chargement…</div>
+  <div class="rdv-toolbar">
+    <h1>Rendez-vous</h1>
+    <div class="rdv-filters">
+      <select id="rdvFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
+        <option value="">Tous les statuts</option>
+        <option value="scheduled">Planifié</option>
+        <option value="done">Effectué</option>
+        <option value="cancelled">Annulé</option>
+      </select>
+      <button class="btn btn-success" onclick="openRdvModal()" id="btnNewRdv">+ Nouveau rendez-vous</button>
     </div>
   </div>
+
+  <div class="alert" id="rdvAlert" style="margin-bottom:16px"></div>
+  <div id="rdvList">Chargement…</div>
 </main>
+
+<!-- Modal formulaire RDV -->
+<div class="modal-overlay" id="rdvModal">
+  <div class="modal" style="max-width:480px">
+    <h3 id="rdvModalTitle">Nouveau rendez-vous</h3>
+    <div class="alert" id="rdvModalAlert"></div>
+    <form id="rdvForm">
+      <input type="hidden" id="rdvEditId">
+      <div class="form-grid single" style="margin-top:12px">
+        <div class="field">
+          <label>Client *</label>
+          <select id="rdvClientId" required>
+            <option value="">— Choisir un client —</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Date *</label>
+          <input type="date" id="rdvDate" required>
+        </div>
+        <div class="field">
+          <label>Heure</label>
+          <input type="time" id="rdvTime">
+        </div>
+        <div class="field">
+          <label>Entreprises concernées</label>
+          <div id="rdvParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+          <div id="rdvAddRow" style="display:none;gap:8px;align-items:center">
+            <select id="rdvCompanyAdd" style="flex:1">
+              <option value="">— Choisir une entreprise —</option>
+            </select>
+            <button type="button" class="btn btn-success btn-sm" onclick="confirmAddCompany()" style="white-space:nowrap">Ajouter</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="hideAddRow()">×</button>
+          </div>
+          <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter une entreprise</button>
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-success" id="rdvSubmitBtn">Enregistrer</button>
+        <button type="button" class="btn btn-ghost" onclick="closeRdvModal()">Annuler</button>
+      </div>
+    </form>
+    <p style="margin-top:10px;font-size:.78rem;color:var(--muted)">
+      Un email de confirmation sera envoyé automatiquement au client à la création.<br>
+      Un rappel sera envoyé 24h avant le rendez-vous.
+    </p>
+  </div>
+</div>
 
 <!-- Visio modal -->
 <div class="modal-overlay" id="visioModal">
@@ -126,34 +158,65 @@
   function esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
-  function showAlert(msg, type='success') {
+  function showAlert(msg, type) {
+    type = type || 'success';
     const el = document.getElementById('rdvAlert');
-    el.textContent = msg; el.className = `alert alert-${type} show`;
-    setTimeout(() => el.classList.remove('show'), 4000);
+    el.textContent = msg; el.className = 'alert alert-' + type + ' show';
+    setTimeout(function() { el.classList.remove('show'); }, 4000);
+  }
+  function showModalAlert(msg, type) {
+    type = type || 'error';
+    const el = document.getElementById('rdvModalAlert');
+    el.textContent = msg; el.className = 'alert alert-' + type + ' show';
   }
 
   const RDV_STATUS = { scheduled:'Planifié', done:'Effectué', cancelled:'Annulé' };
   const RDV_CLASS  = { scheduled:'status-scheduled', done:'status-done', cancelled:'status-cancelled' };
+
+  const MONTHS = ['jan','fév','mar','avr','mai','jun','jul','aoû','sep','oct','nov','déc'];
+
+  function fmtDate(dateStr) {
+    if (!dateStr) return { day: '?', month: '' };
+    const parts = dateStr.split('-');
+    return { day: parts[2], month: MONTHS[parseInt(parts[1], 10) - 1] || '' };
+  }
+
+  // ── Modal RDV ─────────────────────────────────────────────────────
+  function openRdvModal(editId) {
+    document.getElementById('rdvModalAlert').className = 'alert';
+    document.getElementById('rdvModal').classList.add('open');
+    if (!editId) {
+      document.getElementById('rdvModalTitle').textContent = 'Nouveau rendez-vous';
+      document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
+    }
+  }
+  function closeRdvModal() {
+    document.getElementById('rdvModal').classList.remove('open');
+    resetRdvForm();
+  }
+  document.getElementById('rdvModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) closeRdvModal();
+  });
 
   // ── Entreprises picker ────────────────────────────────────────────
   function refreshCompanyDropdown() {
     const sel = document.getElementById('rdvCompanyAdd');
     sel.innerHTML = '<option value="">— Choisir une entreprise —</option>' +
       _companies
-        .filter(c => !_selectedCompanyIds.includes(c.id))
-        .map(c => `<option value="${c.id}">${esc(c.name)}</option>`)
+        .filter(function(c) { return !_selectedCompanyIds.includes(c.id); })
+        .map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; })
         .join('');
   }
 
   function renderParticipantTags() {
     const el = document.getElementById('rdvParticipantsList');
-    el.innerHTML = _selectedCompanyIds.map(id => {
-      const c = _companies.find(x => x.id === id);
+    el.innerHTML = _selectedCompanyIds.map(function(id) {
+      const c = _companies.find(function(x) { return x.id === id; });
       if (!c) return '';
-      return `<span style="display:inline-flex;align-items:center;gap:5px;background:#e8f4fd;color:#2980b9;border-radius:20px;padding:4px 10px;font-size:.82rem;font-weight:600">
-        ${esc(c.name)}
-        <button type="button" onclick="removeCompany('${c.id}')" style="border:none;background:none;cursor:pointer;color:#2980b9;font-size:.9rem;line-height:1;padding:0">×</button>
-      </span>`;
+      return '<span style="display:inline-flex;align-items:center;gap:5px;background:#e8f4fd;color:#2980b9;border-radius:20px;padding:4px 10px;font-size:.82rem;font-weight:600">'
+        + esc(c.name)
+        + '<button type="button" onclick="removeCompany(\'' + c.id + '\')" style="border:none;background:none;cursor:pointer;color:#2980b9;font-size:.9rem;line-height:1;padding:0">×</button>'
+        + '</span>';
     }).join('');
   }
 
@@ -162,13 +225,11 @@
     document.getElementById('rdvAddBtn').style.display = 'none';
     document.getElementById('rdvCompanyAdd').focus();
   }
-
   function hideAddRow() {
     document.getElementById('rdvAddRow').style.display = 'none';
     document.getElementById('rdvAddBtn').style.display = '';
     document.getElementById('rdvCompanyAdd').value = '';
   }
-
   function confirmAddCompany() {
     const sel = document.getElementById('rdvCompanyAdd');
     const id = sel.value;
@@ -178,15 +239,13 @@
     refreshCompanyDropdown();
     renderParticipantTags();
   }
-
   function removeCompany(id) {
-    _selectedCompanyIds = _selectedCompanyIds.filter(x => x !== id);
+    _selectedCompanyIds = _selectedCompanyIds.filter(function(x) { return x !== id; });
     refreshCompanyDropdown();
     renderParticipantTags();
   }
-
   function setCompanies(ids) {
-    _selectedCompanyIds = ids.filter(id => _companies.find(c => c.id === id));
+    _selectedCompanyIds = ids.filter(function(id) { return _companies.find(function(c) { return c.id === id; }); });
     refreshCompanyDropdown();
     renderParticipantTags();
   }
@@ -194,32 +253,32 @@
   async function init() {
     [_clients, _companies] = await Promise.all([
       DB.getClients(),
-      fetch('/api/companies').then(r=>r.json()).catch(()=>[]),
+      fetch('/api/companies').then(function(r) { return r.json(); }).catch(function() { return []; }),
     ]);
-    const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
     refreshCompanyDropdown();
     await loadAppointments();
   }
 
   async function loadAppointments() {
-    _appointments = await fetch('/api/appointments').then(r=>r.json());
+    _appointments = await fetch('/api/appointments').then(function(r) { return r.json(); });
     renderAppointments();
   }
 
   function getCompanyLabels(a) {
     if (a.company_names && a.company_names.length) return a.company_names.join(', ');
-    let ids = [];
-    try { ids = JSON.parse(a.company_ids || '[]'); } catch {}
-    return ids.map(id => {
-      const c = _companies.find(x => x.id === id);
+    var ids = [];
+    try { ids = JSON.parse(a.company_ids || '[]'); } catch(e) {}
+    return ids.map(function(id) {
+      var c = _companies.find(function(x) { return x.id === id; });
       return c ? c.name : null;
     }).filter(Boolean).join(', ');
   }
 
   function renderAppointments() {
     const filter = document.getElementById('rdvFilterStatus').value;
-    const list = filter ? _appointments.filter(a => a.status === filter) : _appointments;
+    const list = filter ? _appointments.filter(function(a) { return a.status === filter; }) : _appointments;
     const el = document.getElementById('rdvList');
 
     if (!list.length) {
@@ -227,28 +286,42 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Entreprises</th><th>Statut</th><th></th></tr></thead><tbody>';
-    for (const a of list) {
-      const userLabels = getCompanyLabels(a);
-      const visioLink = a.visio_link;
-      const visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
-      html += `<tr>
-        <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
-        <td>${esc(a.client_name || '—')}<br><span style="color:var(--muted);font-size:.75rem">${esc(a.notes||'')}</span></td>
-        <td style="font-size:.82rem;color:var(--muted)">${userLabels || '—'}</td>
-        <td><span class="status-badge ${RDV_CLASS[a.status]||''}">${RDV_STATUS[a.status]||a.status}</span></td>
-        <td style="white-space:nowrap">
-          ${visioHref ? `<a href="${esc(visioHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ouvrir visio">Visio</a>` : ''}
-          ${canEdit() ? `
-            <button class="btn btn-ghost btn-sm" title="Envoyer lien visio" onclick="openVisioModal('${a.id}','${esc(visioLink||'')}')">Envoyer visio</button>
-            <button class="btn btn-success btn-sm" title="Envoyer email de remerciement (dans 15 min)" onclick="sendFollowupMsg('${a.id}')">Merci</button>
-            <button class="btn btn-ghost btn-sm" onclick="editRdv('${a.id}')">Modifier</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteRdv('${a.id}')">Suppr.</button>
-          ` : ''}
-        </td>
-      </tr>`;
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      var d = fmtDate(a.date);
+      var companies = getCompanyLabels(a);
+      var visioLink = a.visio_link || '';
+      var visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
+
+      html += '<div class="rdv-card">';
+      html += '<div class="rdv-card-top">';
+      html += '<div class="rdv-date-block">';
+      html += '<div class="day">' + esc(d.day) + '</div>';
+      html += '<div class="month">' + esc(d.month) + '</div>';
+      if (a.time) html += '<div class="time">' + esc(a.time) + '</div>';
+      html += '</div>';
+      html += '<div class="rdv-meta">';
+      html += '<div class="rdv-client">' + esc(a.client_name || '—') + '</div>';
+      if (companies) html += '<div class="rdv-companies">' + esc(companies) + '</div>';
+      if (a.notes) html += '<div class="rdv-notes">' + esc(a.notes) + '</div>';
+      html += '</div>';
+      html += '<span class="status-badge ' + (RDV_CLASS[a.status] || '') + '">' + (RDV_STATUS[a.status] || esc(a.status)) + '</span>';
+      html += '</div>';
+
+      if (canEdit()) {
+        html += '<div class="rdv-actions">';
+        if (visioHref) {
+          html += '<a href="' + esc(visioHref) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Ouvrir visio</a>';
+        }
+        html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
+        html += '<button class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')" title="Email de remerciement dans 15 min">Merci</button>';
+        html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
+        html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
+        html += '</div>';
+      }
+      html += '</div>';
     }
-    html += '</tbody></table>';
     el.innerHTML = html;
   }
 
@@ -261,10 +334,10 @@
     document.getElementById('visioAlert').className = 'alert';
     document.getElementById('visioModal').classList.add('open');
   }
-  document.getElementById('visioModal').addEventListener('click', e => {
+  document.getElementById('visioModal').addEventListener('click', function(e) {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
   });
-  document.getElementById('visioSendBtn').onclick = async () => {
+  document.getElementById('visioSendBtn').onclick = async function() {
     const link = document.getElementById('visioLinkInput').value.trim();
     if (!link) {
       document.getElementById('visioAlert').textContent = 'Veuillez saisir un lien.';
@@ -272,7 +345,7 @@
       return;
     }
     document.getElementById('visioSendBtn').disabled = true;
-    const r = await fetch(`/api/appointments/${_visioRdvId}/send-visio`, {
+    const r = await fetch('/api/appointments/' + _visioRdvId + '/send-visio', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visio_link: link }),
     });
@@ -289,7 +362,7 @@
   };
 
   // ── Form ─────────────────────────────────────────────────────────
-  document.getElementById('rdvForm').addEventListener('submit', async e => {
+  document.getElementById('rdvForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const id = document.getElementById('rdvEditId').value;
     const payload = {
@@ -299,14 +372,13 @@
       notes: document.getElementById('rdvNotes').value,
       company_ids: _selectedCompanyIds,
     };
-    if (!payload.client_id || !payload.date) return showAlert('Client et date requis.','error');
-
-    const url = id ? `/api/appointments/${id}` : '/api/appointments';
+    if (!payload.client_id || !payload.date) return showModalAlert('Client et date requis.');
+    const url = id ? '/api/appointments/' + id : '/api/appointments';
     const method = id ? 'PUT' : 'POST';
-    const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    if (!r.ok) { const d=await r.json(); return showAlert(d.error||'Erreur','error'); }
+    const r = await fetch(url, { method: method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (!r.ok) { const d = await r.json(); return showModalAlert(d.error || 'Erreur'); }
+    closeRdvModal();
     showAlert(id ? 'Rendez-vous mis à jour.' : 'Rendez-vous créé et confirmation envoyée au client.');
-    resetRdvForm();
     await loadAppointments();
   });
 
@@ -314,33 +386,29 @@
     document.getElementById('rdvEditId').value = '';
     document.getElementById('rdvForm').reset();
     setCompanies([]);
-    document.getElementById('rdvFormTitle').textContent = 'Nouveau rendez-vous';
+    document.getElementById('rdvModalTitle').textContent = 'Nouveau rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
-    document.getElementById('rdvCancelBtn').style.display = 'none';
   }
 
   function editRdv(id) {
-    const a = _appointments.find(x => x.id === id);
+    const a = _appointments.find(function(x) { return x.id === id; });
     if (!a) return;
-    let coIds = [];
-    try { coIds = JSON.parse(a.company_ids || '[]'); } catch {}
+    var coIds = [];
+    try { coIds = JSON.parse(a.company_ids || '[]'); } catch(e) {}
     document.getElementById('rdvEditId').value = id;
     document.getElementById('rdvClientId').value = a.client_id;
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
     document.getElementById('rdvNotes').value = a.notes || '';
     setCompanies(coIds);
-    document.getElementById('rdvFormTitle').textContent = 'Modifier le rendez-vous';
+    document.getElementById('rdvModalTitle').textContent = 'Modifier le rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
-    document.getElementById('rdvCancelBtn').style.display = '';
-    document.getElementById('rdvFormCard').scrollIntoView({ behavior:'smooth' });
+    openRdvModal(id);
   }
-
-  document.getElementById('rdvCancelBtn').onclick = resetRdvForm;
 
   async function deleteRdv(id) {
     if (!confirm('Supprimer ce rendez-vous ?')) return;
-    const r = await fetch(`/api/appointments/${id}`, { method:'DELETE' });
+    const r = await fetch('/api/appointments/' + id, { method:'DELETE' });
     if (!r.ok) return showAlert('Erreur lors de la suppression.','error');
     showAlert('Rendez-vous supprimé.');
     await loadAppointments();
@@ -348,10 +416,10 @@
 
   async function sendFollowupMsg(id) {
     if (!confirm('Envoyer un email de remerciement au client dans 15 minutes ?')) return;
-    var r = await fetch('/api/appointments/' + id + '/send-followup', { method: 'POST' });
-    var d = await r.json();
+    const r = await fetch('/api/appointments/' + id + '/send-followup', { method: 'POST' });
+    const d = await r.json();
     if (!r.ok) return showAlert(d.error || 'Erreur.', 'error');
-    showAlert(d.message || 'Email de remerciement programmé.');
+    showAlert(d.message || 'Email de remerciement programmé dans 15 minutes.');
   }
 
   init();
