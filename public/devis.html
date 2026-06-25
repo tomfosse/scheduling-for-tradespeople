@@ -8,19 +8,63 @@
   <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
   <style>
     .status-badge {
-      display:inline-block; padding:2px 10px; border-radius:20px;
+      display:inline-flex; align-items:center; gap:5px;
+      padding:4px 12px; border-radius:20px;
       font-size:.78rem; font-weight:600; white-space:nowrap;
     }
-    .status-devis_envoye { background:#fff3cd; color:#856404; }
-    .status-devis_signe  { background:#d1f0e0; color:#1a7a45; }
-    .interactions-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-    @media(max-width:800px){ .interactions-grid { grid-template-columns:1fr; } }
-    .quote-amount { font-size:1.05rem; font-weight:700; color:var(--success); }
-    .reminder-dots { display:flex; gap:4px; margin-top:4px; }
-    .reminder-dot {
-      width:10px; height:10px; border-radius:50%; border:2px solid #ccc; background:#fff;
+    .badge-dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0; }
+    .status-devis_envoye { background:#fff8e1; color:#b45309; }
+    .status-devis_signe  { background:#e8f5ee; color:#1a7a45; }
+
+    .devis-toolbar {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:24px; gap:12px; flex-wrap:wrap;
     }
+    .devis-toolbar h1 { margin:0; }
+    .devis-filters { display:flex; gap:8px; align-items:center; }
+
+    /* Client group */
+    .client-group { margin-bottom:16px; border-radius:14px; overflow:hidden; border:1.5px solid var(--border); background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+    .client-group-header {
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:14px 20px; background:#f8f9fb; border-bottom:1.5px solid var(--border);
+    }
+    .client-group-name { font-weight:700; font-size:1rem; color:var(--text); }
+
+    /* Quote row */
+    .quote-row {
+      display:flex; align-items:flex-start; gap:16px;
+      padding:14px 20px; border-bottom:1px solid #f0f2f5;
+      transition:background .1s;
+    }
+    .quote-row:last-child { border-bottom:none; }
+    .quote-row:hover { background:#fafbfc; }
+    .quote-main { flex:1; min-width:0; }
+    .quote-title { font-weight:700; font-size:.95rem; color:var(--text); }
+    .quote-meta { font-size:.78rem; color:var(--muted); margin-top:3px; display:flex; gap:12px; flex-wrap:wrap; }
+    .quote-company { font-size:.8rem; color:var(--muted); margin-top:2px; }
+
+    /* Reminder dots */
+    .reminder-dots { display:flex; gap:4px; margin-top:6px; }
+    .reminder-dot { width:8px; height:8px; border-radius:50%; border:2px solid #d0d7de; background:#fff; }
     .reminder-dot.sent { background:#27ae60; border-color:#27ae60; }
+
+    /* PDF files */
+    .quote-files { display:flex; flex-direction:column; gap:5px; margin-top:8px; }
+    .file-row { display:flex; align-items:center; gap:8px; font-size:.82rem; }
+    .file-signed-badge { background:#e8f5ee; color:#1a7a45; border-radius:10px; padding:1px 8px; font-size:.72rem; font-weight:600; }
+
+    /* Actions */
+    .quote-actions { display:flex; gap:6px; align-items:center; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
+
+    /* Modal form */
+    .modal-section { margin-bottom:14px; }
+    .modal-section label { display:block; font-size:.8rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:5px; }
+
+    @media(max-width:600px) {
+      .quote-row { flex-direction:column; gap:10px; }
+      .quote-actions { justify-content:flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -34,110 +78,127 @@
 </nav>
 
 <main>
-  <h1>Devis</h1>
-
-  <div class="interactions-grid">
-
-    <!-- Formulaire Devis -->
-    <div class="card" id="devisFormCard">
-      <h2 id="devisFormTitle">Ajouter un devis</h2>
-      <div class="alert" id="devisAlert"></div>
-      <form id="devisForm">
-        <input type="hidden" id="devisEditId">
-        <div class="form-grid single">
-          <div class="field">
-            <label>Client *</label>
-            <select id="devisClientId" required>
-              <option value="">— Choisir un client —</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Entreprise *</label>
-            <select id="devisCompanyName" required>
-              <option value="">— Choisir une entreprise —</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Référence / Titre *</label>
-            <input type="text" id="devisTitle" placeholder="Ex : Rénovation salle de bain" required>
-          </div>
-          <div class="field">
-            <label>Description</label>
-            <textarea id="devisDescription" rows="3" placeholder="Détails des travaux…"></textarea>
-          </div>
-          <div class="field">
-            <label>Montant (€)</label>
-            <input type="number" id="devisAmount" placeholder="0.00" min="0" step="0.01">
-          </div>
-          <div class="field">
-            <label>PDFs du devis</label>
-            <input type="file" id="devisPdfFile" accept="application/pdf">
-            <div id="devisPdfStatus" style="font-size:.82rem;margin-top:4px;color:var(--muted)"></div>
-            <div id="devisPdfList" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
-          </div>
-          <input type="hidden" id="devisFileUrl">
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-success" id="devisSubmitBtn">Envoyer le devis</button>
-          <button type="button" class="btn btn-ghost" id="devisCancelBtn" style="display:none">Annuler</button>
-        </div>
-      </form>
-      <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
-        Le client recevra le devis par email (copie à devis@assist-renov.com).<br>
-        Des relances seront envoyées chaque semaine pendant 4 semaines si le devis n'est pas signé.
-      </p>
-    </div>
-
-    <!-- Liste Devis -->
-    <div class="card" style="padding:0">
-      <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
-        <h2>Devis</h2>
-        <select id="devisFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
-          <option value="">Tous les statuts</option>
-          <option value="devis_envoye">Envoyé</option>
-          <option value="devis_signe">Signé</option>
-        </select>
-      </div>
-      <div class="list-wrap" id="devisList">Chargement…</div>
+  <div class="devis-toolbar">
+    <h1>Devis</h1>
+    <div class="devis-filters">
+      <select id="devisFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
+        <option value="">Tous les statuts</option>
+        <option value="devis_envoye">Envoyé</option>
+        <option value="devis_signe">Signé</option>
+      </select>
+      <button class="btn btn-success" onclick="openDevisModal()" id="btnNewDevis">+ Nouveau devis</button>
     </div>
   </div>
+
+  <div class="alert" id="devisAlert" style="margin-bottom:16px"></div>
+  <div id="devisList">Chargement…</div>
 </main>
+
+<!-- Modal formulaire devis -->
+<div class="modal-overlay" id="devisModal">
+  <div class="modal" style="max-width:520px">
+    <h3 id="devisModalTitle">Nouveau devis</h3>
+    <div class="alert" id="devisModalAlert"></div>
+    <form id="devisForm" style="margin-top:14px">
+      <input type="hidden" id="devisEditId">
+      <div class="modal-section">
+        <label>Client *</label>
+        <select id="devisClientId" required>
+          <option value="">— Choisir un client —</option>
+        </select>
+      </div>
+      <div class="modal-section">
+        <label>Entreprise *</label>
+        <select id="devisCompanyName" required>
+          <option value="">— Choisir une entreprise —</option>
+        </select>
+      </div>
+      <div class="modal-section">
+        <label>Référence / Titre *</label>
+        <input type="text" id="devisTitle" placeholder="Ex : Rénovation salle de bain" required>
+      </div>
+      <div class="modal-section">
+        <label>Description</label>
+        <textarea id="devisDescription" rows="2" placeholder="Détails des travaux…"></textarea>
+      </div>
+      <div class="modal-section">
+        <label>Montant (€) — interne uniquement</label>
+        <input type="number" id="devisAmount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="modal-section">
+        <label>PDFs du devis</label>
+        <input type="file" id="devisPdfFile" accept="application/pdf">
+        <div id="devisPdfStatus" style="font-size:.8rem;margin-top:4px;color:var(--muted)"></div>
+        <div id="devisPdfList" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+      <input type="hidden" id="devisFileUrl">
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-success" id="devisSubmitBtn">Envoyer le devis</button>
+        <button type="button" class="btn btn-ghost" onclick="closeDevisModal()">Annuler</button>
+      </div>
+    </form>
+    <p style="margin-top:10px;font-size:.77rem;color:var(--muted)">
+      Le client recevra le devis par email. Des relances hebdomadaires seront envoyées pendant 4 semaines si non signé.
+    </p>
+  </div>
+</div>
 
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
   let _clients = [], _companies = [], _quotes = [];
+  let _pendingFiles = [];
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
 
   function esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
-  function showAlert(msg, type='success') {
+  function showAlert(msg, type) {
+    type = type || 'success';
     const el = document.getElementById('devisAlert');
-    el.textContent = msg; el.className = `alert alert-${type} show`;
-    setTimeout(() => el.classList.remove('show'), 4000);
+    el.textContent = msg; el.className = 'alert alert-' + type + ' show';
+    setTimeout(function() { el.classList.remove('show'); }, 4000);
+  }
+  function showModalAlert(msg, type) {
+    type = type || 'error';
+    const el = document.getElementById('devisModalAlert');
+    el.textContent = msg; el.className = 'alert alert-' + type + ' show';
   }
 
   const DEVIS_STATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
   const DEVIS_CLASS  = { devis_envoye:'status-devis_envoye', devis_signe:'status-devis_signe' };
 
+  // ── Modal ─────────────────────────────────────────────────────────
+  function openDevisModal(clientId) {
+    document.getElementById('devisModalAlert').className = 'alert';
+    document.getElementById('devisModal').classList.add('open');
+    if (clientId) document.getElementById('devisClientId').value = clientId;
+  }
+  function closeDevisModal() {
+    document.getElementById('devisModal').classList.remove('open');
+    resetDevisForm();
+  }
+  document.getElementById('devisModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) closeDevisModal();
+  });
+
   async function init() {
     [_clients, _companies] = await Promise.all([DB.getClients(), DB.getCompanies()]);
-    const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('devisClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
-    const coOpts = _companies.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    const coOpts = _companies.map(function(c) { return '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('devisCompanyName').innerHTML = '<option value="">— Choisir une entreprise —</option>' + coOpts;
     await loadQuotes();
   }
 
   async function loadQuotes() {
-    _quotes = await fetch('/api/quotes').then(r=>r.json());
+    _quotes = await fetch('/api/quotes').then(function(r) { return r.json(); });
     renderQuotes();
   }
 
   function renderQuotes() {
     const filter = document.getElementById('devisFilterStatus').value;
-    const list = filter ? _quotes.filter(q => q.status === filter) : _quotes;
+    const list = filter ? _quotes.filter(function(q) { return q.status === filter; }) : _quotes;
     const el = document.getElementById('devisList');
 
     if (!list.length) {
@@ -145,144 +206,139 @@
       return;
     }
 
+    // Group by client
     const byClient = [];
-    const seen = new Map();
-    for (const q of list) {
+    const seen = {};
+    for (var i = 0; i < list.length; i++) {
+      const q = list[i];
       const key = q.client_id || '__none__';
-      if (!seen.has(key)) {
-        seen.set(key, { client_id: q.client_id, client_name: q.client_name, quotes: [] });
-        byClient.push(seen.get(key));
+      if (!seen[key]) {
+        seen[key] = { client_id: q.client_id, client_name: q.client_name, quotes: [] };
+        byClient.push(seen[key]);
       }
-      seen.get(key).quotes.push(q);
+      seen[key].quotes.push(q);
     }
 
     let html = '';
-    for (const group of byClient) {
-      const dossierUrl = group.client_id ? `/mes-devis/${group.client_id}` : '';
-      const totalAmount = group.quotes.reduce((s, q) => s + (Number(q.amount) || 0), 0);
-      const totalFR = totalAmount ? totalAmount.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '';
+    for (var gi = 0; gi < byClient.length; gi++) {
+      const group = byClient[gi];
+      const dossierUrl = group.client_id ? '/mes-devis/' + group.client_id : '';
 
-      html += `<div style="border:1px solid var(--border);border-radius:8px;margin:12px 16px;overflow:hidden">
-        <div style="background:#f8f9fb;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border)">
-          <div style="font-weight:700;font-size:.95rem">${esc(group.client_name||'—')}
-            ${totalFR ? `<span style="font-weight:400;color:var(--success);margin-left:8px;font-size:.85rem">${totalFR} total</span>` : ''}
-          </div>
-          <div style="display:flex;gap:6px;align-items:center">
-            ${dossierUrl ? `<a href="${dossierUrl}" target="_blank" class="btn btn-ghost btn-sm" title="Page dossier client (lien à envoyer)">📁 Dossier</a>` : ''}
-            ${canEdit() ? `<button class="btn btn-primary btn-sm" onclick="prefillClient('${group.client_id}')">+ Devis</button>` : ''}
-          </div>
-        </div>
-        <table class="list-table" style="margin:0"><tbody>`;
+      html += '<div class="client-group">';
+      html += '<div class="client-group-header">';
+      html += '<span class="client-group-name">' + esc(group.client_name || '—') + '</span>';
+      html += '<div style="display:flex;gap:6px;align-items:center">';
+      if (dossierUrl) html += '<a href="' + dossierUrl + '" target="_blank" class="btn btn-ghost btn-sm" title="Porte-document client">Dossier client</a>';
+      if (canEdit()) html += '<button class="btn btn-success btn-sm" onclick="openDevisModal(\'' + group.client_id + '\')">+ Devis</button>';
+      html += '</div></div>';
 
-      for (const q of group.quotes) {
-        const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
-        const w1 = q.reminder_w1_sent, w2 = q.reminder_w2_sent, w3 = q.reminder_w3_sent, w4 = q.reminder_w4_sent;
-        const noRelances = q.status === 'devis_signe';
-        const dots = noRelances ? '' : `
-          <div class="reminder-dots" title="Relances hebdomadaires (S+1 à S+4)">
-            <span class="reminder-dot ${w1?'sent':''}" title="S+1"></span>
-            <span class="reminder-dot ${w2?'sent':''}" title="S+2"></span>
-            <span class="reminder-dot ${w3?'sent':''}" title="S+3"></span>
-            <span class="reminder-dot ${w4?'sent':''}" title="S+4"></span>
-          </div>`;
-        const filesList = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
-        const linkBtn = filesList.map((f, i) => {
-          const signedBadge = f.signed ? `<span style="background:#d1f0e0;color:#1a7a45;border-radius:10px;padding:1px 7px;font-size:.75rem;font-weight:600;margin-left:3px">✓ Signé</span>` : '';
-          const signedCheck = canEdit() ? `<input type="checkbox" title="Marquer comme signé" ${f.signed ? 'checked' : ''} onchange="toggleFileSigned('${q.id}', ${i}, this.checked)" style="margin-left:4px;cursor:pointer">` : '';
-          return `<span style="display:inline-flex;align-items:center;gap:2px"><a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||f.label||'PDF')}">📄${filesList.length > 1 ? ` ${i+1}` : ''}</a>${signedBadge}${signedCheck}</span>`;
-        }).join(' ');
-        const statusToggle = '';
-        const firstUrl = filesList.length ? filesList[0].url : null;
-        html += `<tr>
-          <td>
-            ${firstUrl
-              ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
-              : `<strong>${esc(q.title)}</strong>`}
-            ${q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : ''}
-            ${dots}
-          </td>
-          <td class="quote-amount">${amount}</td>
-          <td><span class="status-badge ${DEVIS_CLASS[q.status]||''}">${DEVIS_STATUS[q.status]||q.status}</span></td>
-          <td style="white-space:nowrap">
-            ${linkBtn}
-            ${canEdit() ? `<button class="btn btn-ghost btn-sm" onclick="editDevis('${q.id}')">Modifier</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteDevis('${q.id}')">×</button>` : ''}
-            ${statusToggle}
-          </td>
-        </tr>`;
+      for (var qi = 0; qi < group.quotes.length; qi++) {
+        const q = group.quotes[qi];
+        const isSigned = q.status === 'devis_signe';
+        const badge = '<span class="status-badge ' + (DEVIS_CLASS[q.status] || '') + '"><span class="badge-dot"></span>' + (DEVIS_STATUS[q.status] || esc(q.status)) + '</span>';
+
+        // Files
+        const filesList = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url }] : []);
+        let filesHtml = '';
+        if (filesList.length) {
+          filesHtml = '<div class="quote-files">';
+          for (var fi = 0; fi < filesList.length; fi++) {
+            const f = filesList[fi];
+            const label = f.label || (filesList.length > 1 ? 'Document ' + (fi + 1) : 'PDF');
+            filesHtml += '<div class="file-row">';
+            filesHtml += '<a href="' + esc(f.url || '') + '" target="_blank" class="btn btn-ghost btn-sm" style="padding:2px 10px;font-size:.78rem">' + esc(label) + '</a>';
+            if (f.signed) {
+              filesHtml += '<span class="file-signed-badge">✓ Signé</span>';
+            }
+            if (canEdit()) {
+              filesHtml += '<label style="display:flex;align-items:center;gap:4px;font-size:.78rem;color:var(--muted);cursor:pointer;white-space:nowrap">'
+                + '<input type="checkbox" ' + (f.signed ? 'checked' : '') + ' onchange="toggleFileSigned(\'' + q.id + '\',' + fi + ',this.checked)" style="cursor:pointer"> Signé</label>';
+            }
+            filesHtml += '</div>';
+          }
+          filesHtml += '</div>';
+        }
+
+        // Reminder dots (only if not signed)
+        let dotsHtml = '';
+        if (!isSigned) {
+          dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+4">'
+            + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="S+1"></span>'
+            + '<span class="reminder-dot ' + (q.reminder_w2_sent ? 'sent' : '') + '" title="S+2"></span>'
+            + '<span class="reminder-dot ' + (q.reminder_w3_sent ? 'sent' : '') + '" title="S+3"></span>'
+            + '<span class="reminder-dot ' + (q.reminder_w4_sent ? 'sent' : '') + '" title="S+4"></span>'
+            + '</div>';
+        }
+
+        html += '<div class="quote-row">';
+        html += '<div class="quote-main">';
+        html += '<div class="quote-title">' + esc(q.title) + '</div>';
+        if (q.company_name) html += '<div class="quote-company">' + esc(q.company_name) + '</div>';
+        let meta = '';
+        if (q.sent_at) meta += '<span>Envoyé le ' + esc(q.sent_at) + '</span>';
+        if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(q.signed_at) + '</span>';
+        if (meta) html += '<div class="quote-meta">' + meta + '</div>';
+        html += dotsHtml;
+        html += filesHtml;
+        html += '</div>';
+        html += '<div class="quote-actions">';
+        html += badge;
+        if (canEdit()) {
+          html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
+          html += '<button class="btn btn-danger btn-sm" onclick="deleteDevis(\'' + q.id + '\')" title="Supprimer">×</button>';
+        }
+        html += '</div></div>';
       }
-      html += '</tbody></table></div>';
+      html += '</div>';
     }
     el.innerHTML = html;
   }
 
-  function prefillClient(clientId) {
-    document.getElementById('devisClientId').value = clientId;
-    document.getElementById('devisTitle').value = '';
-    document.getElementById('devisDescription').value = '';
-    document.getElementById('devisAmount').value = '';
-    document.getElementById('devisFileUrl').value = '';
-    document.getElementById('devisPdfStatus').textContent = '';
-    document.getElementById('devisEditId').value = '';
-    document.getElementById('devisFormTitle').textContent = 'Ajouter un devis';
-    document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
-    document.getElementById('devisCancelBtn').style.display = 'none';
-    _pendingFiles = [];
-    renderPdfList();
-    document.getElementById('devisFormCard').scrollIntoView({ behavior: 'smooth' });
-  }
-
   document.getElementById('devisFilterStatus').addEventListener('change', renderQuotes);
 
-  let _pendingFiles = [];
-
+  // ── PDF upload ────────────────────────────────────────────────────
   function renderPdfList() {
     const el = document.getElementById('devisPdfList');
     if (!_pendingFiles.length) { el.innerHTML = ''; return; }
-    el.innerHTML = _pendingFiles.map((f, i) => `
-      <div style="display:flex;align-items:center;gap:8px;font-size:.83rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
-        <input type="text" placeholder="Nom du document" value="${esc(f.label||'')}" oninput="_pendingFiles[${i}].label=this.value" style="flex:1;font-size:.82rem;padding:2px 6px;border:1px solid var(--border);border-radius:4px">
-        <label style="display:flex;align-items:center;gap:4px;font-size:.82rem;white-space:nowrap;cursor:pointer">
-          <input type="checkbox" ${f.signed ? 'checked' : ''} onchange="_pendingFiles[${i}].signed=this.checked"> Signé
-        </label>
-        <button type="button" onclick="removePdf(${i})" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1rem;line-height:1" title="Supprimer">×</button>
-      </div>`).join('');
+    el.innerHTML = _pendingFiles.map(function(f, i) {
+      return '<div style="display:flex;align-items:center;gap:8px;font-size:.82rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px">'
+        + '<span style="flex:0 0 auto">📄</span>'
+        + '<a href="' + esc(f.url) + '" target="_blank" style="flex:0 0 auto;font-size:.8rem;color:#3498db;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(f.name) + '</a>'
+        + '<input type="text" placeholder="Nom affiché" value="' + esc(f.label || '') + '" oninput="_pendingFiles[' + i + '].label=this.value" style="flex:1;font-size:.8rem;padding:2px 6px;border:1px solid var(--border);border-radius:4px">'
+        + '<label style="display:flex;align-items:center;gap:4px;font-size:.8rem;white-space:nowrap;cursor:pointer">'
+        + '<input type="checkbox" ' + (f.signed ? 'checked' : '') + ' onchange="_pendingFiles[' + i + '].signed=this.checked"> Signé</label>'
+        + '<button type="button" onclick="removePdf(' + i + ')" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1.1rem;line-height:1;flex-shrink:0" title="Retirer">×</button>'
+        + '</div>';
+    }).join('');
   }
 
-  function removePdf(i) {
-    _pendingFiles.splice(i, 1);
-    renderPdfList();
-  }
+  function removePdf(i) { _pendingFiles.splice(i, 1); renderPdfList(); }
 
   document.getElementById('devisPdfFile').addEventListener('change', async function() {
     const file = this.files[0];
     if (!file) return;
     this.value = '';
     const statusEl = document.getElementById('devisPdfStatus');
-    statusEl.textContent = 'Envoi du PDF en cours…';
+    statusEl.textContent = 'Envoi en cours…';
     statusEl.style.color = 'var(--muted)';
     try {
       const clientId = document.getElementById('devisClientId').value;
-      const pdfUrl = '/api/quotes/pdf' + (clientId ? `?client_id=${encodeURIComponent(clientId)}` : '');
-      const r = await fetch(pdfUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: file,
-      });
+      const pdfUrl = '/api/quotes/pdf' + (clientId ? '?client_id=' + encodeURIComponent(clientId) : '');
+      const r = await fetch(pdfUrl, { method:'POST', headers:{'Content-Type':'application/pdf'}, body: file });
       if (!r.ok) { const d = await r.json(); throw new Error(d.error || 'Erreur upload'); }
-      const { url } = await r.json();
-      _pendingFiles.push({ url, name: file.name, signed: false });
+      const data = await r.json();
+      _pendingFiles.push({ url: data.url, name: file.name, label: '', signed: false });
       renderPdfList();
-      statusEl.textContent = '✓ PDF ajouté. Tu peux en ajouter un autre.';
+      statusEl.textContent = '✓ PDF ajouté.';
       statusEl.style.color = 'var(--success)';
     } catch(e) {
-      statusEl.textContent = '✗ Erreur : ' + e.message;
+      statusEl.textContent = '✗ ' + e.message;
       statusEl.style.color = 'var(--danger)';
     }
   });
 
-  document.getElementById('devisForm').addEventListener('submit', async e => {
+  // ── Form submit ───────────────────────────────────────────────────
+  document.getElementById('devisForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const id = document.getElementById('devisEditId').value;
     const clientId = document.getElementById('devisClientId').value;
@@ -295,24 +351,17 @@
       files: _pendingFiles,
       file_url: _pendingFiles.length ? _pendingFiles[0].url : '',
     };
-    if (!payload.client_id || !payload.title || !payload.company_name) return showAlert('Client, entreprise et titre requis.','error');
-
-    const url = id ? `/api/quotes/${id}` : '/api/quotes';
+    if (!payload.client_id || !payload.title || !payload.company_name) return showModalAlert('Client, entreprise et titre requis.');
+    const url = id ? '/api/quotes/' + id : '/api/quotes';
     const method = id ? 'PUT' : 'POST';
-    const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    if (!r.ok) { const d=await r.json(); return showAlert(d.error||'Erreur','error'); }
-
-    if (!id) {
-      showAlert('Devis créé et envoyé au client. Vous pouvez en ajouter un autre pour ce client.');
-      resetDevisForm(clientId);
-    } else {
-      showAlert('Devis mis à jour.');
-      resetDevisForm();
-    }
+    const r = await fetch(url, { method: method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (!r.ok) { const d = await r.json(); return showModalAlert(d.error || 'Erreur'); }
+    closeDevisModal();
+    showAlert(id ? 'Devis mis à jour.' : 'Devis créé et envoyé au client.');
     await loadQuotes();
   });
 
-  function resetDevisForm(keepClientId = '') {
+  function resetDevisForm(keepClientId) {
     _pendingFiles = [];
     renderPdfList();
     document.getElementById('devisEditId').value = '';
@@ -322,17 +371,18 @@
     document.getElementById('devisFileUrl').value = '';
     document.getElementById('devisPdfStatus').textContent = '';
     document.getElementById('devisPdfFile').value = '';
-    document.getElementById('devisFormTitle').textContent = 'Ajouter un devis';
+    document.getElementById('devisModalTitle').textContent = 'Nouveau devis';
     document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
-    document.getElementById('devisCancelBtn').style.display = 'none';
     document.getElementById('devisClientId').value = keepClientId || '';
     document.getElementById('devisCompanyName').value = '';
   }
 
   function editDevis(id) {
-    const q = _quotes.find(x => x.id === id);
+    const q = _quotes.find(function(x) { return x.id === id; });
     if (!q) return;
-    _pendingFiles = Array.isArray(q.files) && q.files.length ? q.files.map(function(f) { return { url: f.url || '', name: f.name || f.label || 'PDF', label: f.label || '', signed: !!f.signed }; }) : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf', label: '', signed: false }] : []);
+    _pendingFiles = Array.isArray(q.files) && q.files.length
+      ? q.files.map(function(f) { return { url: f.url || '', name: f.name || f.label || 'PDF', label: f.label || '', signed: !!f.signed }; })
+      : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf', label: '', signed: false }] : []);
     renderPdfList();
     document.getElementById('devisEditId').value = id;
     document.getElementById('devisClientId').value = q.client_id;
@@ -342,31 +392,28 @@
     document.getElementById('devisAmount').value = q.amount || '';
     document.getElementById('devisFileUrl').value = q.file_url || '';
     document.getElementById('devisPdfStatus').textContent = '';
-    document.getElementById('devisFormTitle').textContent = 'Modifier le devis';
+    document.getElementById('devisModalTitle').textContent = 'Modifier le devis';
     document.getElementById('devisSubmitBtn').textContent = 'Mettre à jour';
-    document.getElementById('devisCancelBtn').style.display = '';
-    document.getElementById('devisFormCard').scrollIntoView({ behavior:'smooth' });
+    openDevisModal();
   }
 
-  document.getElementById('devisCancelBtn').onclick = resetDevisForm;
-
   async function toggleFileSigned(quoteId, fileIndex, checked) {
-    const q = _quotes.find(x => x.id === quoteId);
+    const q = _quotes.find(function(x) { return x.id === quoteId; });
     if (!q) return;
-    const files = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
+    const files = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url }] : []);
     if (!files[fileIndex]) return;
     files[fileIndex].signed = checked;
-    const r = await fetch(`/api/quotes/${quoteId}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ files })
+    const r = await fetch('/api/quotes/' + quoteId, {
+      method: 'PUT', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ files: files })
     });
-    if (!r.ok) { showAlert('Erreur lors de la mise à jour.', 'error'); return; }
+    if (!r.ok) { showAlert('Erreur.', 'error'); return; }
     await loadQuotes();
   }
 
   async function deleteDevis(id) {
-    if (!confirm('Supprimer ce devis définitivement ?')) return;
-    const r = await fetch(`/api/quotes/${id}`, { method:'DELETE' });
+    if (!confirm('Supprimer ce devis ?')) return;
+    const r = await fetch('/api/quotes/' + id, { method:'DELETE' });
     if (!r.ok) return showAlert('Erreur.','error');
     showAlert('Devis supprimé.');
     await loadQuotes();
