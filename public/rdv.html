@@ -78,7 +78,7 @@
       </form>
       <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
         Un email de confirmation sera envoyé automatiquement au client à la création.<br>
-        Un rappel sera envoyé 24h avant, et un suivi 72h après le rendez-vous.
+        Un rappel sera envoyé 24h avant le rendez-vous.
       </p>
     </div>
 
@@ -240,6 +240,7 @@
           ${visioHref ? `<a href="${esc(visioHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ouvrir visio">Visio</a>` : ''}
           ${canEdit() ? `
             <button class="btn btn-ghost btn-sm" title="Envoyer lien visio" onclick="openVisioModal('${a.id}','${esc(visioLink||'')}')">Envoyer visio</button>
+            <button class="btn btn-success btn-sm" title="Envoyer email de remerciement (dans 15 min)" onclick="sendFollowupMsg('${a.id}')">Merci</button>
             <button class="btn btn-ghost btn-sm" onclick="editRdv('${a.id}')">Modifier</button>
             <button class="btn btn-danger btn-sm" onclick="deleteRdv('${a.id}')">Suppr.</button>
           ` : ''}
@@ -342,6 +343,14 @@
     if (!r.ok) return showAlert('Erreur lors de la suppression.','error');
     showAlert('Rendez-vous supprimé.');
     await loadAppointments();
+  }
+
+  async function sendFollowupMsg(id) {
+    if (!confirm('Envoyer un email de remerciement au client dans 15 minutes ?')) return;
+    var r = await fetch('/api/appointments/' + id + '/send-followup', { method: 'POST' });
+    var d = await r.json();
+    if (!r.ok) return showAlert(d.error || 'Erreur.', 'error');
+    showAlert(d.message || 'Email de remerciement programmé.');
   }
 
   init();

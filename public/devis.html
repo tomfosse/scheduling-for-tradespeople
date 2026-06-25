@@ -242,7 +242,8 @@
     if (!_pendingFiles.length) { el.innerHTML = ''; return; }
     el.innerHTML = _pendingFiles.map((f, i) => `
       <div style="display:flex;align-items:center;gap:8px;font-size:.83rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
-        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
+        <input type="text" placeholder="Nom du document" value="${esc(f.label||'')}" oninput="_pendingFiles[${i}].label=this.value" style="flex:1;font-size:.82rem;padding:2px 6px;border:1px solid var(--border);border-radius:4px">
         <button type="button" onclick="removePdf(${i})" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1rem;line-height:1" title="Supprimer">×</button>
       </div>`).join('');
   }
@@ -329,7 +330,7 @@
   function editDevis(id) {
     const q = _quotes.find(x => x.id === id);
     if (!q) return;
-    _pendingFiles = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf' }] : []);
+    _pendingFiles = Array.isArray(q.files) && q.files.length ? q.files.map(function(f) { return { url: f.url || '', name: f.name || f.label || 'PDF', label: f.label || '' }; }) : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf', label: '' }] : []);
     renderPdfList();
     document.getElementById('devisEditId').value = id;
     document.getElementById('devisClientId').value = q.client_id;

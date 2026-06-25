@@ -191,6 +191,29 @@
       histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucune mission pour ce client.</p>`;
     }
 
+    // Charger les RDV du client
+    const rdvs = await fetch('/api/appointments?clientId=' + id).then(r=>r.json()).catch(()=>[]);
+    var RDV_STATUS_LABELS = { scheduled: 'Planifié', done: 'Effectué', cancelled: 'Annulé' };
+    var RDV_STATUS_COLORS = { scheduled: '#2980b9', done: '#27ae60', cancelled: '#e74c3c' };
+    var rdvPanel = '';
+    if (rdvs.length) {
+      rdvPanel = '<table class="list-table"><thead><tr><th>Date</th><th>Heure</th><th>Statut</th><th>Notes</th></tr></thead><tbody>';
+      for (var ri = 0; ri < rdvs.length; ri++) {
+        var rv = rdvs[ri];
+        var rsc = RDV_STATUS_COLORS[rv.status] || '#999';
+        var rsl = RDV_STATUS_LABELS[rv.status] || rv.status;
+        rdvPanel += '<tr>'
+          + '<td><strong>' + esc(rv.date) + '</strong></td>'
+          + '<td style="color:var(--muted);font-size:.85rem">' + esc(rv.time || '—') + '</td>'
+          + '<td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + rsc + ';margin-right:4px"></span>' + rsl + '</td>'
+          + '<td style="font-size:.85rem;color:var(--muted)">' + esc(rv.notes || '') + '</td>'
+          + '</tr>';
+      }
+      rdvPanel += '</tbody></table>';
+    } else {
+      rdvPanel = '<p style="color:var(--muted);font-size:.9rem">Aucun rendez-vous pour ce client.</p>';
+    }
+
     // Charger les devis du client
     const quotes = await fetch(`/api/quotes?clientId=${id}`).then(r=>r.json()).catch(()=>[]);
     const QSTATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
@@ -230,9 +253,11 @@
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
+        <button class="tab-btn" data-tab="rdv">Rendez-vous (${rdvs.length})</button>
         <button class="tab-btn" data-tab="devis">Devis (${quotes.length})</button>
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
+      <div class="tab-panel" id="fiche-tab-rdv">${rdvPanel}</div>
       <div class="tab-panel" id="fiche-tab-devis">${devisPanel}</div>`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
@@ -283,6 +308,7 @@
   function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
+    document.getElementById('civility').value = 'M.';
     document.getElementById('phonesContainer')._setValues([]);
     document.getElementById('emailsContainer')._setValues([]);
     document.getElementById('formTitle').textContent = 'Ajouter un client';
@@ -296,12 +322,13 @@
     e.preventDefault();
     const id = document.getElementById('editId').value;
     const cl = {
-      id:      id || undefined,
-      name:    document.getElementById('name').value.trim(),
-      address: document.getElementById('address').value.trim(),
-      notes:   document.getElementById('notes').value.trim(),
-      phones:  document.getElementById('phonesContainer')._getValues(),
-      emails:  document.getElementById('emailsContainer')._getValues(),
+      id:       id || undefined,
+      civility: document.getElementById('civility').value,
+      name:     document.getElementById('name').value.trim(),
+      address:  document.getElementById('address').value.trim(),
+      notes:    document.getElementById('notes').value.trim(),
+      phones:   document.getElementById('phonesContainer')._getValues(),
+      emails:   document.getElementById('emailsContainer')._getValues(),
     };
     try {
       await DB.saveClient(cl);

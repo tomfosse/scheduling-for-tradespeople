@@ -136,7 +136,7 @@
     document.getElementById('listContainer').innerHTML = html;
   }
 
-  function openFiche(id) {
+  async function openFiche(id) {
     const co = _companies.find(c => c.id === id);
     if (!co) return;
     const chantiers = _items.filter(i => i.companyId === id);
@@ -180,13 +180,33 @@
       histPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun chantier pour cette société.</p>`;
     }
 
+    // CA par client
+    const caData = await fetch('/api/companies/' + id + '/clients-revenue').then(r=>r.json()).catch(()=>[]);
+    let caPanel = '';
+    if (caData.length) {
+      caPanel = `<table class="list-table"><thead><tr><th>Client</th><th>Chantiers</th><th>CA</th></tr></thead><tbody>`;
+      for (const row of caData) {
+        const rev = row.revenue ? Number(row.revenue).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '—';
+        caPanel += `<tr>
+          <td><strong>${esc(row.client_name)}</strong></td>
+          <td>${row.nb_chantiers}</td>
+          <td style="color:var(--success);font-weight:600">${rev}</td>
+        </tr>`;
+      }
+      caPanel += '</tbody></table>';
+    } else {
+      caPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun chantier pour cette société.</p>`;
+    }
+
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
         <button class="tab-btn" data-tab="historique">Chantiers (${chantiers.length})</button>
+        <button class="tab-btn" data-tab="ca">CA par client</button>
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
-      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>`;
+      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>
+      <div class="tab-panel" id="fiche-tab-ca">${caPanel}</div>`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {

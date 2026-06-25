@@ -390,6 +390,20 @@ app.get('/api/companies', (req, res) => {
   res.json(db.prepare('SELECT * FROM companies ORDER BY name').all().map(serializeCompany));
 });
 
+app.get('/api/companies/:id/clients-revenue', requireAuth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT c.name as client_name, c.id as client_id,
+           COUNT(i.id) as nb_chantiers,
+           COALESCE(c.revenue, 0) as revenue
+    FROM items i
+    JOIN clients c ON c.id = i.client_id
+    WHERE i.company_id = ?
+    GROUP BY c.id, c.name
+    ORDER BY revenue DESC
+  `).all(req.params.id);
+  res.json(rows);
+});
+
 app.post('/api/companies', requireModifier, (req, res) => {
   const { name, address = '', notes = '', website = '', phones = [], emails = [] } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
@@ -2876,17 +2890,7 @@ async function processAppointmentEmails() {
     await sendAppointmentReminder24h(appt, client);
   }
 
-  // Follow-up 72h after
-  const toFollowup = db.prepare(`
-    SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
-    FROM appointments a
-    LEFT JOIN clients c ON c.id = a.client_id
-    WHERE a.date = ? AND a.status = 'scheduled' AND a.followup_72h_sent = 0
-  `).all(threeDaysAgoStr);
-  for (const appt of toFollowup) {
-    const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
-    await sendAppointmentFollowup72h(appt, client);
-  }
+  // Follow-up 72h automatique désactivé — utiliser le bouton manuel dans la page RDV
 }
 
 cron.schedule('0 9 * * *', processAppointmentEmails, { timezone: 'Europe/Paris' });
@@ -3164,6 +3168,49 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
   await sendVisioLinkEmail({ ...appt, visio_link: link }, client);
   writeLog('RDV', `Lien visio envoyé pour RDV ${req.params.id}`, req.session.username);
   res.json({ ok: true });
+});
+
+// ── Email de remerciement manuel ──────────────────────────────────
+
+function buildFollowupEmailBody(appt, client) {
+  const civility = client.civility || 'M.';
+  const name = esc(client.name || '');
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  return `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour votre accueil</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${civility} ${name},<br><br>
+      Nous vous remercions chaleureusement de nous avoir accueillis lors de notre rendez-vous du <strong>${dateFR}</strong>.<br>
+      Nous revenons vers vous très prochainement.
+    </p>
+    <p style="margin:0;font-size:.9rem;color:#8899aa">Cordialement,<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
+}
+
+app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, async (req, res) => {
+  const appt = db.prepare('SELECT a.*, c.name as client_name, c.emails as client_emails, c.civility as client_civility FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE a.id=?').get(req.params.id);
+  if (!appt) return res.status(404).json({ error: 'RDV introuvable.' });
+  const emails = (() => { try { return JSON.parse(appt.client_emails || '[]'); } catch { return []; } })();
+  if (!emails.length) return res.status(400).json({ error: 'Aucun email pour ce client.' });
+  const client = { name: appt.client_name, civility: appt.client_civility };
+  const subject = 'Merci pour votre accueil — Assist Renov';
+  const body = buildFollowupEmailBody(appt, client);
+  const { html, attachments } = buildEmailBase({
+    title: 'Merci pour votre accueil',
+    preheader: 'Merci de nous avoir accueillis. Nous revenons vers vous très prochainement.',
+    accentColor: '#1a6b3c',
+    bodyHtml: body,
+  });
+  const fromEmail = process.env.SMTP_USER || '';
+  setTimeout(async () => {
+    try {
+      const transport = getMailTransport();
+      if (!transport) return;
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
+      writeLog('RDV', `Email suivi envoyé à ${appt.client_name}`);
+    } catch(e) { writeLog('RDV-ERREUR', e.message); }
+  }, 15 * 60 * 1000);
+  res.json({ ok: true, message: 'Email de remerciement programmé dans 15 minutes.' });
 });
 
 // ── Google OAuth ──────────────────────────────────────────────────
@@ -3550,7 +3597,7 @@ function buildCard(q) {
   if (fileList.length) {
     var links = '';
     for (var i = 0; i < fileList.length; i++) {
-      var label = fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF';
+      var label = fileList[i].label || (fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF');
       links += '<a class="pdf-btn" href="' + esc(fileList[i].url||'') + '" target="_blank">' + label + '<\/a>';
     }
     pdfHtml = '<div class="devis-separator"><\/div><div class="devis-body" style="padding-top:0"><div class="pdf-list">' + links + '<\/div><\/div>';
