@@ -2553,10 +2553,10 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
               <td style="background:#f8f9fb;border-top:1px solid #e8ecf0;padding:20px 40px">
                 <table cellpadding="0" cellspacing="0" role="presentation">
                   <tr>
-                    <td style="padding-right:16px;vertical-align:top;border-right:3px solid ${accentColor};padding-right:16px">
-                      <div style="font-size:.8rem;font-weight:700;color:${accentColor};letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Assist Renov</div>
+                    <td style="padding-right:16px;vertical-align:middle;border-right:3px solid #1a6b3c">
+                      <div style="font-size:.8rem;font-weight:700;color:#1a6b3c;letter-spacing:.08em;text-transform:uppercase">Assist Renov</div>
                     </td>
-                    <td style="padding-left:16px;font-size:.82rem;color:#556;line-height:1.7">
+                    <td style="padding-left:16px;font-size:.82rem;color:#556;line-height:1.7;vertical-align:middle">
                       <a href="tel:${c.phone}" style="color:#1a6b3c;text-decoration:none;font-weight:600">${c.phone}</a> &nbsp;·&nbsp;
                       <a href="mailto:${c.email}" style="color:#1a6b3c;text-decoration:none">${c.email}</a><br>
                       ${c.address}<br>
@@ -3032,7 +3032,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   // Relance
   return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Avez-vous consulté notre devis ?</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Relance ${weekNum}/4 — ${esc(quote.title)}</p>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
 
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
       Bonjour ${firstName},<br>
