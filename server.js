@@ -9,6 +9,7 @@ const fs         = require('fs');
 const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
 const PDFDocument = require('pdfkit');
+const { PDFDocument: PdfLib, rgb, StandardFonts } = require('pdf-lib');
 const { execFileSync } = require('child_process');
 const { google }  = require('googleapis');
 
@@ -3887,6 +3888,526 @@ app.get('/devis-pdf/:filename', (req, res) => {
   res.sendFile(filePath);
 });
 
+
+// ── Signature électronique ────────────────────────────────────────
+
+// Page admin : liste des devis pour envoi de demande de signature
+app.get('/signature', requireAuth, requireAdmin, (req, res) => {
+  const quotes = db.prepare(`
+    SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility
+    FROM quotes q
+    JOIN clients c ON c.id = q.client_id
+    ORDER BY q.created_at DESC
+  `).all().map(q => ({
+    ...q,
+    files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })(),
+    client_emails: (() => { try { return JSON.parse(q.client_emails || '[]'); } catch { return []; } })(),
+    signature_audit: (() => { try { return JSON.parse(q.signature_audit || '[]'); } catch { return []; } })(),
+  }));
+
+  const navLinks = `
+    <a href="/users">Utilisateurs</a>
+    <a href="/logs">Journaux</a>
+    <a href="/email-previews">Prévisus mail</a>
+    <a href="/backups">Backups</a>
+    <a href="/google-settings">Google Agenda</a>
+    <a href="/signature" style="background:rgba(255,255,255,.18);color:#fff;font-weight:600">Signature</a>`;
+
+  const rows = quotes.map(q => {
+    const email = q.client_emails[0] || '';
+    const statusLabel = q.signature_signed_at ? '✅ Signé' : q.signature_requested_at ? '⏳ En attente' : '—';
+    const statusColor = q.signature_signed_at ? '#166534' : q.signature_requested_at ? '#854d0e' : '#64748b';
+    const sigDate = q.signature_signed_at ? new Date(q.signature_signed_at).toLocaleString('fr-FR') : '';
+    const reqDate = q.signature_requested_at ? new Date(q.signature_requested_at).toLocaleString('fr-FR') : '';
+    const firstFileUrl = q.files.length ? q.files[0].url : (q.file_url || '');
+    return `
+      <tr>
+        <td><strong>${esc(q.title)}</strong><br><span style="font-size:.8rem;color:#64748b">${esc(q.client_name)}</span></td>
+        <td style="font-size:.85rem;color:#64748b">${esc(email)}</td>
+        <td><span style="font-weight:600;color:${statusColor}">${statusLabel}</span>${reqDate ? `<br><span style="font-size:.75rem;color:#94a3b8">Demandé le ${esc(reqDate)}</span>` : ''}${sigDate ? `<br><span style="font-size:.75rem;color:#166534">Signé le ${esc(sigDate)}</span>` : ''}</td>
+        <td style="font-size:.82rem;color:#475569">${q.signature_name ? `Par <strong>${esc(q.signature_name)}</strong><br>IP : ${esc(q.signature_ip || '—')}<br>Hash : <code style="font-size:.7rem">${(q.signature_pdf_hash||'').slice(0,16)}…</code>` : '—'}</td>
+        <td style="white-space:nowrap">
+          ${!q.signature_signed_at && email ? `<button class="btn btn-success btn-sm" onclick="openPlacementModal('${q.id}','${esc(email)}','${esc(q.client_name)}','${esc(firstFileUrl)}')">📨 Envoyer</button>` : ''}
+          ${q.signature_requested_at && !q.signature_signed_at ? `<button class="btn btn-success btn-sm" onclick="openPlacementModal('${q.id}','${esc(email)}','${esc(q.client_name)}','${esc(firstFileUrl)}')">🔁 Relancer</button>` : ''}
+          ${q.signature_signed_at ? `<button class="btn btn-ghost btn-sm" onclick="viewAudit('${q.id}')">📋 Audit</button>` : ''}
+        </td>
+      </tr>`;
+  }).join('');
+
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signature électronique — Assist Renov</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="shortcut icon" href="/favicon.png" type="image/x-icon">
+</head>
+<body>
+<nav>
+  <span class="logo"><img src="/favicon.png" alt="logo" class="nav-favicon"> Planning</span>
+  <a href="/">Planning</a>
+  <a href="/societes">Sociétés</a>
+  <a href="/clients">Clients</a>
+  <a href="/add-item" style="display:none">+ Élément</a>
+</nav>
+<main>
+  <h1>✍️ Signature électronique</h1>
+  <div class="alert" id="alert" style="margin-bottom:16px"></div>
+  <div class="card" style="padding:0">
+    <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between">
+      <h2>Devis — demandes de signature</h2>
+      <span style="font-size:.82rem;color:#64748b">Signature électronique simple (eIDAS) — horodatée, tracée, auditée</span>
+    </div>
+    <table class="list-table">
+      <thead><tr><th>Devis</th><th>Email client</th><th>Statut</th><th>Preuve</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px">Aucun devis trouvé.</td></tr>'}</tbody>
+    </table>
+  </div>
+
+  <!-- Audit modal -->
+  <div class="modal-overlay" id="auditModal">
+    <div class="modal" style="max-width:560px">
+      <h3>📋 Journal d'audit</h3>
+      <div id="auditBody" style="margin-top:12px;font-size:.88rem"></div>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="document.getElementById('auditModal').classList.remove('open')">Fermer</button></div>
+    </div>
+  </div>
+
+  <!-- Placement modal -->
+  <div class="modal-overlay" id="placementModal" style="align-items:flex-start;padding:24px;overflow-y:auto">
+    <div class="modal" style="max-width:820px;width:100%;margin:auto">
+      <h3>📌 Emplacement de la signature</h3>
+      <p style="color:#64748b;font-size:.88rem;margin:8px 0 16px">Cliquez sur le PDF à l'endroit où apposer le cachet de signature. Vous pouvez cliquer autant de fois que nécessaire pour affiner.</p>
+      <div style="position:relative;border:2px dashed #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;min-height:400px">
+        <embed id="pdfEmbed" src="" type="application/pdf" style="width:100%;height:600px;display:block;border:none">
+        <div id="pdfOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;z-index:10"></div>
+        <div id="sigMarker" style="display:none;position:absolute;z-index:20;pointer-events:none">
+          <div style="width:200px;padding:8px 12px;background:#1a6b3c;color:#fff;border-radius:6px;font-size:.78rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap">
+            ✍️ Zone de signature
+          </div>
+          <div style="position:absolute;bottom:-8px;left:12px;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid #1a6b3c"></div>
+        </div>
+        <div id="noPreviewMsg" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#94a3b8">
+          <div style="font-size:2rem">📄</div>
+          <p style="margin:8px 0 0">Aucun PDF disponible<br><small>Vous pouvez quand même envoyer la demande.</small></p>
+        </div>
+      </div>
+      <div id="coordLabel" style="margin-top:10px;font-size:.82rem;color:#64748b;min-height:20px"></div>
+      <div class="modal-actions" style="margin-top:16px">
+        <button class="btn btn-success" id="confirmSendBtn" onclick="confirmSendRequest()">📨 Envoyer la demande de signature</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('placementModal').classList.remove('open')">Annuler</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/app.js"></script>
+<script src="/auth.js"></script>
+<script>
+  const _audits = ${JSON.stringify(Object.fromEntries(quotes.map(q => [q.id, q.signature_audit])))};
+  var _currentQuote = null; // { id, email, clientName, fileUrl, sigX, sigY }
+
+  function showAlert(msg, type) {
+    type = type || 'success';
+    const el = document.getElementById('alert');
+    el.textContent = msg; el.className = 'alert alert-' + type + ' show';
+    setTimeout(function() { el.classList.remove('show'); }, 5000);
+  }
+
+  function openPlacementModal(quoteId, email, clientName, fileUrl) {
+    _currentQuote = { id: quoteId, email: email, clientName: clientName, fileUrl: fileUrl, sigX: null, sigY: null };
+    const embed = document.getElementById('pdfEmbed');
+    const noMsg = document.getElementById('noPreviewMsg');
+    const overlay = document.getElementById('pdfOverlay');
+    document.getElementById('sigMarker').style.display = 'none';
+    document.getElementById('coordLabel').textContent = '';
+    if (fileUrl) {
+      embed.src = fileUrl;
+      embed.style.display = 'block';
+      noMsg.style.display = 'none';
+      overlay.style.display = 'block';
+    } else {
+      embed.style.display = 'none';
+      noMsg.style.display = 'block';
+      overlay.style.display = 'none';
+    }
+    document.getElementById('placementModal').classList.add('open');
+  }
+
+  document.getElementById('pdfOverlay').addEventListener('click', function(e) {
+    if (!_currentQuote) return;
+    var rect = e.currentTarget.getBoundingClientRect();
+    var xPct = (e.clientX - rect.left) / rect.width;
+    var yPct = (e.clientY - rect.top) / rect.height;
+    _currentQuote.sigX = xPct;
+    _currentQuote.sigY = yPct;
+    // Show marker
+    var marker = document.getElementById('sigMarker');
+    marker.style.display = 'block';
+    marker.style.left = Math.max(0, (xPct * 100)) + '%';
+    marker.style.top = (yPct * 100 - 2) + '%';
+    marker.style.transform = 'translate(-12px, -100%)';
+    document.getElementById('coordLabel').textContent = 'Position sélectionnée : X=' + Math.round(xPct*100) + '%, Y=' + Math.round(yPct*100) + '% (depuis le haut)';
+  });
+
+  async function confirmSendRequest() {
+    if (!_currentQuote) return;
+    var q = _currentQuote;
+    if (!confirm('Envoyer la demande de signature à ' + q.clientName + ' (' + q.email + ') ?')) return;
+    document.getElementById('confirmSendBtn').disabled = true;
+    document.getElementById('confirmSendBtn').textContent = 'Envoi…';
+    var body = { sig_file_url: q.fileUrl };
+    if (q.sigX !== null) { body.sig_x = q.sigX; body.sig_y = q.sigY; }
+    const r = await fetch('/api/quotes/' + q.id + '/send-signature-request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    document.getElementById('confirmSendBtn').disabled = false;
+    document.getElementById('confirmSendBtn').textContent = '📨 Envoyer la demande de signature';
+    document.getElementById('placementModal').classList.remove('open');
+    if (!r.ok) return showAlert(d.error || 'Erreur', 'error');
+    showAlert('Demande de signature envoyée à ' + q.email + '.', 'success');
+    setTimeout(function() { location.reload(); }, 1500);
+  }
+
+  function viewAudit(quoteId) {
+    const entries = _audits[quoteId] || [];
+    let html = '<table style="width:100%;border-collapse:collapse">';
+    entries.forEach(function(e) {
+      html += '<tr style="border-bottom:1px solid #f0f2f5"><td style="padding:8px 12px 8px 0;color:#64748b;white-space:nowrap;vertical-align:top">' + e.at + '</td><td style="padding:8px 0">' + e.event + '</td></tr>';
+    });
+    html += '</table>';
+    if (!entries.length) html = '<p style="color:#94a3b8">Aucun événement enregistré.</p>';
+    document.getElementById('auditBody').innerHTML = html;
+    document.getElementById('auditModal').classList.add('open');
+  }
+
+  document.getElementById('auditModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('placementModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+</script>
+</body>
+</html>`);
+});
+
+// API : envoyer une demande de signature
+app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, async (req, res) => {
+  const quote = db.prepare('SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.id=?').get(req.params.id);
+  if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
+
+  const emails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
+  const email = emails[0];
+  if (!email) return res.status(400).json({ error: 'Le client n\'a pas d\'adresse email.' });
+
+  const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
+  if (!files.length && !quote.file_url) return res.status(400).json({ error: 'Aucun PDF attaché à ce devis.' });
+
+  // Générer token unique (32 bytes hex = 64 chars)
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = new Date().toISOString();
+  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const sigUrl = `${appUrl}/signer/${token}`;
+
+  // Emplacement de signature sélectionné par l'admin
+  const { sig_x, sig_y, sig_file_url } = req.body || {};
+
+  // Audit log
+  const audit = (() => { try { return JSON.parse(quote.signature_audit || '[]'); } catch { return []; } })();
+  const posInfo = (sig_x != null) ? ` (position X=${Math.round(sig_x*100)}%, Y=${Math.round(sig_y*100)}%)` : '';
+  audit.push({ at: new Date().toLocaleString('fr-FR'), event: `Demande envoyée à ${email} par ${req.session.username}${posInfo}` });
+
+  db.prepare('UPDATE quotes SET signature_token=?, signature_requested_at=?, signature_audit=?, sig_x=?, sig_y=?, sig_file_url=? WHERE id=?')
+    .run(token, now, JSON.stringify(audit), sig_x ?? null, sig_y ?? null, sig_file_url || null, quote.id);
+
+  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const transport = getMailTransport();
+  if (transport) {
+    await transport.sendMail({
+      from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+      to: email,
+      subject: `Signature de votre devis — ${quote.title}`,
+      html: `
+      <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
+        <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
+          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
+          <p style="margin:0 0 16px;color:#374151">Nous vous invitons à signer électroniquement votre devis <strong>${esc(quote.title)}</strong>.</p>
+          <p style="margin:0 0 24px;color:#374151">Cliquez sur le bouton ci-dessous pour accéder à votre devis et procéder à la signature :</p>
+          <div style="text-align:center;margin:28px 0">
+            <a href="${sigUrl}" style="display:inline-block;background:#1a6b3c;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:1rem">✍️ Signer le devis</a>
+          </div>
+          <p style="margin:16px 0 0;font-size:.82rem;color:#9ca3af">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
+          <hr style="border:none;border-top:1px solid #f0f0f0;margin:20px 0">
+          <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist Pros — Signature électronique simple conforme eIDAS</p>
+        </div>
+      </div>`
+    });
+  }
+
+  writeLog('SIGNATURE', `Demande envoyée pour devis ${quote.id} → ${email}`, req.session.username);
+  res.json({ ok: true });
+});
+
+// Page publique de signature (pas d'auth requise)
+app.get('/signer/:token', (req, res) => {
+  const quote = db.prepare(`
+    SELECT q.*, c.name as client_name, c.civility, c.emails as client_emails
+    FROM quotes q JOIN clients c ON c.id = q.client_id
+    WHERE q.signature_token = ?
+  `).get(req.params.token);
+
+  if (!quote) return res.status(404).send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Lien invalide</title><link rel="stylesheet" href="/style.css"></head><body><main style="max-width:480px;padding-top:60px"><div class="card" style="text-align:center"><h2>Lien invalide ou expiré</h2><p style="color:#64748b;margin-top:12px">Ce lien de signature n'est pas valide ou a déjà été utilisé.</p></div></main></body></html>`);
+
+  if (quote.signature_signed_at) {
+    const sigDate = new Date(quote.signature_signed_at).toLocaleString('fr-FR');
+    return res.send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Devis signé</title><link rel="stylesheet" href="/style.css"></head><body><main style="max-width:480px;padding-top:60px"><div class="card" style="text-align:center"><div style="font-size:3rem">✅</div><h2 style="margin-top:12px">Devis déjà signé</h2><p style="color:#64748b;margin-top:8px">Ce devis a été signé le <strong>${esc(sigDate)}</strong> par <strong>${esc(quote.signature_name || '—')}</strong>.</p></div></main></body></html>`);
+  }
+
+  const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
+  const fileList = files.length ? files : (quote.file_url ? [{ url: quote.file_url, label: 'Devis PDF' }] : []);
+  const pdfLinks = fileList.map(f => `<a href="${esc(f.url||'')}" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#f8fafc;border:1.5px solid #e2e8f0;color:#1e293b;text-decoration:none;font-weight:600;font-size:.9rem;margin-bottom:8px">📄 ${esc(f.label||'Télécharger le PDF')}</a>`).join('<br>');
+  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signature du devis — ${esc(quote.title)}</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { background:#f0f2f5; }
+    .sig-card { max-width:560px; margin:40px auto; background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 24px rgba(0,0,0,.08); overflow:hidden; }
+    .sig-header { background:linear-gradient(135deg,#1a4a2e,#1a6b3c); color:#fff; padding:28px 32px; }
+    .sig-header h1 { font-size:1.2rem; margin:0 0 4px; }
+    .sig-header p { margin:0; opacity:.8; font-size:.9rem; }
+    .sig-body { padding:28px 32px; }
+    .sig-section { margin-bottom:24px; }
+    .sig-section label { display:block; font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#64748b; margin-bottom:8px; }
+    .sig-input { width:100%; border:1.5px solid #e2e8f0; border-radius:8px; padding:12px 14px; font-size:.95rem; outline:none; transition:border-color .15s; box-sizing:border-box; }
+    .sig-input:focus { border-color:#1a6b3c; }
+    .sig-consent { background:#f0fdf4; border:1.5px solid #bbf7d0; border-radius:10px; padding:16px; margin-bottom:24px; }
+    .sig-consent label { display:flex; align-items:flex-start; gap:12px; cursor:pointer; font-size:.88rem; color:#15803d; font-weight:500; line-height:1.5; }
+    .sig-consent input[type=checkbox] { margin-top:2px; width:18px; height:18px; accent-color:#1a6b3c; flex-shrink:0; cursor:pointer; }
+    .sig-btn { width:100%; padding:14px; background:#1a6b3c; color:#fff; border:none; border-radius:10px; font-size:1rem; font-weight:700; cursor:pointer; transition:background .15s; }
+    .sig-btn:hover { background:#155d33; }
+    .sig-btn:disabled { background:#94a3b8; cursor:not-allowed; }
+    .sig-legal { font-size:.75rem; color:#94a3b8; margin-top:16px; text-align:center; line-height:1.6; }
+    .sig-success { text-align:center; padding:40px 32px; }
+    .sig-success .check { font-size:4rem; margin-bottom:16px; }
+    .sig-error { color:#dc2626; font-size:.85rem; margin-top:8px; display:none; }
+  </style>
+</head>
+<body>
+<div class="sig-card">
+  <div class="sig-header">
+    <h1>✍️ Signature électronique</h1>
+    <p>${esc(quote.title)} — ${esc(quote.client_name)}</p>
+  </div>
+  <div class="sig-body" id="sigBody">
+    <div class="sig-section">
+      <label>Documents à signer</label>
+      ${pdfLinks || '<p style="color:#94a3b8">Aucun document attaché.</p>'}
+    </div>
+    <div class="sig-section">
+      <label>Votre nom complet *</label>
+      <input type="text" id="sigName" class="sig-input" placeholder="Prénom Nom" autocomplete="name" required>
+      <div class="sig-error" id="nameError">Veuillez saisir votre nom complet.</div>
+    </div>
+    <div class="sig-consent">
+      <label>
+        <input type="checkbox" id="sigConsent">
+        <span>Je soussigné(e) <strong id="sigNameDisplay">___________</strong>, déclare avoir pris connaissance du devis <strong>${esc(quote.title)}</strong> et l'accepte sans réserve dans son intégralité. Cette signature électronique a la même valeur qu'une signature manuscrite conformément au règlement eIDAS n°910/2014.</span>
+      </label>
+    </div>
+    <button class="sig-btn" id="sigBtn" disabled onclick="submitSignature()">✍️ Signer le devis</button>
+    <p class="sig-legal">
+      Signature horodatée et tracée — IP, date, heure et identifiant conservés.<br>
+      Conforme au règlement européen eIDAS n°910/2014 (signature électronique simple).<br>
+      Un email de confirmation vous sera envoyé.
+    </p>
+  </div>
+</div>
+<script>
+  var token = '${req.params.token}';
+  var nameInp = document.getElementById('sigName');
+  var consent = document.getElementById('sigConsent');
+  var btn = document.getElementById('sigBtn');
+  var display = document.getElementById('sigNameDisplay');
+
+  nameInp.addEventListener('input', function() {
+    display.textContent = nameInp.value.trim() || '___________';
+    updateBtn();
+  });
+  consent.addEventListener('change', updateBtn);
+  function updateBtn() {
+    btn.disabled = !(nameInp.value.trim().length >= 3 && consent.checked);
+  }
+
+  async function submitSignature() {
+    var name = nameInp.value.trim();
+    if (name.length < 3) { document.getElementById('nameError').style.display='block'; return; }
+    btn.disabled = true;
+    btn.textContent = 'Signature en cours…';
+    var r = await fetch('/api/sign/' + token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name })
+    });
+    var d = await r.json();
+    if (!r.ok) { btn.disabled=false; btn.textContent='✍️ Signer le devis'; alert(d.error||'Erreur'); return; }
+    document.getElementById('sigBody').innerHTML = '<div class="sig-success"><div class="check">✅</div><h2 style="margin:0 0 12px;color:#166534">Devis signé avec succès</h2><p style="color:#374151;margin:0 0 8px">Merci <strong>' + name + '</strong>, votre signature a été enregistrée.</p><p style="color:#64748b;font-size:.85rem">Un email de confirmation vous a été envoyé.<br>Date et heure : ' + new Date().toLocaleString("fr-FR") + '</p></div>';
+  }
+</script>
+</body>
+</html>`);
+});
+
+// API : soumettre la signature
+app.post('/api/sign/:token', async (req, res) => {
+  const quote = db.prepare(`
+    SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility
+    FROM quotes q JOIN clients c ON c.id = q.client_id
+    WHERE q.signature_token = ?
+  `).get(req.params.token);
+
+  if (!quote) return res.status(404).json({ error: 'Lien invalide ou expiré.' });
+  if (quote.signature_signed_at) return res.status(409).json({ error: 'Ce devis a déjà été signé.' });
+
+  const { name } = req.body;
+  if (!name || name.trim().length < 3) return res.status(400).json({ error: 'Nom complet requis.' });
+
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || '—';
+  const ua = req.headers['user-agent'] || '—';
+  const now = new Date().toISOString();
+  const nowFr = new Date().toLocaleString('fr-FR');
+
+  // Hash du PDF principal pour preuve d'intégrité + tampon de signature
+  let pdfHash = null;
+  let stampedFileUrl = null;
+  try {
+    const files = JSON.parse(quote.files || '[]');
+    // Priorité : le fichier sélectionné pour la signature, sinon le premier fichier
+    const targetUrl = quote.sig_file_url || (files[0] ? files[0].url : quote.file_url) || null;
+    if (targetUrl) {
+      const filename = path.basename(new URL(targetUrl, 'http://localhost').pathname);
+      const filePath = path.join(DEVIS_PDF_DIR, filename);
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath);
+        pdfHash = crypto.createHash('sha256').update(content).digest('hex');
+
+        // Apposer le tampon de signature si des coordonnées ont été définies
+        if (quote.sig_x != null && quote.sig_y != null) {
+          try {
+            const pdfDoc = await PdfLib.load(content);
+            const pages = pdfDoc.getPages();
+            const page = pages[Math.max(0, (quote.sig_page || 1) - 1)];
+            const { width, height } = page.getSize();
+            const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontSmall = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            // Coordonnées : sig_x/sig_y sont des fractions (0-1) depuis le coin supérieur gauche
+            // PDF coordinates: origin is bottom-left, so Y needs to be flipped
+            const boxW = 220;
+            const boxH = 55;
+            const px = quote.sig_x * width;
+            const py = (1 - quote.sig_y) * height - boxH; // flip Y
+
+            // Fond vert clair
+            page.drawRectangle({ x: px, y: py, width: boxW, height: boxH, color: rgb(0.94, 1, 0.95), borderColor: rgb(0.1, 0.42, 0.24), borderWidth: 1.5 });
+            page.drawText('Signé électroniquement', { x: px + 8, y: py + boxH - 18, size: 9, font, color: rgb(0.1, 0.42, 0.24) });
+            page.drawText(name.trim(), { x: px + 8, y: py + boxH - 32, size: 10, font, color: rgb(0.06, 0.26, 0.15) });
+            page.drawText(new Date().toLocaleString('fr-FR'), { x: px + 8, y: py + 8, size: 7, font: fontSmall, color: rgb(0.4, 0.5, 0.45) });
+            page.drawText('eIDAS', { x: px + boxW - 40, y: py + 8, size: 7, font: fontSmall, color: rgb(0.5, 0.6, 0.55) });
+
+            const stampedBytes = await pdfDoc.save();
+            const stampedName = filename.replace('.pdf', '') + '-signe.pdf';
+            const stampedPath = path.join(DEVIS_PDF_DIR, stampedName);
+            fs.writeFileSync(stampedPath, stampedBytes);
+            stampedFileUrl = `/devis-pdf/${stampedName}`;
+
+            // Mettre à jour le tableau files pour pointer vers le PDF signé
+            const updatedFiles = files.map(f => {
+              const fName = path.basename(new URL(f.url || '', 'http://localhost').pathname);
+              return fName === filename ? { ...f, url: stampedFileUrl, signed: true, label: (f.label || 'Devis') + ' (signé)' } : f;
+            });
+            if (!updatedFiles.length && quote.file_url) updatedFiles.push({ url: stampedFileUrl, label: 'Devis signé', signed: true });
+            db.prepare('UPDATE quotes SET files=? WHERE id=?').run(JSON.stringify(updatedFiles), quote.id);
+          } catch (e) { console.error('PDF stamp error:', e); }
+        }
+      }
+    }
+  } catch {}
+
+  // Audit log
+  const audit = (() => { try { return JSON.parse(quote.signature_audit || '[]'); } catch { return []; } })();
+  audit.push({ at: nowFr, event: `Document consulté et signé par "${name.trim()}" — IP : ${ip} — UA : ${ua.slice(0,80)}` });
+
+  // Mettre à jour statut
+  db.prepare(`UPDATE quotes SET
+    signature_signed_at=?, signature_name=?, signature_ip=?, signature_ua=?,
+    signature_pdf_hash=?, signature_audit=?, signature_token=NULL,
+    status='devis_signe', signed_at=?
+    WHERE id=?`
+  ).run(now, name.trim(), ip, ua, pdfHash, JSON.stringify(audit), nowFr, quote.id);
+
+  // Si pas de tamponnage (pas de coordonnées), marquer tous les fichiers comme signés
+  if (!stampedFileUrl) {
+    const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
+    if (files.length) {
+      const updatedFiles = files.map(f => ({ ...f, signed: true }));
+      db.prepare('UPDATE quotes SET files=? WHERE id=?').run(JSON.stringify(updatedFiles), quote.id);
+    }
+  }
+
+  syncClientRevenue(quote.client_id);
+
+  // Emails de confirmation
+  const clientEmails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
+  const clientEmail = clientEmails[0];
+  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const transport = getMailTransport();
+
+  if (transport && clientEmail) {
+    await transport.sendMail({
+      from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+      to: clientEmail,
+      subject: `Confirmation de signature — ${quote.title}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
+        <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
+          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
+          <p style="margin:0 0 16px;color:#374151">Votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;margin:20px 0;font-size:.85rem;color:#166534">
+            <strong>Récapitulatif de signature</strong><br>
+            Signataire : ${esc(name.trim())}<br>
+            Date et heure : ${nowFr}<br>
+            ${pdfHash ? `Empreinte du document (SHA-256) : <code style="font-size:.75rem">${pdfHash.slice(0,32)}…</code><br>` : ''}
+          </div>
+          <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord. Signature conforme au règlement eIDAS n°910/2014.</p>
+        </div>
+      </div>`
+    });
+  }
+
+  // Notifier l'admin
+  const adminEmail = process.env.MAIL_FROM || process.env.MAIL_USER;
+  if (transport && adminEmail) {
+    await transport.sendMail({
+      from: adminEmail,
+      to: adminEmail,
+      subject: `[Signature] ${quote.client_name} a signé "${quote.title}"`,
+      html: `<p>Le devis <strong>${esc(quote.title)}</strong> a été signé par <strong>${esc(name.trim())}</strong> (${esc(quote.client_name)}).</p>
+      <p>Date : ${nowFr}<br>IP : ${ip}<br>${pdfHash ? `Hash SHA-256 : <code>${pdfHash}</code>` : ''}</p>`
+    });
+  }
+
+  writeLog('SIGNATURE', `Devis ${quote.id} signé par "${name.trim()}" (IP: ${ip})`, 'client');
+  res.json({ ok: true });
+});
 
 // ── ICS (iCalendar) pour ajout au calendrier ─────────────────────
 

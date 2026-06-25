@@ -99,6 +99,20 @@ try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").
 try { db.prepare("ALTER TABLE quotes ADD COLUMN files TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE quotes ADD COLUMN company_name TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE quotes ADD COLUMN downloaded_at TEXT DEFAULT NULL").run(); } catch {}
+// ── Migrations quotes (signature électronique) ────────────────────
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_token TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_requested_at TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_signed_at TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_name TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_ip TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_ua TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_pdf_hash TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN signature_audit TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+// ── Migrations quotes (emplacement signature PDF) ─────────────────
+try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_file_url TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_x REAL DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_y REAL DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_page INTEGER DEFAULT NULL").run(); } catch {}
 
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
