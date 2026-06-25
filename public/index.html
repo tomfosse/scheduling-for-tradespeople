@@ -269,6 +269,20 @@
       if (activeCompanyIds.size > 0) rows = rows.filter(r => activeCompanyIds.has(r.id));
     }
 
+    // Filtre artisan : ne montrer que les clients liés à la société de l'artisan
+    const isArtisan = window._userRole === 'artisan' && window._artisanCompanyId;
+    let artisanAllowedClientIds = null;
+    if (isArtisan) {
+      artisanAllowedClientIds = new Set(
+        _items
+          .filter(it => it.companyId === window._artisanCompanyId)
+          .map(it => it.clientId)
+      );
+      if (_viewByClient) {
+        rows = rows.filter(r => artisanAllowedClientIds.has(r.id));
+      }
+    }
+
     if (!rows.length) {
       const noun = _viewByClient ? 'client' : 'société';
       const href = _viewByClient ? '/clients' : '/societes';
@@ -284,7 +298,8 @@
           const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
           const matchRow = _viewByClient ? it.clientId === row.id : it.companyId === row.id;
           const matchFilter = !_filteredClientId || it.clientId === _filteredClientId;
-          return matchRow && matchFilter && it.start <= lastDay && effEnd >= firstDay;
+          const matchArtisan = !isArtisan || !artisanAllowedClientIds || artisanAllowedClientIds.has(it.clientId);
+          return matchRow && matchFilter && matchArtisan && it.start <= lastDay && effEnd >= firstDay;
         })
         .map(it => {
           const hasExt = it.extension_end && it.extension_end > it.end;
