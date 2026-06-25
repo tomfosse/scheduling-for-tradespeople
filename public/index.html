@@ -795,7 +795,7 @@
     }
   });
 
-  // Masquer le bouton d'ajout pour les lecteurs (auth.js peut ne pas avoir encore défini le rôle)
+  // Masquer le bouton d'ajout pour les lecteurs ; forcer la vue par client pour les artisans
   setTimeout(() => {
     if (window._userRole === 'viewer' || window._userRole === 'artisan') {
       const btn = document.getElementById('addItemBtn');
@@ -803,6 +803,14 @@
       document.getElementById('modalExtend').style.display = 'none';
     } else {
       document.getElementById('modalExtend').style.display = '';
+    }
+    if (window._userRole === 'artisan') {
+      _viewByClient = true;
+      const toggleBtn = document.getElementById('toggleViewBtn');
+      toggleBtn.textContent = 'Vue par société';
+      toggleBtn.style.display = 'none';
+      renderHeader();
+      renderBody();
     }
   }, 150);
 
