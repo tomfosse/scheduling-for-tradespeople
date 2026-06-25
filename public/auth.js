@@ -3,16 +3,22 @@
   const r = await fetch('/api/me');
   if (r.status === 503) { location.replace('/maintenance'); return; }
   if (!r.ok) { location.replace('/login'); return; }
-  const { username, isAdmin, role } = await r.json();
+  const { username, isAdmin, role, company_id } = await r.json();
 
-  window._userRole = role || (isAdmin ? 'admin' : 'modifier');
+  window._userRole         = role || (isAdmin ? 'admin' : 'modifier');
+  window._artisanCompanyId = company_id || null;
 
-  // Rediriger les lecteurs et planneurs hors des pages non autorisées
+  // Rediriger les lecteurs, artisans et planneurs hors des pages non autorisées
   const VIEWER_ALLOWED   = ['', 'index.html'];
+  const ARTISAN_ALLOWED  = ['', 'index.html'];
   const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item', 'interactions'];
   if (window._userRole === 'viewer') {
     const page = location.pathname.replace(/^\//, '') || 'index.html';
     if (!VIEWER_ALLOWED.includes(page)) { location.replace('/'); return; }
+  }
+  if (window._userRole === 'artisan') {
+    const page = location.pathname.replace(/^\//, '') || 'index.html';
+    if (!ARTISAN_ALLOWED.includes(page)) { location.replace('/'); return; }
   }
   if (window._userRole === 'planneur') {
     const page = location.pathname.replace(/^\//, '') || 'index.html';
@@ -32,10 +38,11 @@
     nav.appendChild(burger);
 
     const isViewer   = window._userRole === 'viewer';
+    const isArtisan  = window._userRole === 'artisan';
     const isPlanneur = window._userRole === 'planneur';
 
     // Masquer les liens non autorisés
-    // Ajouter le lien Interactions (visible par tous sauf viewers)
+    // Ajouter le lien Interactions (visible par tous sauf viewers et artisans)
     const linkInteractions = document.createElement('a');
     linkInteractions.href = '/interactions';
     linkInteractions.textContent = 'Interactions';
@@ -46,7 +53,7 @@
     if (addItemLink) nav.insertBefore(linkInteractions, addItemLink);
     else nav.appendChild(linkInteractions);
 
-    if (isViewer) {
+    if (isViewer || isArtisan) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
     }
     if (isPlanneur) {

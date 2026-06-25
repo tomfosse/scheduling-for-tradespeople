@@ -432,7 +432,9 @@
     statusEl.textContent = 'Envoi du PDF en cours…';
     statusEl.style.color = 'var(--muted)';
     try {
-      const r = await fetch('/api/quotes/pdf', {
+      const clientId = document.getElementById('devisClientId').value;
+      const pdfUrl = '/api/quotes/pdf' + (clientId ? `?client_id=${encodeURIComponent(clientId)}` : '');
+      const r = await fetch(pdfUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/pdf' },
         body: file,

@@ -130,9 +130,10 @@ app.post('/api/login', (req, res) => {
   if (maintenanceMode && role !== 'admin')
     return res.status(503).json({ error: 'maintenance' });
 
-  req.session.userId   = user.id;
-  req.session.username = user.username;
-  req.session.role     = user.role || (user.is_admin ? 'admin' : 'modifier');
+  req.session.userId     = user.id;
+  req.session.username   = user.username;
+  req.session.role       = user.role || (user.is_admin ? 'admin' : 'modifier');
+  req.session.company_id = user.company_id || null;
   writeLog('AUTH', `Connexion réussie`, user.username);
   res.json({ ok: true, username: user.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
 });
@@ -159,7 +160,7 @@ app.get('/api/me', (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
   if (maintenanceMode && req.session.role !== 'admin')
     return res.status(503).json({ error: 'maintenance' });
-  res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin' });
+  res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin', company_id: req.session.company_id || null });
 });
 
 // ── Users (admin only) ───────────────────────────────────────────
@@ -3262,16 +3263,26 @@ app.post('/api/quotes/pdf', requireAuth, requireModifier,
       return res.status(500).json({ error: 'Erreur lors de la sauvegarde du fichier.' });
     }
 
-    // Sync NAS (async, ne bloque pas la réponse)
-    const nasHost   = process.env.NAS_HOST     || '80.13.167.101';
-    const nasUser   = process.env.NAS_USER     || 'tomfosse';
-    const nasPath   = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
-    const sshKey    = process.env.NAS_SSH_KEY  || `${process.env.HOME}/.ssh/nas_backup`;
+    // Sync NAS dans le dossier du client si client_id fourni (async, ne bloque pas la réponse)
+    const nasHost      = process.env.NAS_HOST      || '80.13.167.101';
+    const nasUser      = process.env.NAS_USER      || 'tomfosse';
+    const nasDevisBase = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
+    const sshKey       = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
+    const clientId     = req.query.client_id || null;
     setImmediate(() => {
       try {
-        execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p ${nasPath}`], { timeout: 15000 });
+        let nasPath = nasDevisBase;
+        if (clientId) {
+          const clientRow = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId);
+          if (clientRow) {
+            const safeName = clientRow.name.replace(/[^a-zA-Z0-9À-ɏ _-]/g, '_').trim();
+            const year = new Date().getFullYear();
+            nasPath = `${nasDevisBase}/${safeName}/${year}`;
+          }
+        }
+        execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${nasPath}"`], { timeout: 15000 });
         execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localPath, `${nasUser}@${nasHost}:${nasPath}/`], { timeout: 30000 });
-        writeLog('DEVIS-PDF', `PDF ${filename} copié sur NAS`);
+        writeLog('DEVIS-PDF', `PDF ${filename} copié sur NAS → ${nasPath}`);
       } catch(e) {
         writeLog('DEVIS-PDF-ERREUR', `SCP NAS échoué pour ${filename} : ${e.message}`);
       }
