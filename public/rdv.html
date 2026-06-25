@@ -55,16 +55,16 @@
             <input type="time" id="rdvTime">
           </div>
           <div class="field">
-            <label>Participants (équipe)</label>
+            <label>Entreprises concernées</label>
             <div id="rdvParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
             <div id="rdvAddRow" style="display:none;gap:8px;align-items:center">
-              <select id="rdvUserAdd" style="flex:1">
-                <option value="">— Choisir un participant —</option>
+              <select id="rdvCompanyAdd" style="flex:1">
+                <option value="">— Choisir une entreprise —</option>
               </select>
-              <button type="button" class="btn btn-success btn-sm" onclick="confirmAddParticipant()" style="white-space:nowrap">Ajouter</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="confirmAddCompany()" style="white-space:nowrap">Ajouter</button>
               <button type="button" class="btn btn-ghost btn-sm" onclick="hideAddRow()">✕</button>
             </div>
-            <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter un participant</button>
+            <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter une entreprise</button>
           </div>
           <div class="field">
             <label>Notes</label>
@@ -118,9 +118,9 @@
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
-  let _clients = [], _appointments = [], _staff = [];
+  let _clients = [], _appointments = [], _companies = [];
   let _visioRdvId = null;
-  let _selectedUserIds = [];
+  let _selectedCompanyIds = [];
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
 
   function esc(s) {
@@ -135,24 +135,24 @@
   const RDV_STATUS = { scheduled:'Planifié', done:'Effectué', cancelled:'Annulé' };
   const RDV_CLASS  = { scheduled:'status-scheduled', done:'status-done', cancelled:'status-cancelled' };
 
-  // ── Participants picker ───────────────────────────────────────────
-  function refreshParticipantDropdown() {
-    const sel = document.getElementById('rdvUserAdd');
-    sel.innerHTML = '<option value="">— Ajouter un participant —</option>' +
-      _staff
-        .filter(u => !_selectedUserIds.includes(u.id))
-        .map(u => `<option value="${u.id}">${esc(u.username)}</option>`)
+  // ── Entreprises picker ────────────────────────────────────────────
+  function refreshCompanyDropdown() {
+    const sel = document.getElementById('rdvCompanyAdd');
+    sel.innerHTML = '<option value="">— Choisir une entreprise —</option>' +
+      _companies
+        .filter(c => !_selectedCompanyIds.includes(c.id))
+        .map(c => `<option value="${c.id}">${esc(c.name)}</option>`)
         .join('');
   }
 
   function renderParticipantTags() {
     const el = document.getElementById('rdvParticipantsList');
-    el.innerHTML = _selectedUserIds.map(id => {
-      const u = _staff.find(s => s.id === id);
-      if (!u) return '';
+    el.innerHTML = _selectedCompanyIds.map(id => {
+      const c = _companies.find(x => x.id === id);
+      if (!c) return '';
       return `<span style="display:inline-flex;align-items:center;gap:5px;background:#e8f4fd;color:#2980b9;border-radius:20px;padding:4px 10px;font-size:.82rem;font-weight:600">
-        ${esc(u.username)}
-        <button type="button" onclick="removeParticipant('${u.id}')" style="border:none;background:none;cursor:pointer;color:#2980b9;font-size:.9rem;line-height:1;padding:0">×</button>
+        ${esc(c.name)}
+        <button type="button" onclick="removeCompany('${c.id}')" style="border:none;background:none;cursor:pointer;color:#2980b9;font-size:.9rem;line-height:1;padding:0">×</button>
       </span>`;
     }).join('');
   }
@@ -160,45 +160,45 @@
   function showAddRow() {
     document.getElementById('rdvAddRow').style.display = 'flex';
     document.getElementById('rdvAddBtn').style.display = 'none';
-    document.getElementById('rdvUserAdd').focus();
+    document.getElementById('rdvCompanyAdd').focus();
   }
 
   function hideAddRow() {
     document.getElementById('rdvAddRow').style.display = 'none';
     document.getElementById('rdvAddBtn').style.display = '';
-    document.getElementById('rdvUserAdd').value = '';
+    document.getElementById('rdvCompanyAdd').value = '';
   }
 
-  function confirmAddParticipant() {
-    const sel = document.getElementById('rdvUserAdd');
+  function confirmAddCompany() {
+    const sel = document.getElementById('rdvCompanyAdd');
     const id = sel.value;
-    if (!id || _selectedUserIds.includes(id)) return;
-    _selectedUserIds.push(id);
+    if (!id || _selectedCompanyIds.includes(id)) return;
+    _selectedCompanyIds.push(id);
     hideAddRow();
-    refreshParticipantDropdown();
+    refreshCompanyDropdown();
     renderParticipantTags();
   }
 
-  function removeParticipant(id) {
-    _selectedUserIds = _selectedUserIds.filter(x => x !== id);
-    refreshParticipantDropdown();
+  function removeCompany(id) {
+    _selectedCompanyIds = _selectedCompanyIds.filter(x => x !== id);
+    refreshCompanyDropdown();
     renderParticipantTags();
   }
 
-  function setParticipants(ids) {
-    _selectedUserIds = ids.filter(id => _staff.find(u => u.id === id));
-    refreshParticipantDropdown();
+  function setCompanies(ids) {
+    _selectedCompanyIds = ids.filter(id => _companies.find(c => c.id === id));
+    refreshCompanyDropdown();
     renderParticipantTags();
   }
 
   async function init() {
-    [_clients, _staff] = await Promise.all([
+    [_clients, _companies] = await Promise.all([
       DB.getClients(),
-      fetch('/api/users/staff').then(r=>r.json()).catch(()=>[]),
+      fetch('/api/companies').then(r=>r.json()).catch(()=>[]),
     ]);
     const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
-    refreshParticipantDropdown();
+    refreshCompanyDropdown();
     await loadAppointments();
   }
 
@@ -207,12 +207,13 @@
     renderAppointments();
   }
 
-  function getUserLabels(userIdsJson) {
+  function getCompanyLabels(a) {
+    if (a.company_names && a.company_names.length) return a.company_names.join(', ');
     let ids = [];
-    try { ids = JSON.parse(userIdsJson || '[]'); } catch {}
+    try { ids = JSON.parse(a.company_ids || '[]'); } catch {}
     return ids.map(id => {
-      const u = _staff.find(s => s.id === id);
-      return u ? u.username : null;
+      const c = _companies.find(x => x.id === id);
+      return c ? c.name : null;
     }).filter(Boolean).join(', ');
   }
 
@@ -226,9 +227,9 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Participants</th><th>Statut</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Entreprises</th><th>Statut</th><th></th></tr></thead><tbody>';
     for (const a of list) {
-      const userLabels = getUserLabels(a.user_ids);
+      const userLabels = getCompanyLabels(a);
       const visioLink = a.visio_link;
       const visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
       html += `<tr>
@@ -296,7 +297,7 @@
       date: document.getElementById('rdvDate').value,
       time: document.getElementById('rdvTime').value,
       notes: document.getElementById('rdvNotes').value,
-      user_ids: _selectedUserIds,
+      company_ids: _selectedCompanyIds,
     };
     if (!payload.client_id || !payload.date) return showAlert('Client et date requis.','error');
 
@@ -312,7 +313,7 @@
   function resetRdvForm() {
     document.getElementById('rdvEditId').value = '';
     document.getElementById('rdvForm').reset();
-    setParticipants([]);
+    setCompanies([]);
     document.getElementById('rdvFormTitle').textContent = 'Nouveau rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
     document.getElementById('rdvCancelBtn').style.display = 'none';
@@ -321,14 +322,14 @@
   function editRdv(id) {
     const a = _appointments.find(x => x.id === id);
     if (!a) return;
-    let userIds = [];
-    try { userIds = JSON.parse(a.user_ids || '[]'); } catch {}
+    let coIds = [];
+    try { coIds = JSON.parse(a.company_ids || '[]'); } catch {}
     document.getElementById('rdvEditId').value = id;
     document.getElementById('rdvClientId').value = a.client_id;
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
     document.getElementById('rdvNotes').value = a.notes || '';
-    setParticipants(userIds);
+    setCompanies(coIds);
     document.getElementById('rdvFormTitle').textContent = 'Modifier le rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
     document.getElementById('rdvCancelBtn').style.display = '';

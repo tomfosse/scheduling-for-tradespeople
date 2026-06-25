@@ -186,13 +186,12 @@
             <span class="reminder-dot ${w4?'sent':''}" title="S+4"></span>
           </div>`;
         const filesList = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
-        const linkBtn = filesList.map((f, i) =>
-          `<a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||'PDF')}">📄${filesList.length > 1 ? ` ${i+1}` : ''}</a>`
-        ).join('');
-        const statusToggle = canEdit() ? (q.status === 'devis_envoye'
-          ? `<button class="btn btn-success btn-sm" onclick="signQuote('${q.id}')">Signé</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="unsignQuote('${q.id}')">Réouvrir</button>`)
-          : '';
+        const linkBtn = filesList.map((f, i) => {
+          const signedBadge = f.signed ? `<span style="background:#d1f0e0;color:#1a7a45;border-radius:10px;padding:1px 7px;font-size:.75rem;font-weight:600;margin-left:3px">✓ Signé</span>` : '';
+          const signedCheck = canEdit() ? `<input type="checkbox" title="Marquer comme signé" ${f.signed ? 'checked' : ''} onchange="toggleFileSigned('${q.id}', ${i}, this.checked)" style="margin-left:4px;cursor:pointer">` : '';
+          return `<span style="display:inline-flex;align-items:center;gap:2px"><a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||f.label||'PDF')}">📄${filesList.length > 1 ? ` ${i+1}` : ''}</a>${signedBadge}${signedCheck}</span>`;
+        }).join(' ');
+        const statusToggle = '';
         const firstUrl = filesList.length ? filesList[0].url : null;
         html += `<tr>
           <td>
@@ -244,6 +243,9 @@
       <div style="display:flex;align-items:center;gap:8px;font-size:.83rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
         <input type="text" placeholder="Nom du document" value="${esc(f.label||'')}" oninput="_pendingFiles[${i}].label=this.value" style="flex:1;font-size:.82rem;padding:2px 6px;border:1px solid var(--border);border-radius:4px">
+        <label style="display:flex;align-items:center;gap:4px;font-size:.82rem;white-space:nowrap;cursor:pointer">
+          <input type="checkbox" ${f.signed ? 'checked' : ''} onchange="_pendingFiles[${i}].signed=this.checked"> Signé
+        </label>
         <button type="button" onclick="removePdf(${i})" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1rem;line-height:1" title="Supprimer">×</button>
       </div>`).join('');
   }
@@ -270,7 +272,7 @@
       });
       if (!r.ok) { const d = await r.json(); throw new Error(d.error || 'Erreur upload'); }
       const { url } = await r.json();
-      _pendingFiles.push({ url, name: file.name });
+      _pendingFiles.push({ url, name: file.name, signed: false });
       renderPdfList();
       statusEl.textContent = '✓ PDF ajouté. Tu peux en ajouter un autre.';
       statusEl.style.color = 'var(--success)';
@@ -330,7 +332,7 @@
   function editDevis(id) {
     const q = _quotes.find(x => x.id === id);
     if (!q) return;
-    _pendingFiles = Array.isArray(q.files) && q.files.length ? q.files.map(function(f) { return { url: f.url || '', name: f.name || f.label || 'PDF', label: f.label || '' }; }) : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf', label: '' }] : []);
+    _pendingFiles = Array.isArray(q.files) && q.files.length ? q.files.map(function(f) { return { url: f.url || '', name: f.name || f.label || 'PDF', label: f.label || '', signed: !!f.signed }; }) : (q.file_url ? [{ url: q.file_url, name: 'devis.pdf', label: '', signed: false }] : []);
     renderPdfList();
     document.getElementById('devisEditId').value = id;
     document.getElementById('devisClientId').value = q.client_id;
@@ -348,24 +350,17 @@
 
   document.getElementById('devisCancelBtn').onclick = resetDevisForm;
 
-  async function signQuote(id) {
-    if (!confirm('Marquer ce devis comme signé ? Les relances automatiques seront arrêtées.')) return;
-    const r = await fetch(`/api/quotes/${id}`, {
-      method:'PUT', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ status:'devis_signe' })
+  async function toggleFileSigned(quoteId, fileIndex, checked) {
+    const q = _quotes.find(x => x.id === quoteId);
+    if (!q) return;
+    const files = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
+    if (!files[fileIndex]) return;
+    files[fileIndex].signed = checked;
+    const r = await fetch(`/api/quotes/${quoteId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files })
     });
-    if (!r.ok) return showAlert('Erreur.','error');
-    showAlert('Devis marqué comme signé. Plus de relances automatiques.');
-    await loadQuotes();
-  }
-
-  async function unsignQuote(id) {
-    if (!confirm('Remettre ce devis en statut "Envoyé" ?')) return;
-    const r = await fetch(`/api/quotes/${id}`, {
-      method:'PUT', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ status:'devis_envoye' })
-    });
-    if (!r.ok) return showAlert('Erreur.','error');
+    if (!r.ok) { showAlert('Erreur lors de la mise à jour.', 'error'); return; }
     await loadQuotes();
   }
 

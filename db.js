@@ -113,6 +113,7 @@ try { db.prepare("ALTER TABLE users ADD COLUMN initials TEXT NOT NULL DEFAULT ''
 // ── Migrations appointments ───────────────────────────────────────
 try { db.prepare("ALTER TABLE appointments ADD COLUMN user_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN google_event_id TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE appointments ADD COLUMN company_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (

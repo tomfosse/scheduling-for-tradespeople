@@ -2888,6 +2888,43 @@ async function processAppointmentEmails() {
   for (const appt of toRemind) {
     const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
     await sendAppointmentReminder24h(appt, client);
+
+    // Envoyer aussi aux entreprises associées
+    const companyIds = (() => { try { return JSON.parse(appt.company_ids || '[]'); } catch { return []; } })();
+    for (const coId of companyIds) {
+      const co = db.prepare('SELECT * FROM companies WHERE id=?').get(coId);
+      if (!co) continue;
+      const coEmails = parseArr(co.emails);
+      if (!coEmails.length) continue;
+      const transport = getMailTransport();
+      if (!transport) { writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : SMTP non configuré`); continue; }
+      const fromEmail = process.env.SMTP_USER || '';
+      const subject = `Rappel intervention demain — ${appt.client_name || ''}`;
+      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
+    <tr><td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
+        <tr><td style="background:#2c3e50;padding:20px 28px"><span style="color:#fff;font-size:1.1rem;font-weight:700">Assist Renov</span></td></tr>
+        <tr><td style="background:#3498db;padding:10px 28px"><span style="color:#fff;font-size:.9rem;font-weight:600">Rappel intervention demain</span></td></tr>
+        <tr><td style="padding:28px">
+          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour,</p>
+          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Vous avez une intervention prévue demain <strong>${formatDateFR(tomorrowStr)}</strong> pour le client <strong>${esc(appt.client_name || '—')}</strong>.</p>
+          ${appt.notes ? `<p style="margin:0 0 16px;font-size:.9rem;color:#555">Notes : ${esc(appt.notes)}</p>` : ''}
+          <p style="margin:0 0 16px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+        </td></tr>
+        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">Ce message est envoyé automatiquement. Ne pas répondre.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+      try {
+        await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
+        writeLog('EMAIL', `Rappel RDV J-1 envoyé à entreprise "${co.name}" (${coEmails.join(', ')})`);
+      } catch(e) {
+        writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : ${e.message}`);
+      }
+    }
   }
 
   // Follow-up 72h automatique désactivé — utiliser le bouton manuel dans la page RDV
@@ -3083,11 +3120,21 @@ app.get('/api/appointments', requireAuth, (req, res) => {
       ORDER BY a.date DESC, a.time DESC
     `).all();
   }
+  // Résoudre les noms des entreprises
+  rows = rows.map(function(row) {
+    var coIds = [];
+    try { coIds = JSON.parse(row.company_ids || '[]'); } catch {}
+    var coNames = coIds.map(function(cid) {
+      var co = db.prepare('SELECT name FROM companies WHERE id=?').get(cid);
+      return co ? co.name : null;
+    }).filter(Boolean);
+    return Object.assign({}, row, { company_names: coNames });
+  });
   res.json(rows);
 });
 
 app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids } = req.body;
+  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids } = req.body;
   if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
@@ -3095,10 +3142,11 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
   const id = uid();
   const created_at = new Date().toISOString();
   const userIdsJson = JSON.stringify(Array.isArray(user_ids) ? user_ids : []);
+  const companyIdsJson = JSON.stringify(Array.isArray(company_ids) ? company_ids : []);
   db.prepare(`
-    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)
-  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson);
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?)
+  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson);
 
   let appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
   writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
@@ -3118,16 +3166,17 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
 });
 
 app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
-  const { date, time, duration_minutes, notes, visio_link, status, user_ids } = req.body;
+  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids } = req.body;
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
 
   const userIdsJson = Array.isArray(user_ids) ? JSON.stringify(user_ids) : appt.user_ids;
+  const companyIdsJson = Array.isArray(company_ids) ? JSON.stringify(company_ids) : (appt.company_ids || '[]');
   db.prepare(`
-    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=? WHERE id=?
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=? WHERE id=?
   `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
          notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status,
-         userIdsJson, req.params.id);
+         userIdsJson, companyIdsJson, req.params.id);
 
   const updated = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);
@@ -3598,7 +3647,8 @@ function buildCard(q) {
     var links = '';
     for (var i = 0; i < fileList.length; i++) {
       var label = fileList[i].label || (fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF');
-      links += '<a class="pdf-btn" href="' + esc(fileList[i].url||'') + '" target="_blank">' + label + '<\/a>';
+      var signedBadge = fileList[i].signed ? ' <span style="display:inline-flex;align-items:center;gap:4px;background:#d1f0e0;color:#1a7a45;border-radius:20px;padding:3px 10px;font-size:.75rem;font-weight:600;vertical-align:middle">&#10003; Signé<\/span>' : '';
+      links += '<span style="display:inline-flex;align-items:center;gap:6px"><a class="pdf-btn" href="' + esc(fileList[i].url||'') + '" target="_blank">' + esc(label) + '<\/a>' + signedBadge + '<\/span>';
     }
     pdfHtml = '<div class="devis-separator"><\/div><div class="devis-body" style="padding-top:0"><div class="pdf-list">' + links + '<\/div><\/div>';
   }
@@ -3727,17 +3777,31 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
 
-  let signed_at = quote.signed_at;
-  if (status === 'devis_signe' && !signed_at) signed_at = getTodayParis();
-  if (status === 'devis_envoye') signed_at = '';
+  let parsedFiles = null;
+  let filesJson = quote.files;
+  if (files !== undefined) {
+    parsedFiles = Array.isArray(files) ? files : [];
+    filesJson = JSON.stringify(parsedFiles);
+  }
 
-  const filesJson = files !== undefined ? JSON.stringify(Array.isArray(files) ? files : []) : quote.files;
+  // Si files est fourni, recalculer le statut automatiquement
+  let effectiveStatus;
+  if (parsedFiles !== null) {
+    effectiveStatus = parsedFiles.some(f => f.signed) ? 'devis_signe' : 'devis_envoye';
+  } else {
+    effectiveStatus = status ?? quote.status;
+  }
+
+  let signed_at = quote.signed_at;
+  if (effectiveStatus === 'devis_signe' && !signed_at) signed_at = getTodayParis();
+  if (effectiveStatus === 'devis_envoye') signed_at = '';
+
   db.prepare(`
     UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=?, company_name=? WHERE id=?
   `).run(
     title ?? quote.title, description ?? quote.description,
     amount ?? quote.amount, file_url ?? quote.file_url,
-    filesJson, status ?? quote.status, signed_at,
+    filesJson, effectiveStatus, signed_at,
     company_name ?? quote.company_name ?? '', req.params.id
   );
   syncClientRevenue(quote.client_id);
