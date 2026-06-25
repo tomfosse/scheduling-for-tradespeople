@@ -3979,9 +3979,13 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     <div class="modal" style="max-width:820px;width:100%;margin:auto">
       <h3>📌 Emplacement de la signature</h3>
       <p style="color:#64748b;font-size:.88rem;margin:8px 0 16px">Cliquez sur le PDF à l'endroit où apposer le cachet de signature. Vous pouvez cliquer autant de fois que nécessaire pour affiner.</p>
+      <div style="margin-bottom:10px;display:flex;align-items:center;gap:12px">
+        <button id="togglePlaceBtn" class="btn btn-ghost btn-sm" onclick="togglePlacement()">📌 Activer le mode placement</button>
+        <span id="placeHint" style="font-size:.8rem;color:#94a3b8">Faites défiler le PDF pour trouver la bonne page, puis activez le mode placement et cliquez.</span>
+      </div>
       <div style="position:relative;border:2px dashed #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;min-height:400px">
         <embed id="pdfEmbed" src="" type="application/pdf" style="width:100%;height:600px;display:block;border:none">
-        <div id="pdfOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;z-index:10"></div>
+        <div id="pdfOverlay" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;z-index:10;background:rgba(26,107,60,.04)"></div>
         <div id="sigMarker" style="display:none;position:absolute;z-index:20;pointer-events:none">
           <div style="width:200px;padding:8px 12px;background:#1a6b3c;color:#fff;border-radius:6px;font-size:.78rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap">
             ✍️ Zone de signature
@@ -4006,6 +4010,25 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
 <script>
   const _audits = ${JSON.stringify(Object.fromEntries(quotes.map(q => [q.id, q.signature_audit])))};
   var _currentQuote = null; // { id, email, clientName, fileUrl, sigX, sigY }
+  var _placementActive = false;
+
+  function togglePlacement() {
+    _placementActive = !_placementActive;
+    var overlay = document.getElementById('pdfOverlay');
+    var btn = document.getElementById('togglePlaceBtn');
+    var hint = document.getElementById('placeHint');
+    if (_placementActive) {
+      overlay.style.display = 'block';
+      btn.textContent = '🔒 Désactiver le placement';
+      btn.style.background = '#1a6b3c'; btn.style.color = '#fff'; btn.style.borderColor = '#1a6b3c';
+      hint.textContent = 'Cliquez sur le PDF pour placer la zone de signature. Cliquez à nouveau pour affiner.';
+    } else {
+      overlay.style.display = 'none';
+      btn.textContent = '📌 Activer le mode placement';
+      btn.style.background = ''; btn.style.color = ''; btn.style.borderColor = '';
+      hint.textContent = 'Faites défiler le PDF pour trouver la bonne page, puis activez le mode placement et cliquez.';
+    }
+  }
 
   function showAlert(msg, type) {
     type = type || 'success';
@@ -4021,6 +4044,8 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     const overlay = document.getElementById('pdfOverlay');
     document.getElementById('sigMarker').style.display = 'none';
     document.getElementById('coordLabel').textContent = '';
+    // Reset placement mode
+    _placementActive = true; togglePlacement(); // will flip to false (off)
     if (fileUrl) {
       embed.src = fileUrl;
       embed.style.display = 'block';
@@ -4126,27 +4151,29 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
 
   const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const transport = getMailTransport();
-  if (transport) {
-    await transport.sendMail({
-      from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
-      to: email,
-      subject: `Signature de votre devis — ${quote.title}`,
-      html: `
-      <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
-        <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
-          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
-          <p style="margin:0 0 16px;color:#374151">Nous vous invitons à signer électroniquement votre devis <strong>${esc(quote.title)}</strong>.</p>
-          <p style="margin:0 0 24px;color:#374151">Cliquez sur le bouton ci-dessous pour accéder à votre devis et procéder à la signature :</p>
-          <div style="text-align:center;margin:28px 0">
-            <a href="${sigUrl}" style="display:inline-block;background:#1a6b3c;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:1rem">✍️ Signer le devis</a>
+  try {
+    if (transport) {
+      await transport.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+        to: email,
+        subject: `Signature de votre devis — ${quote.title}`,
+        html: `
+        <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
+          <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
+            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
+            <p style="margin:0 0 16px;color:#374151">Nous vous invitons à signer électroniquement votre devis <strong>${esc(quote.title)}</strong>.</p>
+            <p style="margin:0 0 24px;color:#374151">Cliquez sur le bouton ci-dessous pour accéder à votre devis et procéder à la signature :</p>
+            <div style="text-align:center;margin:28px 0">
+              <a href="${sigUrl}" style="display:inline-block;background:#1a6b3c;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:1rem">✍️ Signer le devis</a>
+            </div>
+            <p style="margin:16px 0 0;font-size:.82rem;color:#9ca3af">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
+            <hr style="border:none;border-top:1px solid #f0f0f0;margin:20px 0">
+            <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist Pros — Signature électronique simple conforme eIDAS</p>
           </div>
-          <p style="margin:16px 0 0;font-size:.82rem;color:#9ca3af">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
-          <hr style="border:none;border-top:1px solid #f0f0f0;margin:20px 0">
-          <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist Pros — Signature électronique simple conforme eIDAS</p>
-        </div>
-      </div>`
-    });
-  }
+        </div>`
+      });
+    }
+  } catch (e) { console.error('Mail send-signature-request error:', e.message); }
 
   writeLog('SIGNATURE', `Demande envoyée pour devis ${quote.id} → ${email}`, req.session.username);
   res.json({ ok: true });
@@ -4372,38 +4399,42 @@ app.post('/api/sign/:token', async (req, res) => {
   const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const transport = getMailTransport();
 
-  if (transport && clientEmail) {
-    await transport.sendMail({
-      from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
-      to: clientEmail,
-      subject: `Confirmation de signature — ${quote.title}`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
-        <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
-          <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
-          <p style="margin:0 0 16px;color:#374151">Votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée.</p>
-          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;margin:20px 0;font-size:.85rem;color:#166534">
-            <strong>Récapitulatif de signature</strong><br>
-            Signataire : ${esc(name.trim())}<br>
-            Date et heure : ${nowFr}<br>
-            ${pdfHash ? `Empreinte du document (SHA-256) : <code style="font-size:.75rem">${pdfHash.slice(0,32)}…</code><br>` : ''}
+  try {
+    if (transport && clientEmail) {
+      await transport.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+        to: clientEmail,
+        subject: `Confirmation de signature — ${quote.title}`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
+          <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
+            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
+            <p style="margin:0 0 16px;color:#374151">Votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée.</p>
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;margin:20px 0;font-size:.85rem;color:#166534">
+              <strong>Récapitulatif de signature</strong><br>
+              Signataire : ${esc(name.trim())}<br>
+              Date et heure : ${nowFr}<br>
+              ${pdfHash ? `Empreinte du document (SHA-256) : <code style="font-size:.75rem">${pdfHash.slice(0,32)}…</code><br>` : ''}
+            </div>
+            <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord. Signature conforme au règlement eIDAS n°910/2014.</p>
           </div>
-          <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord. Signature conforme au règlement eIDAS n°910/2014.</p>
-        </div>
-      </div>`
-    });
-  }
+        </div>`
+      });
+    }
+  } catch (e) { console.error('Mail client signature error:', e.message); }
 
   // Notifier l'admin
-  const adminEmail = process.env.MAIL_FROM || process.env.MAIL_USER;
-  if (transport && adminEmail) {
-    await transport.sendMail({
-      from: adminEmail,
-      to: adminEmail,
-      subject: `[Signature] ${quote.client_name} a signé "${quote.title}"`,
-      html: `<p>Le devis <strong>${esc(quote.title)}</strong> a été signé par <strong>${esc(name.trim())}</strong> (${esc(quote.client_name)}).</p>
-      <p>Date : ${nowFr}<br>IP : ${ip}<br>${pdfHash ? `Hash SHA-256 : <code>${pdfHash}</code>` : ''}</p>`
-    });
-  }
+  try {
+    const adminEmail = process.env.MAIL_FROM || process.env.MAIL_USER;
+    if (transport && adminEmail) {
+      await transport.sendMail({
+        from: adminEmail,
+        to: adminEmail,
+        subject: `[Signature] ${quote.client_name} a signé "${quote.title}"`,
+        html: `<p>Le devis <strong>${esc(quote.title)}</strong> a été signé par <strong>${esc(name.trim())}</strong> (${esc(quote.client_name)}).</p>
+        <p>Date : ${nowFr}<br>IP : ${ip}<br>${pdfHash ? `Hash SHA-256 : <code>${pdfHash}</code>` : ''}</p>`
+      });
+    }
+  } catch (e) { console.error('Mail admin signature error:', e.message); }
 
   writeLog('SIGNATURE', `Devis ${quote.id} signé par "${name.trim()}" (IP: ${ip})`, 'client');
   res.json({ ok: true });
