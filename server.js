@@ -255,7 +255,7 @@ async function sendWelcomeEmail(to, username, tempPassword) {
 </body></html>`;
 
   try {
-    await transport.transport.sendMail({
+    await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to,
       subject: `Votre accès au planning Assist Renov`,
@@ -762,7 +762,7 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
   </table>
 </body></html>`;
 
-  await transport.transport.sendMail({
+  await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
     to: toList, bcc,
     subject: `[Planning] Décalage automatique : ${shiftedItem.label || 'Sans nom'} — nouveau départ le ${formatDateFR(shiftedItem.start)}`,
@@ -1323,7 +1323,7 @@ async function sendItemChangeNotification(item, action, opts = {}) {
   const COPY_EMAIL    = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail     = process.env.SMTP_USER || '';
   const companyEmails = [...new Set(parseArr(co?.emails || '[]'))];
-  await transport.transport.sendMail({
+  await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
     to:   companyEmails.length ? companyEmails.join(', ') : (COPY_EMAIL || fromEmail),
     bcc:  companyEmails.length ? COPY_EMAIL : undefined,
@@ -1375,7 +1375,7 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     };
 
     try {
-      await transport.transport.sendMail(mailOptions);
+      await transport.sendMail(mailOptions);
       db.prepare(`UPDATE items SET ${sentColumn}=1 WHERE id=?`).run(item.id);
       writeLog('EMAIL', `Rappel J-${daysBefore} envoyé à ${mailOptions.to} — "${label}" (${item.company_name})`);
       console.log(`[relances J-${daysBefore}] Envoyé à ${mailOptions.to}${companyEmails.length ? `, BCC: ${COPY_EMAIL}` : ''} (chantier ${item.id})`);
@@ -2518,7 +2518,7 @@ async function sendWeeklyRecap() {
     const RECAP_TO  = IS_PROD ? (process.env.RECAP_EMAIL || 'devis@assist-renov.com') : null;
     if (!RECAP_TO) return;
 
-    await transport.transport.sendMail({
+    await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      RECAP_TO,
       subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
@@ -2864,7 +2864,7 @@ async function sendAppointmentConfirmation(appt, client) {
   });
   const fromEmail = process.env.SMTP_USER || '';
   try {
-    await transport.transport.sendMail({
+    await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
       subject: `✅ Rendez-vous confirmé — ${dateFR}`,
@@ -2891,7 +2891,7 @@ async function sendAppointmentReminder24h(appt, client) {
   });
   const fromEmail = process.env.SMTP_USER || '';
   try {
-    await transport.transport.sendMail({
+    await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
       subject: `⏰ Rappel — votre rendez-vous est demain (${dateFR})`,
@@ -2949,7 +2949,7 @@ async function processAppointmentEmails() {
   </table>
 </body></html>`;
       try {
-        await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
+        await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
         writeLog('EMAIL', `Rappel RDV J-1 envoyé à entreprise "${co.name}" (${coEmails.join(', ')})`);
       } catch(e) {
         writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : ${e.message}`);
@@ -3297,7 +3297,7 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
     try {
       const transport = getMailTransport();
       if (!transport) return;
-      await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
       writeLog('RDV', `Email suivi envoyé à ${appt.client_name}`);
     } catch(e) { writeLog('RDV-ERREUR', e.message); }
   }, 15 * 60 * 1000);
@@ -3435,9 +3435,9 @@ async function sendQuoteNotification(quote, client) {
 
   try {
     if (clientEmails.length) {
-      await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
     } else if (DEVIS_EMAIL) {
-      await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     writeLog('EMAIL', `Devis envoyé à ${client.name} (${clientEmails.join(', ')})`);
   } catch(e) { writeLog('EMAIL-ERREUR', `Devis envoi échoué : ${e.message}`); }
@@ -3463,9 +3463,9 @@ async function sendQuoteReminder(quote, client, weekNum) {
 
   try {
     if (clientEmails.length) {
-      await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
     } else if (DEVIS_EMAIL) {
-      await transport.transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
     writeLog('EMAIL', `Devis relance S${weekNum} envoyée — ${client.name} "${quote.title}"`);
@@ -4175,7 +4175,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
         accentColor: '#8e44ad',
         bodyHtml: sigBodyHtml,
       });
-      await transport.transport.sendMail({
+      await transport.sendMail({
         from: getMailFrom(),
         to: email,
         subject: `✍️ Signez votre devis — ${quote.title}`,
@@ -4515,7 +4515,7 @@ app.post('/api/sign/:token', async (req, res) => {
         accentColor: '#1a6b3c',
         bodyHtml: confirmBodyHtml,
       });
-      await transport.transport.sendMail({
+      await transport.sendMail({
         from: getMailFrom(),
         to: clientEmail,
         subject: `✅ Signature confirmée — ${quote.title}`,
@@ -4529,7 +4529,7 @@ app.post('/api/sign/:token', async (req, res) => {
   try {
     const adminEmail = getMailFrom();
     if (transport && adminEmail) {
-      await transport.transport.sendMail({
+      await transport.sendMail({
         from: adminEmail,
         to: adminEmail,
         subject: `[Signature] ${quote.client_name} a signé "${quote.title}"`,
@@ -4732,7 +4732,7 @@ async function sendDeployNotification() {
   const DEPLOY_RECIPIENTS = ['tomfosse.contact@gmail.com', 'devis@assist-renov.com'];
 
   try {
-    await transport.transport.sendMail({
+    await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      DEPLOY_RECIPIENTS.join(', '),
       subject: '🚀 Mise à jour déployée — Assist Renov',
