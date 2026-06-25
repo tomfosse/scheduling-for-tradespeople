@@ -3427,30 +3427,6 @@ app.post('/api/quotes/pdf', requireAuth, requireModifier,
       return res.status(500).json({ error: 'Erreur lors de la sauvegarde du fichier.' });
     }
 
-    // Sync NAS dans le dossier du client si client_id fourni (async, ne bloque pas la réponse)
-    const nasHost      = process.env.NAS_HOST      || '80.13.167.101';
-    const nasUser      = process.env.NAS_USER      || 'tomfosse';
-    const nasDevisBase = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
-    const sshKey       = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
-    const clientId     = req.query.client_id || null;
-    setImmediate(() => {
-      try {
-        let nasPath = nasDevisBase;
-        if (clientId) {
-          const clientRow = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId);
-          if (clientRow) {
-            const safeName = clientRow.name.replace(/[^a-zA-Z0-9À-ɏ _-]/g, '_').trim();
-            const year = new Date().getFullYear();
-            nasPath = `${nasDevisBase}/${safeName}/${year}`;
-          }
-        }
-        execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${nasPath}"`], { timeout: 15000 });
-        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localPath, `${nasUser}@${nasHost}:"${nasPath}/"`], { timeout: 30000 });
-        writeLog('DEVIS-PDF', `PDF ${filename} copié sur NAS → ${nasPath}`);
-      } catch(e) {
-        writeLog('DEVIS-PDF-ERREUR', `SCP NAS échoué pour ${filename} : ${e.message}`);
-      }
-    });
 
     const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
     const url = `${appUrl}/devis-pdf/${filename}`;
