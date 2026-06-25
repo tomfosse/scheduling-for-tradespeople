@@ -1370,7 +1370,7 @@ function runBackup() {
         '-O', '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
-        `${nasUser}@${nasHost}:${nasPath}/`,
+        `${nasUser}@${nasHost}:"${nasPath}/"`,
       ], { timeout: 60000 });
       console.log('[backup] Sync NAS OK');
       writeLog('BACKUP', `Sync NAS ${nasHost}:${nasPath} OK`);
@@ -1452,7 +1452,7 @@ app.post('/api/backups/run', requireAuth, requireAdmin, (req, res) => {
         '-O', '-i', sshKey,
         '-o', 'StrictHostKeyChecking=no',
         dest,
-        `${nasUser}@${nasHost}:${nasPath}/`,
+        `${nasUser}@${nasHost}:"${nasPath}/"`,
       ], { timeout: 60000 });
       writeLog('BACKUP', `Sync NAS OK`);
       res.json({ ok: true, file: `planner-${stamp}.db`, nas: 'ok' });
@@ -1485,7 +1485,7 @@ app.post('/api/backups/run-nas', requireAuth, requireAdmin, (req, res) => {
       '-O', '-i', sshKey,
       '-o', 'StrictHostKeyChecking=no',
       dest,
-      `${nasUser}@${nasHost}:${nasPath}/`,
+      `${nasUser}@${nasHost}:"${nasPath}/"`,
     ], { timeout: 60000 });
 
     writeLog('BACKUP', `Backup NAS manuel OK : ${filename}`);
@@ -1577,7 +1577,7 @@ app.post('/api/backups/restore', requireAuth, requireAdmin, (req, res) => {
     // Télécharger depuis le NAS
     execFileSync('scp', [
       '-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no',
-      `${nasUser}@${nasHost}:${nasPath}/${filename}`,
+      `${nasUser}@${nasHost}:"${nasPath}/${filename}"`,
       tmpPath,
     ], { timeout: 60000 });
 
@@ -3431,7 +3431,7 @@ app.post('/api/quotes/pdf', requireAuth, requireModifier,
           }
         }
         execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${nasPath}"`], { timeout: 15000 });
-        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localPath, `${nasUser}@${nasHost}:${nasPath}/`], { timeout: 30000 });
+        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localPath, `${nasUser}@${nasHost}:"${nasPath}/"`], { timeout: 30000 });
         writeLog('DEVIS-PDF', `PDF ${filename} copié sur NAS → ${nasPath}`);
       } catch(e) {
         writeLog('DEVIS-PDF-ERREUR', `SCP NAS échoué pour ${filename} : ${e.message}`);
