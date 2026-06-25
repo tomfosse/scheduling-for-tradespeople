@@ -1878,6 +1878,49 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.send(html);
+  } else if (type === 'quote-send' || type === 'quote-reminder') {
+    const sampleQuote = db.prepare("SELECT * FROM quotes ORDER BY created_at DESC LIMIT 1").get()
+      || { id: 'sample', title: 'Rénovation salle de bain', description: 'Devis complet travaux', amount: 12500, status: 'devis_envoye' };
+    const sampleClient = sampleQuote.client_id
+      ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleQuote.client_id)
+      : null;
+    const cl = sampleClient || { id: 'sample', name: 'Dupont Marie', emails: '[]', phones: '[]' };
+    const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+    const dossierUrl = `${appUrl}/mes-devis/${cl.id}`;
+    const isReminder = type === 'quote-reminder';
+    const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum: isReminder ? 1 : 0, dossierUrl });
+    const { html: qHtml, attachments: qAtt } = buildEmailBase({
+      title: isReminder ? `Relance devis — ${sampleQuote.title}` : `Votre devis — ${sampleQuote.title}`,
+      preheader: isReminder ? 'Avez-vous eu l'occasion de consulter notre devis ?' : 'Votre devis personnalisé Assist Renov est disponible.',
+      accentColor: isReminder ? '#c77c0a' : '#1a6b3c',
+      bodyHtml: body,
+    });
+    html = qHtml;
+  } else if (type === 'rdv-reminder') {
+    const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
+      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '' };
+    const cl2 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
+    const fakeClient = cl2 || { name: 'Dupont Marie', emails: '[]' };
+    const dateFR = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
+    const firstName = esc(fakeClient.name).split(' ')[0];
+    const icsUrl = `${(process.env.APP_URL||'').replace(/\/$/,'')}/api/appointments/${sampleAppt.id}/ics`;
+    const body = `
+      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733">Rappel de votre rendez-vous</h2>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — demain, ${dateFR}</p>
+      <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName}, votre rendez-vous a lieu <strong>demain</strong>.</p>`;
+    ({ html } = buildEmailBase({ title: 'Rappel rendez-vous demain', preheader: `Rappel : votre rendez-vous a lieu demain, ${dateFR}.`, accentColor: '#c77c0a', bodyHtml: body }));
+  } else if (type === 'rdv-followup') {
+    const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
+      || { id: 'x', date: getTodayParis(), time: '14:00' };
+    const cl3 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
+    const fakeClient3 = cl3 || { name: 'Dupont Marie', emails: '[]' };
+    const dateFR3 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
+    const firstName3 = esc(fakeClient3.name).split(' ')[0];
+    const body3 = `
+      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733">Votre devis est en cours</h2>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Suite à votre rendez-vous du ${dateFR3}.</p>
+      <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName3}, merci pour notre échange. Nous travaillons sur votre devis.</p>`;
+    ({ html } = buildEmailBase({ title: 'Votre devis est en cours', preheader: `Suite à notre rendez-vous du ${dateFR3}.`, accentColor: '#1a4a8a', bodyHtml: body3 }));
   } else if (type === 'welcome') {
     const faviconPath2 = path.join(__dirname, 'public', 'favicon.png');
     const b64w = fs.existsSync(faviconPath2) ? `data:image/png;base64,${fs.readFileSync(faviconPath2).toString('base64')}` : '';
@@ -2006,6 +2049,26 @@ ${ADMIN_NAV}
     <span class="tag" style="background:#e8eaf6;color:#283593">Compte</span>
     <h3>Bienvenue nouvel utilisateur</h3>
     <p>Email envoyé lors de la création d'un compte avec les identifiants de connexion</p>
+  </a>
+  <a class="card" href="/api/email-preview/quote-send" target="_blank">
+    <span class="tag" style="background:#d4edda;color:#155724">Devis</span>
+    <h3>Envoi devis client</h3>
+    <p>Email envoyé au client lors de la création d'un devis avec lien vers son dossier</p>
+  </a>
+  <a class="card" href="/api/email-preview/quote-reminder" target="_blank">
+    <span class="tag orange">Relance</span>
+    <h3>Relance devis (S+1 à S+4)</h3>
+    <p>Email de relance hebdomadaire envoyé si le devis n'a pas été signé</p>
+  </a>
+  <a class="card" href="/api/email-preview/rdv-reminder" target="_blank">
+    <span class="tag orange">RDV</span>
+    <h3>Rappel RDV J-1</h3>
+    <p>Email envoyé au client la veille d'un rendez-vous planifié</p>
+  </a>
+  <a class="card" href="/api/email-preview/rdv-followup" target="_blank">
+    <span class="tag" style="background:#e3f2fd;color:#0d47a1">RDV</span>
+    <h3>Suivi RDV (72h)</h3>
+    <p>Email envoyé 72h après un rendez-vous pour informer que le devis est en cours</p>
   </a>
 </div>
 </main>
