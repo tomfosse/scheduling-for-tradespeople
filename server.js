@@ -3909,7 +3909,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })(),
     client_emails: (() => { try { return JSON.parse(q.client_emails || '[]'); } catch { return []; } })(),
     signature_audit: (() => { try { return JSON.parse(q.signature_audit || '[]'); } catch { return []; } })(),
-    signed_pdf_url: (() => { try { const f = JSON.parse(q.files || '[]').find(f => f.signed && f.url && f.url.includes('-signe')); return f ? f.url : null; } catch { return null; } })(),
+    signed_pdf_url: (() => { try { const f = JSON.parse(q.files || '[]').find(f => f.signed && f.url); return f ? f.url : null; } catch { return null; } })(),
   }));
 
   const navLinks = `
@@ -4394,18 +4394,34 @@ app.post('/api/sign/:token', async (req, res) => {
             });
 
             const stampedBytes = await pdfDoc.save();
-            const stampedName = filename.replace('.pdf', '') + '-signe.pdf';
-            const stampedPath = path.join(DEVIS_PDF_DIR, stampedName);
-            fs.writeFileSync(stampedPath, stampedBytes);
-            stampedFileUrl = `/devis-pdf/${stampedName}`;
+            // Remplace le fichier original (même nom, même URL)
+            fs.writeFileSync(filePath, stampedBytes);
+            stampedFileUrl = targetUrl; // URL inchangée
 
-            // Mettre à jour le tableau files pour pointer vers le PDF signé
+            // Marquer les fichiers comme signés (URL identique, pas de renommage)
             const updatedFiles = files.map(f => {
               const fName = path.basename(new URL(f.url || '', 'http://localhost').pathname);
-              return fName === filename ? { ...f, url: stampedFileUrl, signed: true, label: (f.label || 'Devis') + ' (signé)' } : f;
+              return fName === filename ? { ...f, signed: true } : f;
             });
-            if (!updatedFiles.length && quote.file_url) updatedFiles.push({ url: stampedFileUrl, label: 'Devis signé', signed: true });
+            if (!updatedFiles.length && quote.file_url) updatedFiles.push({ url: quote.file_url, label: 'Devis', signed: true });
             db.prepare('UPDATE quotes SET files=? WHERE id=?').run(JSON.stringify(updatedFiles), quote.id);
+
+            // Copier le PDF signé sur le NAS
+            setImmediate(() => {
+              try {
+                const nasHost = process.env.NAS_HOST || '80.13.167.101';
+                const nasUser = process.env.NAS_USER || 'tomfosse';
+                const nasDevisBase = process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS';
+                const sshKey = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
+                const client2 = db.prepare('SELECT name FROM clients WHERE id=?').get(quote.client_id);
+                const safeClient = (client2 ? client2.name : 'CLIENT').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+                const safeCompany = (quote.company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+                const folderPath = `${nasDevisBase}/${safeClient}/${safeCompany}`;
+                execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
+                execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', filePath, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
+                writeLog('SIGNATURE', `PDF signé copié sur NAS → ${folderPath}/${filename}`);
+              } catch (e) { writeLog('SIGNATURE-ERREUR', `NAS sync PDF signé échoué : ${e.message}`); }
+            });
           } catch (e) { console.error('PDF stamp error:', e); }
         }
       }
