@@ -3675,8 +3675,15 @@ function buildCard(q) {
     var links = '';
     for (var i = 0; i < fileList.length; i++) {
       var label = fileList[i].label || (fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF');
-      var signedBadge = fileList[i].signed ? ' <span style="display:inline-flex;align-items:center;gap:4px;background:#d1f0e0;color:#1a7a45;border-radius:20px;padding:3px 10px;font-size:.75rem;font-weight:600;vertical-align:middle">&#10003; Signé<\/span>' : '';
-      links += '<span style="display:inline-flex;align-items:center;gap:6px"><a class="pdf-btn" href="' + esc(fileList[i].url||'') + '" target="_blank">' + esc(label) + '<\/a>' + signedBadge + '<\/span>';
+      var isSig = !!fileList[i].signed;
+      var btnStyle = isSig
+        ? 'display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#1a6b3c;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;border:2px solid #1a6b3c;transition:opacity .15s'
+        : 'display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#fff;color:#2c3e50;text-decoration:none;font-weight:600;font-size:.9rem;border:2px solid #dde3ec;transition:background .15s';
+      var icon = isSig
+        ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.25);font-size:.75rem">&#10003;<\/span>'
+        : '<span style="font-size:1rem">&#128196;<\/span>';
+      var sigLabel = isSig ? '<span style="font-size:.75rem;opacity:.8;font-weight:400;margin-left:4px">· Signé<\/span>' : '';
+      links += '<a href="' + esc(fileList[i].url||'') + '" target="_blank" style="' + btnStyle + '">' + icon + esc(label) + sigLabel + '<\/a>';
     }
     pdfHtml = '<div class="devis-separator"><\/div><div class="devis-body" style="padding-top:0"><div class="pdf-list">' + links + '<\/div><\/div>';
   }
