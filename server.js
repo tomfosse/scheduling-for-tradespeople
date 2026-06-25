@@ -455,7 +455,10 @@ app.get('/api/search', requireAuth, (req, res) => {
   db.prepare(`SELECT a.id, a.date, a.notes, c.name as client_name FROM appointments a JOIN clients c ON c.id = a.client_id WHERE c.name LIKE ? OR a.notes LIKE ? ORDER BY a.date DESC LIMIT 8`).all(like, like)
     .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + r.client_name, sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv?open=' + r.id }));
 
-  res.json(results.slice(0, 20));
+  db.prepare(`SELECT i.id, i.label, i.description, i.notes, i.start, c.name as client_name, co.name as company_name FROM items i LEFT JOIN clients c ON c.id = i.client_id LEFT JOIN companies co ON co.id = i.company_id WHERE i.label LIKE ? OR i.description LIKE ? OR i.notes LIKE ? OR c.name LIKE ? ORDER BY i.start DESC LIMIT 8`).all(like, like, like, like)
+    .forEach(r => results.push({ type: 'chantier', id: r.id, label: r.label || 'Chantier', sub: 'Chantier · ' + (r.client_name || '') + (r.company_name ? ' · ' + r.company_name : '') + (r.start ? ' · ' + r.start.slice(0,10) : ''), url: '/' }));
+
+  res.json(results.slice(0, 25));
 });
 
 // ── Clients ───────────────────────────────────────────────────────

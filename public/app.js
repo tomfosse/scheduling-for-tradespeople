@@ -193,7 +193,7 @@ function parseYMD(s) {
 // ── Global search ─────────────────────────────────────────────────
 
 (function() {
-  var TYPE_ICONS = { client: { icon: '👤', bg: '#dbeafe' }, company: { icon: '🏢', bg: '#fef9c3' }, quote: { icon: '📄', bg: '#dcfce7' }, rdv: { icon: '📅', bg: '#fde8c8' } };
+  var TYPE_ICONS = { client: { icon: '👤', bg: '#dbeafe' }, company: { icon: '🏢', bg: '#fef9c3' }, quote: { icon: '📄', bg: '#dcfce7' }, rdv: { icon: '📅', bg: '#fde8c8' }, chantier: { icon: '🔨', bg: '#f3e8ff' } };
   var searchTimer = null;
   var activeIndex = -1;
 
