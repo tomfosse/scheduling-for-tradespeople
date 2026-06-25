@@ -4617,12 +4617,14 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
 
   const appUrl = process.env.APP_URL || `http://localhost:${PORT}`;
 
+  const dossierUrl = `${appUrl}/mes-devis/${fakeClient.id}`;
+
   // 1. Envoi devis
-  { const { html, attachments } = buildEmailBase({ title: 'Votre devis — Assist Renov', preheader: 'Votre devis est prêt', accentColor: '#1a6b3c', bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: false }) }); await send('[TEST] Envoi devis', html, attachments); }
+  { const { html, attachments } = buildEmailBase({ title: 'Votre devis — Assist Renov', preheader: 'Votre devis est prêt', accentColor: '#1a6b3c', bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: false, dossierUrl }) }); await send('[TEST] Envoi devis', html, attachments); }
 
   // 2. Relances devis N1, N2, N3
   for (const w of [1, 2, 3]) {
-    const { html, attachments } = buildEmailBase({ title: `Relance devis N°${w}`, preheader: `Relance N${w}`, accentColor: '#e67e22', bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: true, weekNum: w }) });
+    const { html, attachments } = buildEmailBase({ title: `Relance devis N°${w}`, preheader: `Relance N${w}`, accentColor: '#e67e22', bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: true, weekNum: w, dossierUrl }) });
     await send(`[TEST] Relance devis N°${w}`, html, attachments);
   }
 
