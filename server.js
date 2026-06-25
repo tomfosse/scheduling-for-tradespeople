@@ -393,11 +393,14 @@ app.get('/api/companies', (req, res) => {
 app.get('/api/companies/:id/clients-revenue', requireAuth, (req, res) => {
   const rows = db.prepare(`
     SELECT c.name as client_name, c.id as client_id,
-           COUNT(i.id) as nb_chantiers,
-           COALESCE(c.revenue, 0) as revenue
-    FROM items i
-    JOIN clients c ON c.id = i.client_id
-    WHERE i.company_id = ?
+           COUNT(DISTINCT q.id) as nb_devis_signes,
+           COALESCE(SUM(q.amount), 0) as revenue
+    FROM quotes q
+    JOIN clients c ON c.id = q.client_id
+    WHERE q.status = 'devis_signe'
+      AND q.company_name IN (
+        SELECT name FROM companies WHERE id = ?
+      )
     GROUP BY c.id, c.name
     ORDER BY revenue DESC
   `).all(req.params.id);
@@ -430,6 +433,29 @@ app.delete('/api/companies/:id', requireModifier, (req, res) => {
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
   writeLog('SOCIÉTÉ', `Supprimée : "${co?.name || req.params.id}"`, req.session.username);
   res.json({ ok: true });
+});
+
+// ── Search ────────────────────────────────────────────────────────
+
+app.get('/api/search', requireAuth, (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (q.length < 2) return res.json([]);
+  const like = '%' + q + '%';
+  const results = [];
+
+  db.prepare(`SELECT id, name, 'client' as type FROM clients WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'client', id: r.id, label: r.name, sub: 'Client', url: '/clients#' + r.id }));
+
+  db.prepare(`SELECT id, name, 'company' as type FROM companies WHERE name LIKE ? OR address LIKE ? ORDER BY name LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'company', id: r.id, label: r.name, sub: 'Société', url: '/societes#' + r.id }));
+
+  db.prepare(`SELECT q.id, q.title, q.status, c.name as client_name FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.title LIKE ? OR c.name LIKE ? ORDER BY q.created_at DESC LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'quote', id: r.id, label: r.title, sub: 'Devis · ' + r.client_name, url: '/devis' }));
+
+  db.prepare(`SELECT a.id, a.date, a.notes, c.name as client_name FROM appointments a JOIN clients c ON c.id = a.client_id WHERE c.name LIKE ? OR a.notes LIKE ? ORDER BY a.date DESC LIMIT 8`).all(like, like)
+    .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + r.client_name, sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv' }));
+
+  res.json(results.slice(0, 20));
 });
 
 // ── Clients ───────────────────────────────────────────────────────

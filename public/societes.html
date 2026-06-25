@@ -184,18 +184,18 @@
     const caData = await fetch('/api/companies/' + id + '/clients-revenue').then(r=>r.json()).catch(()=>[]);
     let caPanel = '';
     if (caData.length) {
-      caPanel = `<table class="list-table"><thead><tr><th>Client</th><th>Chantiers</th><th>CA</th></tr></thead><tbody>`;
+      caPanel = `<table class="list-table"><thead><tr><th>Client</th><th>Devis signés</th><th>CA</th></tr></thead><tbody>`;
       for (const row of caData) {
         const rev = row.revenue ? Number(row.revenue).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '—';
         caPanel += `<tr>
           <td><strong>${esc(row.client_name)}</strong></td>
-          <td>${row.nb_chantiers}</td>
+          <td>${row.nb_devis_signes}</td>
           <td style="color:var(--success);font-weight:600">${rev}</td>
         </tr>`;
       }
       caPanel += '</tbody></table>';
     } else {
-      caPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun chantier pour cette société.</p>`;
+      caPanel = `<p style="color:var(--muted);font-size:.9rem">Aucun devis signé pour cette société.</p>`;
     }
 
     document.getElementById('ficheBody').innerHTML = `

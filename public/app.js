@@ -126,6 +126,81 @@ function parseYMD(s) {
   return new Date(y, m - 1, d);
 }
 
+// ── Global search ─────────────────────────────────────────────────
+
+(function() {
+  var TYPE_ICONS = { client: { icon: '👤', bg: '#dbeafe' }, company: { icon: '🏢', bg: '#fef9c3' }, quote: { icon: '📄', bg: '#dcfce7' }, rdv: { icon: '📅', bg: '#fde8c8' } };
+  var searchTimer = null;
+  var activeIndex = -1;
+
+  function initSearch() {
+    var nav = document.querySelector('nav');
+    if (!nav) return;
+
+    var wrapper = document.createElement('div');
+    wrapper.className = 'nav-search';
+    wrapper.innerHTML = '<span class="nav-search-icon">🔍</span><input type="search" placeholder="Rechercher…" id="globalSearchInput" autocomplete="off"><div class="nav-search-results" id="globalSearchResults"></div>';
+
+    var lastLink = nav.querySelector('a:last-of-type');
+    if (lastLink) nav.insertBefore(wrapper, lastLink);
+    else nav.appendChild(wrapper);
+
+    var input = document.getElementById('globalSearchInput');
+    var dropdown = document.getElementById('globalSearchResults');
+
+    input.addEventListener('input', function() {
+      clearTimeout(searchTimer);
+      var q = input.value.trim();
+      if (q.length < 2) { dropdown.innerHTML = ''; dropdown.classList.remove('open'); activeIndex = -1; return; }
+      searchTimer = setTimeout(function() { doSearch(q); }, 200);
+    });
+
+    input.addEventListener('keydown', function(e) {
+      var items = dropdown.querySelectorAll('.nav-search-result');
+      if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, items.length - 1); highlightItem(items); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, -1); highlightItem(items); }
+      else if (e.key === 'Enter') { if (activeIndex >= 0 && items[activeIndex]) { items[activeIndex].click(); } }
+      else if (e.key === 'Escape') { dropdown.classList.remove('open'); input.blur(); }
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!wrapper.contains(e.target)) { dropdown.classList.remove('open'); activeIndex = -1; }
+    });
+  }
+
+  function highlightItem(items) {
+    for (var i = 0; i < items.length; i++) items[i].style.background = i === activeIndex ? 'var(--bg)' : '';
+  }
+
+  function doSearch(q) {
+    fetch('/api/search?q=' + encodeURIComponent(q))
+      .then(function(r) { return r.json(); })
+      .then(function(results) {
+        var dropdown = document.getElementById('globalSearchResults');
+        activeIndex = -1;
+        if (!results.length) {
+          dropdown.innerHTML = '<div class="nav-search-empty">Aucun résultat pour « ' + q.replace(/</g,'&lt;') + ' »</div>';
+        } else {
+          var html = '';
+          for (var i = 0; i < results.length; i++) {
+            var r = results[i];
+            var ti = TYPE_ICONS[r.type] || { icon: '•', bg: '#eee' };
+            html += '<a class="nav-search-result" href="' + r.url + '">'
+              + '<div class="nav-search-result-icon" style="background:' + ti.bg + '">' + ti.icon + '</div>'
+              + '<div class="nav-search-result-text"><strong>' + r.label.replace(/</g,'&lt;') + '</strong><span>' + r.sub.replace(/</g,'&lt;') + '</span></div>'
+              + '</a>';
+          }
+          dropdown.innerHTML = html;
+        }
+        dropdown.classList.add('open');
+      })
+      .catch(function() {});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSearch);
+  else initSearch();
+})();
+
 function formatRevenue(n) {
   if (!n) return '';
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
