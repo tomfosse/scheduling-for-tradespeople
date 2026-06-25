@@ -4051,8 +4051,13 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     const overlay = document.getElementById('pdfOverlay');
     document.getElementById('sigMarker').style.display = 'none';
     document.getElementById('coordLabel').textContent = '';
-    // Reset placement mode
-    _placementActive = true; togglePlacement(); // will flip to false (off)
+    // Reset placement mode (désactivé par défaut)
+    _placementActive = false;
+    document.getElementById('pdfOverlay').style.display = 'none';
+    var btn = document.getElementById('togglePlaceBtn');
+    btn.textContent = '📌 Activer le mode placement';
+    btn.style.background = ''; btn.style.color = ''; btn.style.borderColor = '';
+    document.getElementById('placeHint').textContent = 'Faites défiler le PDF pour trouver la bonne page, puis activez le mode placement et cliquez.';
     if (fileUrl) {
       embed.src = fileUrl;
       embed.style.display = 'block';
