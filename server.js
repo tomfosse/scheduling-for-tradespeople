@@ -369,7 +369,7 @@ app.get('/api/public/quotes/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
   const rawQuotes = db.prepare(`
-    SELECT id, title, description, amount, file_url, files, status, sent_at, signed_at
+    SELECT id, title, description, file_url, files, status, sent_at, signed_at
     FROM quotes WHERE client_id = ? ORDER BY created_at DESC
   `).all(req.params.clientId);
   const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
@@ -3483,7 +3483,6 @@ app.get('/mes-devis/:clientId', (req, res) => {
       display: flex; gap: 16px; align-items: flex-start; justify-content: space-between;
     }
     .devis-title { font-size: 1.05rem; font-weight: 700; color: var(--text); line-height: 1.3; }
-    .devis-amount { font-size: 1.5rem; font-weight: 800; color: var(--green); margin-top: 6px; }
 
     .badge {
       display: inline-flex; align-items: center; gap: 5px;
@@ -3555,7 +3554,6 @@ function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/[<]/g,'&lt;').replace(/[>]/g,'&gt;').replace(/["]/g,'&quot;');
 }
 function buildCard(q) {
-  var amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
   var isSigned = q.status === 'devis_signe';
   var badge = isSigned
     ? '<span class="badge badge-signed"><span class="badge-dot"><\/span>Signé<\/span>'
@@ -3576,7 +3574,6 @@ function buildCard(q) {
   return '<div class="devis-card' + (isSigned ? ' signed' : '') + '">'
     + '<div class="devis-top"><div>'
     + '<div class="devis-title">' + esc(q.title) + '<\/div>'
-    + (amount ? '<div class="devis-amount">' + amount + '<\/div>' : '')
     + '<\/div>' + badge + '<\/div>'
     + '<div class="devis-body">'
     + (q.description ? '<div class="devis-desc">' + esc(q.description) + '<\/div>' : '')
@@ -3594,14 +3591,12 @@ fetch('/api/public/quotes/${clientId}')
       app.innerHTML = '<div class="empty"><p style="font-size:1.1rem;font-weight:600;color:#374151">Aucun devis pour le moment<\/p><p style="margin-top:6px;font-size:.9rem">Votre conseiller vous enverra vos devis ici.<\/p><\/div>';
       return;
     }
-    var total = 0, signed = 0;
-    for (var i = 0; i < quotes.length; i++) { total += Number(quotes[i].amount)||0; if (quotes[i].status === 'devis_signe') signed++; }
-    var fmtTotal = total.toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
+    var signed = 0;
+    for (var i = 0; i < quotes.length; i++) { if (quotes[i].status === 'devis_signe') signed++; }
     var summary = '<div class="summary">'
       + '<div class="summary-stat"><div class="val">' + quotes.length + '<\/div><div class="lbl">Devis reçu' + (quotes.length>1?'s':'') + '<\/div><\/div>'
       + '<div class="summary-divider"><\/div>'
       + '<div class="summary-stat"><div class="val">' + signed + '<\/div><div class="lbl">Signé' + (signed>1?'s':'') + '<\/div><\/div>'
-      + (total > 0 ? '<div class="summary-divider"><\/div><div class="summary-stat"><div class="val" style="font-size:1.2rem">' + fmtTotal + '<\/div><div class="lbl">Total<\/div><\/div>' : '')
       + '<\/div>';
     var cards = '';
     for (var j = 0; j < quotes.length; j++) { cards += buildCard(quotes[j]); }
