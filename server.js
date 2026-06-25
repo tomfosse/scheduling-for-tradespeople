@@ -1891,7 +1891,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum: isReminder ? 1 : 0, dossierUrl });
     const { html: qHtml, attachments: qAtt } = buildEmailBase({
       title: isReminder ? `Relance devis — ${sampleQuote.title}` : `Votre devis — ${sampleQuote.title}`,
-      preheader: isReminder ? 'Avez-vous eu l'occasion de consulter notre devis ?' : 'Votre devis personnalisé Assist Renov est disponible.',
+      preheader: isReminder ? "Avez-vous eu l'occasion de consulter notre devis ?" : 'Votre devis personnalisé Assist Renov est disponible.',
       accentColor: isReminder ? '#c77c0a' : '#1a6b3c',
       bodyHtml: body,
     });
