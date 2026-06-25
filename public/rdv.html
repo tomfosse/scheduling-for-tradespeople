@@ -323,7 +323,7 @@
     [_clients, _companies, _users] = await Promise.all([
       DB.getClients(),
       fetch('/api/companies').then(function(r) { return r.json(); }).catch(function() { return []; }),
-      fetch('/api/users').then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; }),
+      fetch('/api/users/staff').then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; }),
     ]);
     const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;

@@ -3351,7 +3351,7 @@ app.post('/api/google/disconnect', requireAuth, requireAdmin, (req, res) => {
 
 // ── Staff users list (for RDV assignation) ────────────────────────
 app.get('/api/users/staff', requireAuth, (req, res) => {
-  const rows = db.prepare("SELECT id, username FROM users WHERE role != 'viewer' ORDER BY username").all();
+  const rows = db.prepare("SELECT id, username, first_name, last_name FROM users WHERE role != 'viewer' ORDER BY username").all();
   res.json(rows);
 });
 
