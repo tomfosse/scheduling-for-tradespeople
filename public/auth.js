@@ -89,14 +89,15 @@
 
     if (isAdmin) {
       const curPath = location.pathname;
-      const adminPages = ['/users', '/logs', '/email-previews', '/backups'];
+      const adminPages = ['/users', '/logs', '/email-previews', '/backups', '/google-settings'];
       const isAdminPage = adminPages.some(p => curPath === p);
 
       const adminItems = [
-        { href: '/users',          label: 'Utilisateurs' },
-        { href: '/logs',           label: 'Journaux' },
-        { href: '/email-previews', label: 'Prévisus mail' },
-        { href: '/backups',        label: 'Backups' },
+        { href: '/users',           label: 'Utilisateurs' },
+        { href: '/logs',            label: 'Journaux' },
+        { href: '/email-previews',  label: 'Prévisus mail' },
+        { href: '/backups',         label: 'Backups' },
+        { href: '/google-settings', label: 'Google Agenda' },
       ];
 
       // Dropdown wrapper

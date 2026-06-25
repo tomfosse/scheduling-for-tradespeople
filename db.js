@@ -99,6 +99,16 @@ try { db.prepare("ALTER TABLE quotes ADD COLUMN company_name TEXT NOT NULL DEFAU
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 
+// ── Settings table ────────────────────────────────────────────────
+db.exec(`CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+)`);
+
+// ── Migrations appointments ───────────────────────────────────────
+try { db.prepare("ALTER TABLE appointments ADD COLUMN user_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE appointments ADD COLUMN google_event_id TEXT DEFAULT NULL").run(); } catch {}
+
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (
   id TEXT PRIMARY KEY,

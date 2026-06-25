@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Agenda - Assist Renov</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+</head>
+<body>
+
+<nav>
+  <span class="logo"><img src="/favicon.png" alt="logo" class="nav-favicon"> Planning</span>
+  <a href="/">Planning</a>
+</nav>
+
+<main style="max-width:560px;margin:0 auto">
+  <h1>Google Agenda</h1>
+
+  <div class="card" id="statusCard">
+    <h2>Connexion</h2>
+    <div id="statusBody">Chargement…</div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Comment ça marche</h2>
+    <ul style="font-size:.9rem;color:var(--muted);line-height:1.8;padding-left:18px;margin:0">
+      <li>Une fois connecté, chaque rendez-vous créé est automatiquement ajouté à votre Google Agenda.</li>
+      <li>Le titre de l'événement utilise les initiales des participants (ex: <strong>PF / SM - Nom du client</strong>).</li>
+      <li>Les modifications et suppressions de RDV se synchronisent aussi.</li>
+      <li>Nécessite que <code>GOOGLE_CLIENT_ID</code> et <code>GOOGLE_CLIENT_SECRET</code> soient définis dans le fichier <code>.env</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Configuration .env requise</h2>
+    <pre style="background:#f4f6f8;border-radius:6px;padding:14px;font-size:.82rem;overflow-x:auto;margin:0">GOOGLE_CLIENT_ID=votre_client_id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=votre_client_secret
+GOOGLE_REDIRECT_URI=https://votre-domaine.com/api/google/callback</pre>
+    <p style="font-size:.82rem;color:var(--muted);margin-top:10px">
+      Créez vos identifiants OAuth 2.0 dans la
+      <a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a>
+      avec l'URI de redirection ci-dessus.
+    </p>
+  </div>
+</main>
+
+<script src="auth.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+
+  async function loadStatus() {
+    const s = await fetch('/api/google/status').then(r => r.json()).catch(() => ({}));
+    const card = document.getElementById('statusBody');
+
+    if (!s.configured) {
+      card.innerHTML = `
+        <div class="alert alert-error show" style="margin-bottom:0">
+          GOOGLE_CLIENT_ID non configuré dans le fichier .env du serveur.
+        </div>`;
+      return;
+    }
+
+    if (params.get('success') === '1') {
+      card.innerHTML += `<div class="alert alert-success show" style="margin-bottom:12px">Compte Google connecté avec succès.</div>`;
+    }
+    if (params.get('error') === '1') {
+      card.innerHTML += `<div class="alert alert-error show" style="margin-bottom:12px">Erreur lors de la connexion. Vérifiez votre configuration.</div>`;
+    }
+
+    if (s.connected) {
+      card.innerHTML += `
+        <div style="display:flex;align-items:center;gap:12px;padding:14px;background:#f0faf4;border-radius:8px;border:1px solid #c8e0cc;margin-bottom:16px">
+          <span style="font-size:1.8rem">✅</span>
+          <div>
+            <div style="font-weight:700;color:#1a6b3c">Connecté</div>
+            <div style="font-size:.85rem;color:var(--muted)">${s.email || 'Compte Google'}</div>
+          </div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="disconnect()">Déconnecter</button>`;
+    } else {
+      card.innerHTML += `
+        <div style="display:flex;align-items:center;gap:12px;padding:14px;background:#fafafa;border-radius:8px;border:1px solid var(--border);margin-bottom:16px">
+          <span style="font-size:1.8rem">🔌</span>
+          <div>
+            <div style="font-weight:700;color:var(--text)">Non connecté</div>
+            <div style="font-size:.85rem;color:var(--muted)">Aucun compte Google lié</div>
+          </div>
+        </div>
+        <a href="/api/google/auth" class="btn btn-success">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" width="18" style="vertical-align:middle;margin-right:6px">
+          Se connecter avec Google
+        </a>`;
+    }
+  }
+
+  async function disconnect() {
+    if (!confirm('Déconnecter le compte Google ? Les prochains RDV ne seront plus synchronisés.')) return;
+    await fetch('/api/google/disconnect', { method: 'POST' });
+    location.href = '/google-settings';
+  }
+
+  loadStatus();
+</script>
+</body>
+</html>

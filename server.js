@@ -10,6 +10,7 @@ const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
 const PDFDocument = require('pdfkit');
 const { execFileSync } = require('child_process');
+const { google }  = require('googleapis');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -1911,6 +1912,12 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const fakeClient3 = cl3 || { name: 'Marie Dupont', emails: '[]' };
     const dateFR3 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
     html = buildEmailBase({ title: 'Merci pour notre échange — Assist Renov', preheader: `Suite à notre rendez-vous du ${dateFR3}, votre devis est en cours.`, accentColor: '#1a6b3c', bodyHtml: buildRdvFollowupBody(sampleAppt, fakeClient3) }).html;
+  } else if (type === 'rdv-visio') {
+    const sampleAppt = db.prepare("SELECT * FROM appointments WHERE visio_link != '' ORDER BY created_at DESC LIMIT 1").get()
+      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: 'Visite de chantier et validation des travaux.', visio_link: 'https://meet.google.com/abc-defg-hij' };
+    const cl4 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
+    const fakeClient4 = cl4 || { name: 'Marie Dupont', emails: '[]' };
+    html = buildEmailBase({ title: 'Votre lien de visioconférence — Assist Renov', preheader: `Votre lien pour le RDV du ${formatDateTimeFR(sampleAppt.date, sampleAppt.time)}.`, accentColor: '#1a6b3c', bodyHtml: buildVisioEmailBody(sampleAppt, fakeClient4) }).html;
   } else if (type === 'welcome') {
     const faviconPath2 = path.join(__dirname, 'public', 'favicon.png');
     const b64w = fs.existsSync(faviconPath2) ? `data:image/png;base64,${fs.readFileSync(faviconPath2).toString('base64')}` : '';
@@ -2059,6 +2066,11 @@ ${ADMIN_NAV}
     <span class="tag" style="background:#e3f2fd;color:#0d47a1">RDV</span>
     <h3>Suivi RDV (72h)</h3>
     <p>Email envoyé 72h après un rendez-vous pour informer que le devis est en cours</p>
+  </a>
+  <a class="card" href="/api/email-preview/rdv-visio" target="_blank">
+    <span class="tag" style="background:#e8f5e9;color:#2e7d32">RDV</span>
+    <h3>Lien visioconférence</h3>
+    <p>Email envoyé manuellement pour transmettre le lien de visio au client</p>
   </a>
 </div>
 </main>
@@ -2881,6 +2893,145 @@ cron.schedule('0 9 * * *', processAppointmentEmails, { timezone: 'Europe/Paris' 
 
 // ── CRUD Rendez-vous ──────────────────────────────────────────────
 
+// ── Google Calendar ───────────────────────────────────────────────
+
+function getOAuthClient() {
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI
+    || `${(process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/google/callback`;
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    redirectUri
+  );
+}
+
+function getStoredGoogleTokens() {
+  const row = db.prepare("SELECT value FROM settings WHERE key='google_tokens'").get();
+  return row ? JSON.parse(row.value) : null;
+}
+
+function getAuthenticatedGoogleClient() {
+  const tokens = getStoredGoogleTokens();
+  if (!tokens || !process.env.GOOGLE_CLIENT_ID) return null;
+  const client = getOAuthClient();
+  client.setCredentials(tokens);
+  client.on('tokens', (newTokens) => {
+    const merged = { ...tokens, ...newTokens };
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('google_tokens', ?)").run(JSON.stringify(merged));
+  });
+  return client;
+}
+
+function getUserInitials(username) {
+  const parts = String(username || '').trim().split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return username.slice(0, 2).toUpperCase();
+}
+
+async function syncCalendarEvent(appt, client, userIds) {
+  const auth = getAuthenticatedGoogleClient();
+  if (!auth) return null;
+
+  const users = userIds && userIds.length
+    ? db.prepare(`SELECT username FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`)
+        .all(...userIds)
+    : [];
+  const initials = users.map(u => getUserInitials(u.username)).join(' / ');
+  const title = initials ? `${initials} - ${client.name}` : `RDV Assist Renov — ${client.name}`;
+
+  const [y, m, d] = appt.date.split('-').map(Number);
+  const [hh = 9, mm = 0] = (appt.time || '09:00').split(':').map(Number);
+  const startDt = new Date(y, m - 1, d, hh, mm);
+  const endDt   = new Date(startDt.getTime() + (appt.duration_minutes || 60) * 60000);
+
+  const event = {
+    summary: title,
+    description: [appt.notes || '', appt.visio_link ? `Lien visio : ${appt.visio_link}` : ''].filter(Boolean).join('\n'),
+    start: { dateTime: startDt.toISOString(), timeZone: 'Europe/Paris' },
+    end:   { dateTime: endDt.toISOString(),   timeZone: 'Europe/Paris' },
+    ...(appt.visio_link ? { location: appt.visio_link } : {}),
+  };
+
+  const cal = google.calendar({ version: 'v3', auth });
+  try {
+    if (appt.google_event_id) {
+      const r = await cal.events.update({ calendarId: 'primary', eventId: appt.google_event_id, requestBody: event });
+      return r.data.id;
+    } else {
+      const r = await cal.events.insert({ calendarId: 'primary', requestBody: event });
+      return r.data.id;
+    }
+  } catch(e) {
+    console.error('Google Calendar error:', e.message);
+    return null;
+  }
+}
+
+async function deleteCalendarEvent(eventId) {
+  if (!eventId) return;
+  const auth = getAuthenticatedGoogleClient();
+  if (!auth) return;
+  const cal = google.calendar({ version: 'v3', auth });
+  try { await cal.events.delete({ calendarId: 'primary', eventId }); } catch(e) {
+    console.error('Google Calendar delete error:', e.message);
+  }
+}
+
+// ── Email visio ───────────────────────────────────────────────────
+
+function buildVisioEmailBody(appt, client) {
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const firstName = (client.name || '').split(/[\s,]+/)[0];
+  return `
+<p style="margin:0 0 18px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(firstName)}</strong>,</p>
+<p style="margin:0 0 18px;font-size:1rem;color:#2c3e50">
+  Votre rendez-vous avec Assist Renov est prévu le <strong>${dateFR}</strong>.
+  Nous vous communiquons ci-dessous votre lien de visioconférence pour rejoindre la réunion.
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0">
+  <tr><td align="center">
+    <a href="${appt.visio_link}"
+       style="display:inline-block;padding:14px 32px;background:#1a6b3c;color:#fff;text-decoration:none;border-radius:8px;font-size:1rem;font-weight:700;letter-spacing:.3px">
+      🎥 Rejoindre la visioconférence
+    </a>
+  </td></tr>
+</table>
+<table cellpadding="0" cellspacing="0" style="background:#f4f8f4;border-radius:8px;border:1px solid #c8e0cc;margin-bottom:24px;width:100%">
+  <tr><td style="padding:16px 20px">
+    <div style="font-size:.82rem;color:#5a7a5a;text-transform:uppercase;font-weight:700;letter-spacing:.5px;margin-bottom:6px">Lien direct</div>
+    <a href="${appt.visio_link}" style="color:#1a6b3c;font-size:.9rem;word-break:break-all">${appt.visio_link}</a>
+  </td></tr>
+</table>
+${appt.notes ? `<p style="margin:0 0 18px;font-size:.9rem;color:#555"><strong>Note :</strong> ${esc(appt.notes)}</p>` : ''}
+<p style="margin:0 0 8px;font-size:.9rem;color:#555">
+  En cas de difficulté de connexion, n'hésitez pas à nous contacter.
+</p>
+<p style="margin:24px 0 0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+}
+
+async function sendVisioLinkEmail(appt, client) {
+  let emails = [];
+  try { emails = JSON.parse(client.emails || '[]'); } catch {}
+  if (!emails.length) return;
+  const { html, attachments } = buildEmailBase({
+    title: 'Votre lien de visioconférence — Assist Renov',
+    preheader: `Votre rendez-vous du ${formatDateTimeFR(appt.date, appt.time)} — lien visio joint.`,
+    accentColor: '#1a6b3c',
+    bodyHtml: buildVisioEmailBody(appt, client),
+  });
+  const transporter = getMailTransport();
+  if (!transporter) return;
+  const IS_PROD = process.env.NODE_ENV === 'production';
+  await transporter.sendMail({
+    from: `"Assist Renov" <${process.env.SMTP_FROM || 'noreply@assist-renov.com'}>`,
+    to: emails[0],
+    ...(IS_PROD ? { bcc: 'rdv@assist-renov.com' } : {}),
+    subject: `Votre lien de visioconférence — RDV du ${formatDateTimeFR(appt.date, appt.time)}`,
+    html,
+    attachments,
+  });
+}
+
 app.get('/api/appointments', requireAuth, (req, res) => {
   const { clientId } = req.query;
   let rows;
@@ -2901,20 +3052,29 @@ app.get('/api/appointments', requireAuth, (req, res) => {
 });
 
 app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, date, time, duration_minutes, notes, visio_link } = req.body;
+  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids } = req.body;
   if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
 
   const id = uid();
   const created_at = new Date().toISOString();
+  const userIdsJson = JSON.stringify(Array.isArray(user_ids) ? user_ids : []);
   db.prepare(`
-    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?)
-  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at);
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)
+  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson);
 
-  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
+  let appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
   writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
+
+  // Sync Google Calendar
+  const userIdsArr = Array.isArray(user_ids) ? user_ids : [];
+  const googleEventId = await syncCalendarEvent(appt, client, userIdsArr).catch(() => null);
+  if (googleEventId) {
+    db.prepare('UPDATE appointments SET google_event_id=? WHERE id=?').run(googleEventId, id);
+    appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
+  }
 
   // Envoyer confirmation au client
   await sendAppointmentConfirmation(appt, client);
@@ -2922,25 +3082,107 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
   res.json(appt);
 });
 
-app.put('/api/appointments/:id', requireAuth, requireModifier, (req, res) => {
-  const { date, time, duration_minutes, notes, visio_link, status } = req.body;
+app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
+  const { date, time, duration_minutes, notes, visio_link, status, user_ids } = req.body;
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
 
+  const userIdsJson = Array.isArray(user_ids) ? JSON.stringify(user_ids) : appt.user_ids;
   db.prepare(`
-    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=? WHERE id=?
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=? WHERE id=?
   `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
-         notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status, req.params.id);
+         notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status,
+         userIdsJson, req.params.id);
+
+  const updated = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);
+
+  // Sync Google Calendar
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(updated.client_id);
+  if (client) {
+    let userIdsArr;
+    try { userIdsArr = JSON.parse(userIdsJson || '[]'); } catch { userIdsArr = []; }
+    const gId = await syncCalendarEvent(updated, client, userIdsArr).catch(() => null);
+    if (gId && !updated.google_event_id) db.prepare('UPDATE appointments SET google_event_id=? WHERE id=?').run(gId, req.params.id);
+  }
+
   res.json(db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id));
 });
 
-app.delete('/api/appointments/:id', requireAuth, requireModifier, (req, res) => {
+app.delete('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
   db.prepare('DELETE FROM appointments WHERE id=?').run(req.params.id);
+  if (appt.google_event_id) await deleteCalendarEvent(appt.google_event_id).catch(() => {});
   writeLog('RDV', `Rendez-vous ${req.params.id} supprimé`, req.session.username);
   res.json({ ok: true });
+});
+
+// ── Send visio link ───────────────────────────────────────────────
+app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove, async (req, res) => {
+  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
+  if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+  const { visio_link } = req.body;
+  const link = visio_link || appt.visio_link;
+  if (!link) return res.status(400).json({ error: 'Aucun lien visio renseigné.' });
+  if (visio_link && visio_link !== appt.visio_link) {
+    db.prepare('UPDATE appointments SET visio_link=? WHERE id=?').run(visio_link, req.params.id);
+  }
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(appt.client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+  await sendVisioLinkEmail({ ...appt, visio_link: link }, client);
+  writeLog('RDV', `Lien visio envoyé pour RDV ${req.params.id}`, req.session.username);
+  res.json({ ok: true });
+});
+
+// ── Google OAuth ──────────────────────────────────────────────────
+app.get('/api/google/status', requireAuth, requireAdmin, (req, res) => {
+  if (!process.env.GOOGLE_CLIENT_ID) return res.json({ connected: false, configured: false });
+  const tokens = getStoredGoogleTokens();
+  res.json({ connected: !!tokens, configured: true, email: tokens?.email || null });
+});
+
+app.get('/api/google/auth', requireAuth, requireAdmin, (req, res) => {
+  if (!process.env.GOOGLE_CLIENT_ID) return res.status(400).json({ error: 'GOOGLE_CLIENT_ID non configuré.' });
+  const client = getOAuthClient();
+  const url = client.generateAuthUrl({
+    access_type: 'offline',
+    scope: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/userinfo.email'],
+    prompt: 'consent',
+  });
+  res.redirect(url);
+});
+
+app.get('/api/google/callback', async (req, res) => {
+  const { code, error } = req.query;
+  if (error || !code) return res.redirect('/google-settings?error=1');
+  try {
+    const client = getOAuthClient();
+    const { tokens } = await client.getToken(code);
+    const tempClient = getOAuthClient();
+    tempClient.setCredentials(tokens);
+    const oauth2 = google.oauth2({ version: 'v2', auth: tempClient });
+    const userInfo = await oauth2.userinfo.get();
+    const tokenData = { ...tokens, email: userInfo.data.email };
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('google_tokens', ?)").run(JSON.stringify(tokenData));
+    writeLog('GOOGLE', `Compte Google connecté : ${userInfo.data.email}`, req.session?.username);
+    res.redirect('/google-settings?success=1');
+  } catch(e) {
+    console.error('Google callback error:', e.message);
+    res.redirect('/google-settings?error=1');
+  }
+});
+
+app.post('/api/google/disconnect', requireAuth, requireAdmin, (req, res) => {
+  db.prepare("DELETE FROM settings WHERE key='google_tokens'").run();
+  writeLog('GOOGLE', 'Compte Google déconnecté', req.session.username);
+  res.json({ ok: true });
+});
+
+// ── Staff users list (for RDV assignation) ────────────────────────
+app.get('/api/users/staff', requireAuth, (req, res) => {
+  const rows = db.prepare("SELECT id, username FROM users WHERE role != 'viewer' ORDER BY username").all();
+  res.json(rows);
 });
 
 // ── Emails Devis ──────────────────────────────────────────────────
@@ -3567,6 +3809,10 @@ app.get('/rdv-ics/:id.ics', (req, res) => {
 });
 
 // Route page interactions
+app.get('/google-settings', requireAuth, requireAdmin, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'google-settings.html'));
+});
+
 app.get('/interactions', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'interactions.html'));
 });

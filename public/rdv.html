@@ -55,8 +55,10 @@
             <input type="time" id="rdvTime">
           </div>
           <div class="field">
-            <label>Lien visioconférence</label>
-            <input type="url" id="rdvVisio" placeholder="https://meet.google.com/...">
+            <label>Participants (équipe)</label>
+            <select id="rdvUserIds" multiple style="height:90px">
+            </select>
+            <span style="font-size:.78rem;color:var(--muted)">Ctrl+clic pour sélectionner plusieurs personnes</span>
           </div>
           <div class="field">
             <label>Notes</label>
@@ -90,10 +92,28 @@
   </div>
 </main>
 
+<!-- Visio modal -->
+<div class="modal-overlay" id="visioModal">
+  <div class="modal" style="max-width:400px">
+    <h3>Envoyer le lien visio</h3>
+    <div class="alert" id="visioAlert"></div>
+    <div class="field" style="margin-top:12px">
+      <label>Lien de visioconférence</label>
+      <input type="url" id="visioLinkInput" placeholder="https://meet.google.com/...">
+    </div>
+    <p style="font-size:.82rem;color:var(--muted);margin-top:8px">Le client recevra un email avec ce lien pour rejoindre la réunion.</p>
+    <div class="modal-actions">
+      <button class="btn btn-success" id="visioSendBtn">Envoyer</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('visioModal').classList.remove('open')">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
-  let _clients = [], _appointments = [];
+  let _clients = [], _appointments = [], _staff = [];
+  let _visioRdvId = null;
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
 
   function esc(s) {
@@ -109,15 +129,29 @@
   const RDV_CLASS  = { scheduled:'status-scheduled', done:'status-done', cancelled:'status-cancelled' };
 
   async function init() {
-    _clients = await DB.getClients();
+    [_clients, _staff] = await Promise.all([
+      DB.getClients(),
+      fetch('/api/users/staff').then(r=>r.json()).catch(()=>[]),
+    ]);
     const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    const staffOpts = _staff.map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join('');
+    document.getElementById('rdvUserIds').innerHTML = staffOpts;
     await loadAppointments();
   }
 
   async function loadAppointments() {
     _appointments = await fetch('/api/appointments').then(r=>r.json());
     renderAppointments();
+  }
+
+  function getUserLabels(userIdsJson) {
+    let ids = [];
+    try { ids = JSON.parse(userIdsJson || '[]'); } catch {}
+    return ids.map(id => {
+      const u = _staff.find(s => s.id === id);
+      return u ? u.username : null;
+    }).filter(Boolean).join(', ');
   }
 
   function renderAppointments() {
@@ -130,19 +164,19 @@
       return;
     }
 
-    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Notes</th><th>Statut</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th>Date</th><th>Client</th><th>Participants</th><th>Statut</th><th></th></tr></thead><tbody>';
     for (const a of list) {
-      const visioBtn = a.visio_link
-        ? `<a href="${esc(a.visio_link)}" target="_blank" class="btn btn-ghost btn-sm" title="Lien visio">🎥</a>`
-        : '';
+      const userLabels = getUserLabels(a.user_ids);
+      const visioLink = a.visio_link;
       html += `<tr>
         <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
-        <td>${esc(a.client_name || '—')}</td>
-        <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.notes || '—')}</td>
+        <td>${esc(a.client_name || '—')}<br><span style="color:var(--muted);font-size:.75rem">${esc(a.notes||'')}</span></td>
+        <td style="font-size:.82rem;color:var(--muted)">${userLabels || '—'}</td>
         <td><span class="status-badge ${RDV_CLASS[a.status]||''}">${RDV_STATUS[a.status]||a.status}</span></td>
         <td style="white-space:nowrap">
-          ${visioBtn}
+          ${visioLink ? `<a href="${esc(visioLink)}" target="_blank" class="btn btn-ghost btn-sm" title="Ouvrir visio">🎥</a>` : ''}
           ${canEdit() ? `
+            <button class="btn btn-ghost btn-sm" title="Envoyer lien visio" onclick="openVisioModal('${a.id}','${esc(visioLink||'')}')">📧 Visio</button>
             <button class="btn btn-ghost btn-sm" onclick="editRdv('${a.id}')">Modifier</button>
             <button class="btn btn-danger btn-sm" onclick="deleteRdv('${a.id}')">Suppr.</button>
           ` : ''}
@@ -155,15 +189,52 @@
 
   document.getElementById('rdvFilterStatus').addEventListener('change', renderAppointments);
 
+  // ── Visio modal ──────────────────────────────────────────────────
+  function openVisioModal(rdvId, currentLink) {
+    _visioRdvId = rdvId;
+    document.getElementById('visioLinkInput').value = currentLink || '';
+    document.getElementById('visioAlert').className = 'alert';
+    document.getElementById('visioModal').classList.add('open');
+  }
+  document.getElementById('visioModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('visioSendBtn').onclick = async () => {
+    const link = document.getElementById('visioLinkInput').value.trim();
+    if (!link) {
+      document.getElementById('visioAlert').textContent = 'Veuillez saisir un lien.';
+      document.getElementById('visioAlert').className = 'alert alert-error show';
+      return;
+    }
+    document.getElementById('visioSendBtn').disabled = true;
+    const r = await fetch(`/api/appointments/${_visioRdvId}/send-visio`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visio_link: link }),
+    });
+    document.getElementById('visioSendBtn').disabled = false;
+    if (!r.ok) {
+      const d = await r.json();
+      document.getElementById('visioAlert').textContent = d.error || 'Erreur.';
+      document.getElementById('visioAlert').className = 'alert alert-error show';
+    } else {
+      document.getElementById('visioModal').classList.remove('open');
+      showAlert('Lien visio envoyé au client par email.');
+      await loadAppointments();
+    }
+  };
+
+  // ── Form ─────────────────────────────────────────────────────────
   document.getElementById('rdvForm').addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('rdvEditId').value;
+    const userSelect = document.getElementById('rdvUserIds');
+    const user_ids = Array.from(userSelect.selectedOptions).map(o => o.value);
     const payload = {
       client_id: document.getElementById('rdvClientId').value,
       date: document.getElementById('rdvDate').value,
       time: document.getElementById('rdvTime').value,
-      visio_link: document.getElementById('rdvVisio').value,
       notes: document.getElementById('rdvNotes').value,
+      user_ids,
     };
     if (!payload.client_id || !payload.date) return showAlert('Client et date requis.','error');
 
@@ -179,6 +250,7 @@
   function resetRdvForm() {
     document.getElementById('rdvEditId').value = '';
     document.getElementById('rdvForm').reset();
+    Array.from(document.getElementById('rdvUserIds').options).forEach(o => o.selected = false);
     document.getElementById('rdvFormTitle').textContent = 'Nouveau rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
     document.getElementById('rdvCancelBtn').style.display = 'none';
@@ -187,12 +259,16 @@
   function editRdv(id) {
     const a = _appointments.find(x => x.id === id);
     if (!a) return;
+    let userIds = [];
+    try { userIds = JSON.parse(a.user_ids || '[]'); } catch {}
     document.getElementById('rdvEditId').value = id;
     document.getElementById('rdvClientId').value = a.client_id;
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
-    document.getElementById('rdvVisio').value = a.visio_link || '';
     document.getElementById('rdvNotes').value = a.notes || '';
+    Array.from(document.getElementById('rdvUserIds').options).forEach(o => {
+      o.selected = userIds.includes(o.value);
+    });
     document.getElementById('rdvFormTitle').textContent = 'Modifier le rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
     document.getElementById('rdvCancelBtn').style.display = '';
