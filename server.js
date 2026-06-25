@@ -989,7 +989,8 @@ function getMailTransport() {
 
 // L'adresse expéditeur doit correspondre au compte SMTP authentifié
 function getMailFrom() {
-  return process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || '';
+  const addr = process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || '';
+  return addr ? `"Assist-Renov" <${addr}>` : '';
 }
 
 // ── Formatage date française ──────────────────────────────────────
