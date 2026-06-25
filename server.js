@@ -3554,10 +3554,6 @@ function fmtDate(s) {
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/[<]/g,'&lt;').replace(/[>]/g,'&gt;').replace(/["]/g,'&quot;');
 }
-function trackedUrl(fileUrl, quoteId) {
-  var mm = String(fileUrl||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
-  return mm ? '/devis-pdf-track/' + quoteId + '/' + mm[1] : (fileUrl||'');
-}
 function buildCard(q) {
   var amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
   var isSigned = q.status === 'devis_signe';
@@ -3570,7 +3566,7 @@ function buildCard(q) {
     var links = '';
     for (var i = 0; i < fileList.length; i++) {
       var label = fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF';
-      links += '<a class="pdf-btn" href="' + esc(trackedUrl(fileList[i].url, q.id)) + '" target="_blank">' + label + '<\/a>';
+      links += '<a class="pdf-btn" href="' + esc(fileList[i].url||'') + '" target="_blank">' + label + '<\/a>';
     }
     pdfHtml = '<div class="devis-separator"><\/div><div class="devis-body" style="padding-top:0"><div class="pdf-list">' + links + '<\/div><\/div>';
   }
@@ -3763,24 +3759,6 @@ app.get('/devis-pdf/:filename', (req, res) => {
   res.sendFile(filePath);
 });
 
-// Route trackée — enregistre le premier téléchargement du PDF par le client
-app.get('/devis-pdf-track/:quoteId/:filename', (req, res) => {
-  const filename = path.basename(req.params.filename);
-  if (!/^devis-[a-f0-9]+\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
-  const filePath = path.join(DEVIS_PDF_DIR, filename);
-  if (!fs.existsSync(filePath)) return res.status(404).send('Fichier introuvable.');
-
-  const quoteId = req.params.quoteId;
-  const quote = db.prepare('SELECT id, downloaded_at FROM quotes WHERE id=?').get(quoteId);
-  if (quote && !quote.downloaded_at) {
-    db.prepare('UPDATE quotes SET downloaded_at=? WHERE id=?').run(getTodayParis(), quoteId);
-    writeLog('DEVIS', `PDF devis ${quoteId} téléchargé pour la première fois`);
-  }
-
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-  res.sendFile(filePath);
-});
 
 // ── ICS (iCalendar) pour ajout au calendrier ─────────────────────
 
