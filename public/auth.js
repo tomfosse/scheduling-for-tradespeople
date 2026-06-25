@@ -29,6 +29,14 @@
     const nav = document.querySelector('nav');
     if (!nav) return;
 
+    // ── Active link highlight ──
+    const curPath = location.pathname;
+    nav.querySelectorAll('a[href]').forEach(a => {
+      if (a.getAttribute('href') === curPath || (curPath === '/' && a.getAttribute('href') === '/')) {
+        a.classList.add('active');
+      }
+    });
+
     // ── Burger mobile ──
     const burger = document.createElement('button');
     burger.className = 'nav-burger';
@@ -75,9 +83,16 @@
     interactionsWrapper.appendChild(interactionsToggle);
     interactionsWrapper.appendChild(interactionsDropdown);
 
+    const divider1 = document.createElement('div');
+    divider1.className = 'nav-divider';
     const addItemLink = nav.querySelector('a[href="/add-item"]');
-    if (addItemLink) nav.insertBefore(interactionsWrapper, addItemLink);
-    else nav.appendChild(interactionsWrapper);
+    if (addItemLink) {
+      nav.insertBefore(divider1, addItemLink);
+      nav.insertBefore(interactionsWrapper, addItemLink);
+    } else {
+      nav.appendChild(divider1);
+      nav.appendChild(interactionsWrapper);
+    }
 
     if (isViewer || isArtisan) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
@@ -154,6 +169,11 @@
       wrapper.appendChild(dropdown);
       nav.appendChild(wrapper);
     }
+
+    // Divider before user
+    const divider2 = document.createElement('div');
+    divider2.className = 'nav-divider';
+    nav.appendChild(divider2);
 
     // User avatar dropdown
     const userWrapper = document.createElement('div');
