@@ -3331,6 +3331,11 @@ app.get('/api/quotes', requireAuth, (req, res) => {
   res.json(rows);
 });
 
+function syncClientRevenue(clientId) {
+  const row = db.prepare("SELECT COALESCE(SUM(amount),0) as total FROM quotes WHERE client_id=? AND status='devis_signe'").get(clientId);
+  db.prepare('UPDATE clients SET revenue=? WHERE id=?').run(row.total, clientId);
+}
+
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   const { client_id, title, description, amount, file_url, files = [] } = req.body;
   if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
@@ -3347,6 +3352,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   `).run(id, client_id, title, description || '', amount || 0, file_url || '', filesJson, now, today);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
+  syncClientRevenue(client_id);
   writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}`, req.session.username);
 
   await sendQuoteNotification(quote, client);
@@ -3400,6 +3406,7 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
     amount ?? quote.amount, file_url ?? quote.file_url,
     filesJson, status ?? quote.status, signed_at, req.params.id
   );
+  syncClientRevenue(quote.client_id);
   writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);
   const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
@@ -3409,6 +3416,7 @@ app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
   db.prepare('DELETE FROM quotes WHERE id=?').run(req.params.id);
+  syncClientRevenue(quote.client_id);
   writeLog('DEVIS', `Devis ${req.params.id} supprimé`, req.session.username);
   res.json({ ok: true });
 });
