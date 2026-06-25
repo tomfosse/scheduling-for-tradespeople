@@ -92,6 +92,9 @@ try { db.prepare("ALTER TABLE companies ADD COLUMN emails TEXT NOT NULL DEFAULT 
 // ── Migrations items (custom_color) ───────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").run(); } catch {}
 
+// ── Migrations quotes ─────────────────────────────────────────────
+try { db.prepare("ALTER TABLE quotes ADD COLUMN files TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 

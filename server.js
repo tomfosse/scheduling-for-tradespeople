@@ -2881,18 +2881,21 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   const firstName = esc(client.name).split(' ')[0];
   const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
 
+  const quoteFiles = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
+  if (!quoteFiles.length && quote.file_url) quoteFiles.push({ url: quote.file_url, name: 'Télécharger ce devis' });
+  const pdfBtns = quoteFiles.map((f, i) => `<td style="padding-right:10px">
+    <table cellpadding="0" cellspacing="0" role="presentation">
+      <tr><td style="background:#1a6b3c;border-radius:8px">
+        <a href="${esc(f.url)}" style="display:inline-block;padding:13px 24px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
+          📄 ${quoteFiles.length > 1 ? `Document ${i+1}` : 'Télécharger ce devis'}
+        </a>
+      </td></tr>
+    </table>
+  </td>`).join('');
   const ctaBtns = `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0">
       <tr>
-        ${quote.file_url ? `<td style="padding-right:10px">
-          <table cellpadding="0" cellspacing="0" role="presentation">
-            <tr><td style="background:#1a6b3c;border-radius:8px">
-              <a href="${esc(quote.file_url)}" style="display:inline-block;padding:13px 24px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
-                📄 Télécharger ce devis
-              </a>
-            </td></tr>
-          </table>
-        </td>` : ''}
+        ${pdfBtns}
         ${dossierUrl ? `<td>
           <table cellpadding="0" cellspacing="0" role="presentation">
             <tr><td style="background:#f0f4f8;border:1.5px solid #c8d5e4;border-radius:8px">
@@ -3075,10 +3078,11 @@ cron.schedule('0 9 * * *', processQuoteReminders, { timezone: 'Europe/Paris' });
 app.get('/api/public/quotes/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
-  const quotes = db.prepare(`
-    SELECT id, title, description, amount, file_url, status, sent_at, signed_at
+  const rawQuotes = db.prepare(`
+    SELECT id, title, description, amount, file_url, files, status, sent_at, signed_at
     FROM quotes WHERE client_id = ? ORDER BY created_at ASC
   `).all(req.params.clientId);
+  const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
   res.json({ client, quotes });
 });
 
@@ -3147,7 +3151,7 @@ fetch('/api/public/quotes/${req.params.clientId}')
           \${q.description ? \`<div class="desc">\${q.description}</div>\` : ''}
           \${q.sent_at ? \`<div class="date">Envoyé le \${q.sent_at}</div>\` : ''}
           \${q.signed_at ? \`<div class="date" style="color:#1a7a45">Signé le \${q.signed_at}</div>\` : ''}
-          \${q.file_url ? \`<a class="btn" href="\${q.file_url}" target="_blank">📄 Télécharger le PDF</a>\` : ''}
+          \${(()=>{ const fs=(q.files&&q.files.length)?q.files:(q.file_url?[{url:q.file_url,name:'Télécharger le PDF'}]:[]); return fs.map((f,i)=>\`<a class="btn" href="\${f.url}" target="_blank">📄 \${fs.length>1?'Document '+(i+1):'Télécharger le PDF'}</a>\`).join(''); })()}
         </div>
       </div>\`;
     }).join('');
@@ -3176,11 +3180,12 @@ app.get('/api/quotes', requireAuth, (req, res) => {
       ORDER BY q.created_at DESC
     `).all();
   }
+  rows = rows.map(r => ({ ...r, files: (() => { try { return JSON.parse(r.files || '[]'); } catch { return []; } })() }));
   res.json(rows);
 });
 
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, title, description, amount, file_url } = req.body;
+  const { client_id, title, description, amount, file_url, files = [] } = req.body;
   if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
@@ -3188,10 +3193,11 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   const id = uid();
   const now = new Date().toISOString();
   const today = getTodayParis();
+  const filesJson = JSON.stringify(Array.isArray(files) ? files : []);
   db.prepare(`
-    INSERT INTO quotes (id, client_id, title, description, amount, file_url, status, created_at, sent_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
-  `).run(id, client_id, title, description || '', amount || 0, file_url || '', now, today);
+    INSERT INTO quotes (id, client_id, title, description, amount, file_url, files, status, created_at, sent_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
+  `).run(id, client_id, title, description || '', amount || 0, file_url || '', filesJson, now, today);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
   writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}`, req.session.username);
@@ -3219,7 +3225,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
 });
 
 app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
-  const { title, description, amount, file_url, status } = req.body;
+  const { title, description, amount, file_url, files, status } = req.body;
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
 
@@ -3227,15 +3233,17 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   if (status === 'devis_signe' && !signed_at) signed_at = getTodayParis();
   if (status === 'devis_envoye') signed_at = '';
 
+  const filesJson = files !== undefined ? JSON.stringify(Array.isArray(files) ? files : []) : quote.files;
   db.prepare(`
-    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, status=?, signed_at=? WHERE id=?
+    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=? WHERE id=?
   `).run(
     title ?? quote.title, description ?? quote.description,
     amount ?? quote.amount, file_url ?? quote.file_url,
-    status ?? quote.status, signed_at, req.params.id
+    filesJson, status ?? quote.status, signed_at, req.params.id
   );
   writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);
-  res.json(db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id));
+  const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
 });
 
 app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
