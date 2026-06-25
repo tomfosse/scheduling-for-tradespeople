@@ -230,15 +230,16 @@
     for (const a of list) {
       const userLabels = getUserLabels(a.user_ids);
       const visioLink = a.visio_link;
+      const visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
       html += `<tr>
         <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
         <td>${esc(a.client_name || '—')}<br><span style="color:var(--muted);font-size:.75rem">${esc(a.notes||'')}</span></td>
         <td style="font-size:.82rem;color:var(--muted)">${userLabels || '—'}</td>
         <td><span class="status-badge ${RDV_CLASS[a.status]||''}">${RDV_STATUS[a.status]||a.status}</span></td>
         <td style="white-space:nowrap">
-          ${visioLink ? `<a href="${esc(visioLink)}" target="_blank" class="btn btn-ghost btn-sm" title="Ouvrir visio">🎥</a>` : ''}
+          ${visioHref ? `<a href="${esc(visioHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ouvrir visio">Visio</a>` : ''}
           ${canEdit() ? `
-            <button class="btn btn-ghost btn-sm" title="Envoyer lien visio" onclick="openVisioModal('${a.id}','${esc(visioLink||'')}')">📧 Visio</button>
+            <button class="btn btn-ghost btn-sm" title="Envoyer lien visio" onclick="openVisioModal('${a.id}','${esc(visioLink||'')}')">Envoyer visio</button>
             <button class="btn btn-ghost btn-sm" onclick="editRdv('${a.id}')">Modifier</button>
             <button class="btn btn-danger btn-sm" onclick="deleteRdv('${a.id}')">Suppr.</button>
           ` : ''}
