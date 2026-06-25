@@ -52,7 +52,15 @@
     /* PDF files */
     .quote-files { display:flex; flex-direction:column; gap:5px; margin-top:8px; }
     .file-row { display:flex; align-items:center; gap:8px; font-size:.82rem; }
-    .file-signed-badge { background:#e8f5ee; color:#1a7a45; border-radius:10px; padding:1px 8px; font-size:.72rem; font-weight:600; }
+    .file-signed-toggle {
+      display:inline-flex; align-items:center; gap:4px;
+      padding:2px 10px; border-radius:10px; font-size:.75rem; font-weight:600;
+      border:1.5px solid; cursor:pointer; background:none; transition:all .15s;
+    }
+    .file-signed-toggle.signed { background:#e8f5ee; color:#1a7a45; border-color:#a7d9b8; }
+    .file-signed-toggle.unsigned { background:#fff; color:#94a3b8; border-color:#cbd5e1; }
+    .file-signed-toggle:hover.unsigned { border-color:#1a7a45; color:#1a7a45; }
+    .file-signed-toggle:hover.signed { background:#fdecea; color:#c0392b; border-color:#f5b7b1; }
 
     /* Actions */
     .quote-actions { display:flex; gap:6px; align-items:center; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
@@ -246,13 +254,13 @@
             const f = filesList[fi];
             const label = f.label || (filesList.length > 1 ? 'Document ' + (fi + 1) : 'PDF');
             filesHtml += '<div class="file-row">';
-            filesHtml += '<a href="' + esc(f.url || '') + '" target="_blank" class="btn btn-ghost btn-sm" style="padding:2px 10px;font-size:.78rem">' + esc(label) + '</a>';
-            if (f.signed) {
-              filesHtml += '<span class="file-signed-badge">✓ Signé</span>';
-            }
+            filesHtml += '<a href="' + esc(f.url || '') + '" target="_blank" class="btn btn-ghost btn-sm" style="padding:2px 10px;font-size:.78rem">📄 ' + esc(label) + '</a>';
             if (canEdit()) {
-              filesHtml += '<label style="display:flex;align-items:center;gap:4px;font-size:.78rem;color:var(--muted);cursor:pointer;white-space:nowrap">'
-                + '<input type="checkbox" ' + (f.signed ? 'checked' : '') + ' onchange="toggleFileSigned(\'' + q.id + '\',' + fi + ',this.checked)" style="cursor:pointer"> Signé</label>';
+              var signedClass = f.signed ? 'signed' : 'unsigned';
+              var signedLabel = f.signed ? '✓ Signé' : '○ Non signé';
+              filesHtml += '<button class="file-signed-toggle ' + signedClass + '" onclick="toggleFileSigned(\'' + q.id + '\',' + fi + ',' + (!f.signed) + ')" title="' + (f.signed ? 'Marquer comme non signé' : 'Marquer comme signé') + '">' + signedLabel + '</button>';
+            } else if (f.signed) {
+              filesHtml += '<span class="file-signed-toggle signed" style="cursor:default">✓ Signé</span>';
             }
             filesHtml += '</div>';
           }
