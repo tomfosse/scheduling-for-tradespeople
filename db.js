@@ -44,6 +44,7 @@ db.exec(`
 try { db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0').run(); } catch {}
 try { db.prepare("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'modifier'").run(); } catch {}
 try { db.prepare("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE users ADD COLUMN company_id TEXT DEFAULT NULL").run(); } catch {}
 // Migrate is_admin → role
 try { db.prepare("UPDATE users SET role='admin' WHERE is_admin=1 AND role='modifier'").run(); } catch {}
 

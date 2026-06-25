@@ -204,20 +204,36 @@
     const days  = daysInMonth(currentYear, currentMonth);
     const today = toYMD(new Date());
 
-    let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
+    // Grouper les jours par numéro de semaine ISO
+    const weekGroups = [];
     for (let d = 1; d <= days; d++) {
-      const we = isWeekend(currentYear, currentMonth, d);
+      const wn = getISOWeek(currentYear, currentMonth, d);
+      const last = weekGroups[weekGroups.length - 1];
+      if (last && last.wn === wn) last.count++;
+      else weekGroups.push({ wn, count: 1 });
+    }
+
+    // Ligne 1 : numéros de semaine
+    let th1 = `<tr><th class="col-company" rowspan="2">${_viewByClient ? 'Client' : 'Société'}</th>`;
+    for (const wg of weekGroups) {
+      th1 += `<th colspan="${wg.count}" style="text-align:center;font-size:.72rem;font-weight:600;color:rgba(255,255,255,.6);padding:3px 2px;border-bottom:1px solid rgba(255,255,255,.15)">Semaine ${wg.wn}</th>`;
+    }
+    th1 += '</tr>';
+
+    // Ligne 2 : jours
+    let th2 = '<tr>';
+    for (let d = 1; d <= days; d++) {
+      const we  = isWeekend(currentYear, currentMonth, d);
       const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const tod = ymd === today;
       const dow = new Date(currentYear, currentMonth, d).getDay();
-      const isMonday = dow === 1;
       const dayName = DAYS_FR[dow];
-      const weekNum = isMonday ? `<br><span style="font-size:.6rem;color:rgba(255,255,255,.5);font-weight:400">S${getISOWeek(currentYear, currentMonth, d)}</span>` : '';
       const cls = [tod ? 'today-col' : '', we ? 'weekend' : ''].filter(Boolean).join(' ');
-      th += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span>${weekNum}</th>`;
+      th2 += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span></th>`;
     }
-    th += '</tr>';
-    document.getElementById('planHead').innerHTML = th;
+    th2 += '</tr>';
+
+    document.getElementById('planHead').innerHTML = th1 + th2;
   }
 
   function renderBody() {

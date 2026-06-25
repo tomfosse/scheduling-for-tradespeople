@@ -165,7 +165,7 @@ app.get('/api/me', (req, res) => {
 // ── Users (admin only) ───────────────────────────────────────────
 
 app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
-  res.json(db.prepare('SELECT id, username, email, is_admin, role FROM users ORDER BY username').all()
+  res.json(db.prepare('SELECT id, username, email, is_admin, role, company_id FROM users ORDER BY username').all()
     .map(u => ({ ...u, role: u.role || (u.is_admin ? 'admin' : 'modifier'), isAdmin: u.role === 'admin' || !!u.is_admin })));
 });
 
@@ -261,12 +261,12 @@ async function sendWelcomeEmail(to, username, tempPassword) {
 }
 
 app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
-  const { username, email = '', role = 'modifier' } = req.body;
+  const { username, email = '', role = 'modifier', company_id = null } = req.body;
   if (!username?.trim())
     return res.status(400).json({ error: 'Nom d\'utilisateur requis.' });
   if (!email?.trim())
     return res.status(400).json({ error: 'Adresse email requise.' });
-  if (!['admin','modifier','viewer','planneur'].includes(role))
+  if (!['admin','modifier','viewer','planneur','artisan'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim()))
     return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
@@ -275,35 +275,37 @@ app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
   const id      = uid();
   const hash    = bcrypt.hashSync(tempPassword, 10);
   const isAdmin = role === 'admin' ? 1 : 0;
-  db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role, email) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, username.trim(), hash, isAdmin, role, email.trim());
+  const coId    = role === 'artisan' ? (company_id || null) : null;
+  db.prepare('INSERT INTO users (id, username, password_hash, is_admin, role, email, company_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, username.trim(), hash, isAdmin, role, email.trim(), coId);
   writeLog('UTILISATEUR', `Créé : "${username.trim()}" (rôle : ${role}, email : ${email.trim()})`, req.session.username);
 
   await sendWelcomeEmail(email.trim(), username.trim(), tempPassword);
-  res.status(201).json({ id, username: username.trim(), email: email.trim(), role, isAdmin: !!isAdmin });
+  res.status(201).json({ id, username: username.trim(), email: email.trim(), role, company_id: coId, isAdmin: !!isAdmin });
 });
 
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
-  const { username, email = '', password, role = 'modifier' } = req.body;
+  const { username, email = '', password, role = 'modifier', company_id = null } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
-  if (!['admin','modifier','viewer','planneur'].includes(role))
+  if (!['admin','modifier','viewer','planneur','artisan'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
   const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username.trim(), req.params.id);
   if (existing) return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
   const isAdmin = role === 'admin' ? 1 : 0;
+  const coId    = role === 'artisan' ? (company_id || null) : null;
 
   if (password) {
     if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
     const hash = bcrypt.hashSync(password, 10);
-    db.prepare('UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, role=? WHERE id=?')
-      .run(username.trim(), email.trim(), hash, isAdmin, role, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, role=?, company_id=? WHERE id=?')
+      .run(username.trim(), email.trim(), hash, isAdmin, role, coId, req.params.id);
     writeLog('UTILISATEUR', `Modifié (mdp inclus) : "${username.trim()}" (rôle : ${role})`, req.session.username);
   } else {
-    db.prepare('UPDATE users SET username=?, email=?, is_admin=?, role=? WHERE id=?')
-      .run(username.trim(), email.trim(), isAdmin, role, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, is_admin=?, role=?, company_id=? WHERE id=?')
+      .run(username.trim(), email.trim(), isAdmin, role, coId, req.params.id);
     writeLog('UTILISATEUR', `Modifié : "${username.trim()}" (rôle : ${role})`, req.session.username);
   }
-  res.json({ id: req.params.id, username: username.trim(), email: email.trim(), role, isAdmin: !!isAdmin });
+  res.json({ id: req.params.id, username: username.trim(), email: email.trim(), role, company_id: coId, isAdmin: !!isAdmin });
 });
 
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
@@ -2874,20 +2876,34 @@ app.delete('/api/appointments/:id', requireAuth, requireModifier, (req, res) => 
 
 // ── Emails Devis ──────────────────────────────────────────────────
 
-function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0 } = {}) {
+function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
   const firstName = esc(client.name).split(' ')[0];
   const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
 
-  const ctaBtn = quote.file_url ? `
+  const ctaBtns = `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0">
       <tr>
-        <td style="background:#1a6b3c;border-radius:8px">
-          <a href="${esc(quote.file_url)}" style="display:inline-block;padding:14px 32px;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
-            📄 Consulter mon devis
-          </a>
-        </td>
+        ${quote.file_url ? `<td style="padding-right:10px">
+          <table cellpadding="0" cellspacing="0" role="presentation">
+            <tr><td style="background:#1a6b3c;border-radius:8px">
+              <a href="${esc(quote.file_url)}" style="display:inline-block;padding:13px 24px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
+                📄 Télécharger ce devis
+              </a>
+            </td></tr>
+          </table>
+        </td>` : ''}
+        ${dossierUrl ? `<td>
+          <table cellpadding="0" cellspacing="0" role="presentation">
+            <tr><td style="background:#f0f4f8;border:1.5px solid #c8d5e4;border-radius:8px">
+              <a href="${esc(dossierUrl)}" style="display:inline-block;padding:13px 24px;color:#1a2733;font-size:.95rem;font-weight:700;text-decoration:none">
+                📁 Consulter tous mes devis
+              </a>
+            </td></tr>
+          </table>
+        </td>` : ''}
       </tr>
-    </table>` : '';
+    </table>`;
+  const ctaBtn = ctaBtns;
 
   if (!isReminder) {
     return `
@@ -2976,8 +2992,10 @@ async function sendQuoteNotification(quote, client) {
   const clientEmails = parseArr(client.emails);
   const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
   const fromEmail = process.env.SMTP_USER || '';
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
 
-  const body = buildQuoteEmailBody(quote, client);
+  const body = buildQuoteEmailBody(quote, client, { dossierUrl });
   const { html, attachments } = buildEmailBase({
     title: `Votre devis — ${quote.title}`,
     preheader: `Votre devis personnalisé Assist Renov est disponible.`,
@@ -3002,8 +3020,10 @@ async function sendQuoteReminder(quote, client, weekNum) {
   const clientEmails = parseArr(client.emails);
   const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
   const fromEmail = process.env.SMTP_USER || '';
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
 
-  const body = buildQuoteEmailBody(quote, client, { isReminder: true, weekNum });
+  const body = buildQuoteEmailBody(quote, client, { isReminder: true, weekNum, dossierUrl });
   const { html, attachments } = buildEmailBase({
     title: `Relance devis — ${quote.title}`,
     preheader: `Avez-vous eu l'occasion de consulter notre devis ?`,
@@ -3048,6 +3068,94 @@ async function processQuoteReminders() {
 }
 
 cron.schedule('0 9 * * *', processQuoteReminders, { timezone: 'Europe/Paris' });
+
+// ── Dossier devis public (accès client sans authentification) ────
+
+app.get('/api/public/quotes/:clientId', (req, res) => {
+  const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+  const quotes = db.prepare(`
+    SELECT id, title, description, amount, file_url, status, sent_at, signed_at
+    FROM quotes WHERE client_id = ? ORDER BY created_at ASC
+  `).all(req.params.clientId);
+  res.json({ client, quotes });
+});
+
+app.get('/mes-devis/:clientId', (req, res) => {
+  const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
+  if (!client) return res.status(404).send('Dossier introuvable.');
+  const appName = 'Assist Renov';
+  res.send(`<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mes devis — ${appName}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f4f8;color:#1a2733;min-height:100vh}
+    header{background:#1a2733;color:#fff;padding:20px 24px;display:flex;align-items:center;gap:12px}
+    header h1{font-size:1.2rem;font-weight:700}
+    header p{font-size:.85rem;color:rgba(255,255,255,.6);margin-top:2px}
+    .container{max-width:680px;margin:32px auto;padding:0 16px}
+    .card{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.07);margin-bottom:16px;overflow:hidden}
+    .card-header{padding:16px 20px;border-bottom:1px solid #eef1f5;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .card-body{padding:16px 20px}
+    .badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:600}
+    .badge-envoye{background:#fff3cd;color:#856404}
+    .badge-signe{background:#d1f0e0;color:#1a7a45}
+    .amount{font-size:1.3rem;font-weight:800;color:#1a6b3c;margin-top:4px}
+    .desc{font-size:.9rem;color:#556;margin-top:8px;line-height:1.5}
+    .btn{display:inline-block;padding:11px 24px;border-radius:8px;background:#1a6b3c;color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;margin-top:12px}
+    .date{font-size:.8rem;color:#8899aa;margin-top:6px}
+    .empty{text-align:center;padding:40px;color:#8899aa}
+    footer{text-align:center;padding:24px;font-size:.82rem;color:#8899aa}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📄 Mes devis — ${appName}</h1>
+    <p>Bonjour ${client.name}, voici tous vos devis</p>
+  </div>
+</header>
+<div class="container" id="app"><p style="text-align:center;padding:40px;color:#8899aa">Chargement…</p></div>
+<footer>© ${appName} — Pour toute question, contactez-nous directement.</footer>
+<script>
+fetch('/api/public/quotes/${req.params.clientId}')
+  .then(r=>r.json())
+  .then(({quotes})=>{
+    const app = document.getElementById('app');
+    if(!quotes.length){
+      app.innerHTML='<div class="empty">Aucun devis pour le moment.</div>';
+      return;
+    }
+    app.innerHTML = quotes.map(q=>{
+      const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
+      const statusLabel = q.status==='devis_signe' ? 'Signé ✓' : 'En attente de signature';
+      const statusCls   = q.status==='devis_signe' ? 'signe' : 'envoye';
+      return \`<div class="card">
+        <div class="card-header">
+          <div>
+            <strong>\${q.title}</strong>
+            \${amount ? \`<div class="amount">\${amount}</div>\` : ''}
+          </div>
+          <span class="badge badge-\${statusCls}">\${statusLabel}</span>
+        </div>
+        <div class="card-body">
+          \${q.description ? \`<div class="desc">\${q.description}</div>\` : ''}
+          \${q.sent_at ? \`<div class="date">Envoyé le \${q.sent_at}</div>\` : ''}
+          \${q.signed_at ? \`<div class="date" style="color:#1a7a45">Signé le \${q.signed_at}</div>\` : ''}
+          \${q.file_url ? \`<a class="btn" href="\${q.file_url}" target="_blank">📄 Télécharger le PDF</a>\` : ''}
+        </div>
+      </div>\`;
+    }).join('');
+  })
+  .catch(()=>{document.getElementById('app').innerHTML='<div class="empty">Erreur lors du chargement.</div>';});
+</script>
+</body>
+</html>`);
+});
 
 // ── CRUD Devis ────────────────────────────────────────────────────
 
