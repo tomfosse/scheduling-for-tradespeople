@@ -14,7 +14,7 @@
   <a href="/">Planning</a>
   <a href="/societes">Sociétés</a>
   <a href="/clients">Clients</a>
-  <a href="/add-item">+ Élément</a>
+  <a href="/add-item" style="display:none">+ Élément</a>
 </nav>
 
 <main>
@@ -107,7 +107,7 @@
   }
 
   // Init champs multi-contacts
-  buildContactsField('phonesContainer', 'un téléphone', 'tel');
+  buildPhonesField('phonesContainer');
   buildContactsField('emailsContainer', 'un email', 'email');
 
   async function renderList() {
@@ -123,7 +123,8 @@
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
     for (const cl of _clients) {
       const count    = _items.filter(i => i.clientId === cl.id).length;
-      const firstTel = cl.phones && cl.phones[0] ? cl.phones[0] : '';
+      const firstPhone = cl.phones && cl.phones[0] ? (typeof cl.phones[0] === 'object' ? cl.phones[0].value : cl.phones[0]) : '';
+      const firstTel = firstPhone;
       html += `<tr>
         <td><span class="color-chip" style="background:${cl.color}"></span></td>
         <td>
@@ -155,7 +156,9 @@
     if (cl.civility) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Civilité</td><td>${esc(cl.civility)}</td></tr>`;
     if (cl.phones && cl.phones.length) {
       cl.phones.forEach((p, i) => {
-        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+        const num  = typeof p === 'object' ? p.value : p;
+        const name = typeof p === 'object' && p.label ? p.label : '';
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td>${name ? `<span style="font-size:.82rem;color:var(--muted)">${esc(name)}</span><br>` : ''}<a href="tel:${esc(num)}">${esc(num)}</a></td></tr>`;
       });
     }
     if (cl.emails && cl.emails.length) {

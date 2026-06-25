@@ -61,6 +61,70 @@ window._userRole = null;
 
 // ── Multi-contacts helper ─────────────────────────────────────────
 
+// ── Phone field with name label ───────────────────────────────────
+
+function buildPhonesField(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  function addRow(entry) {
+    entry = entry || {};
+    const val   = typeof entry === 'string' ? entry : (entry.value || '');
+    const lbl   = typeof entry === 'string' ? '' : (entry.label || '');
+    const row = document.createElement('div');
+    row.className = 'contact-row';
+    row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;align-items:center';
+
+    const nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.value = lbl;
+    nameInp.placeholder = 'Prénom Nom';
+    nameInp.style.cssText = 'width:140px;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;font-size:.88rem';
+
+    const telInp = document.createElement('input');
+    telInp.type = 'tel';
+    telInp.value = val;
+    telInp.placeholder = '06 00 00 00 00';
+    telInp.style.cssText = 'flex:1;min-width:0;border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;font-size:.88rem';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '×';
+    btn.title = 'Supprimer';
+    btn.style.cssText = 'padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;cursor:pointer;font-size:1.1rem;color:var(--muted)';
+    btn.onclick = () => { if (container.querySelectorAll('.contact-row').length > 1) row.remove(); else { nameInp.value = ''; telInp.value = ''; } };
+
+    row.appendChild(nameInp);
+    row.appendChild(telInp);
+    row.appendChild(btn);
+    container.appendChild(row);
+  }
+
+  container._addRow = addRow;
+  container._getValues = () => [...container.querySelectorAll('.contact-row')].map(row => {
+    const inputs = row.querySelectorAll('input');
+    const label = inputs[0] ? inputs[0].value.trim() : '';
+    const value = inputs[1] ? inputs[1].value.trim() : '';
+    return value ? { label, value } : null;
+  }).filter(Boolean);
+  container._setValues = (arr) => {
+    container.innerHTML = '';
+    const vals = (arr && arr.length) ? arr : [{}];
+    vals.forEach(v => addRow(v));
+  };
+  // Helper to extract plain strings for backwards compat display
+  container._getPhoneStrings = () => container._getValues().map(e => e.value);
+
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.textContent = '+ Ajouter un téléphone';
+  addBtn.style.cssText = 'margin-top:4px;font-size:.8rem;color:var(--accent);background:none;border:none;cursor:pointer;padding:0';
+  addBtn.onclick = () => addRow({});
+  container.after(addBtn);
+
+  addRow({});
+}
+
 function buildContactsField(containerId, label, type = 'text') {
   const container = document.getElementById(containerId);
   if (!container) return;

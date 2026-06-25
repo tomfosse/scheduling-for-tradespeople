@@ -14,7 +14,7 @@
   <a href="/">Planning</a>
   <a href="/societes">Sociétés</a>
   <a href="/clients">Clients</a>
-  <a href="/add-item">+ Élément</a>
+  <a href="/add-item" style="display:none">+ Élément</a>
 </nav>
 
 <main>
@@ -103,7 +103,7 @@
   }
 
   // Init champs multi-contacts
-  buildContactsField('phonesContainer', 'un téléphone', 'tel');
+  buildPhonesField('phonesContainer');
   buildContactsField('emailsContainer', 'un email', 'email');
 
   async function renderList() {
@@ -119,11 +119,13 @@
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Contact</th><th>Éléments</th><th></th></tr></thead><tbody>';
     for (const co of _companies) {
       const count    = _items.filter(i => i.companyId === co.id).length;
-      const firstTel = co.phones && co.phones[0] ? co.phones[0] : '';
+      const firstPhoneRaw = co.phones && co.phones[0] ? co.phones[0] : '';
+      const firstTel = typeof firstPhoneRaw === 'object' ? firstPhoneRaw.value : firstPhoneRaw;
+      const firstTelName = typeof firstPhoneRaw === 'object' ? firstPhoneRaw.label : '';
       html += `<tr>
         <td><span class="color-chip" style="background:${co.color}"></span></td>
         <td><strong>${esc(co.name)}</strong>${co.address ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(co.address)}</span>` : ''}</td>
-        <td style="color:var(--muted);font-size:.85rem">${firstTel ? `<a href="tel:${esc(firstTel)}">${esc(firstTel)}</a>` : '-'}</td>
+        <td style="color:var(--muted);font-size:.85rem">${firstTel ? `${firstTelName ? `<span style="font-size:.78rem">${esc(firstTelName)}</span><br>` : ''}<a href="tel:${esc(firstTel)}">${esc(firstTel)}</a>` : '-'}</td>
         <td>${count} élément${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="openFiche('${co.id}')">Fiche</button>
@@ -147,7 +149,9 @@
     let rows = '';
     if (co.phones && co.phones.length) {
       co.phones.forEach((p, i) => {
-        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+        const num  = typeof p === 'object' ? p.value : p;
+        const name = typeof p === 'object' && p.label ? p.label : '';
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td>${name ? `<span style="font-size:.82rem;color:var(--muted)">${esc(name)}</span><br>` : ''}<a href="tel:${esc(num)}">${esc(num)}</a></td></tr>`;
       });
     }
     if (co.emails && co.emails.length) {
