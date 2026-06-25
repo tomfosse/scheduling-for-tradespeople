@@ -1958,11 +1958,13 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     html = buildEmailBase({ title: 'Rappel rendez-vous demain — Assist Renov', preheader: `Votre rendez-vous a lieu demain, ${dateFR2}.`, accentColor: '#1a6b3c', bodyHtml: buildRdvReminderBody(sampleAppt, fakeClient, appUrl2) }).html;
   } else if (type === 'rdv-followup') {
     const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
-      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '' };
+      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '', user_ids: '[]' };
     const cl3 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
-    const fakeClient3 = cl3 || { name: 'Marie Dupont', emails: '[]' };
-    const dateFR3 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
-    html = buildEmailBase({ title: 'Merci pour notre échange — Assist Renov', preheader: `Suite à notre rendez-vous du ${dateFR3}, votre devis est en cours.`, accentColor: '#1a6b3c', bodyHtml: buildRdvFollowupBody(sampleAppt, fakeClient3) }).html;
+    const fakeClient3 = cl3 || { name: 'Marie Dupont', emails: '[]', civility: 'M.' };
+    const userIds3 = (() => { try { return JSON.parse(sampleAppt.user_ids || '[]'); } catch { return []; } })();
+    let coordName3 = '';
+    if (userIds3.length) { const u3 = db.prepare('SELECT first_name, last_name, username FROM users WHERE id=?').get(userIds3[0]); if (u3) coordName3 = [u3.first_name, u3.last_name].filter(Boolean).join(' ') || u3.username; }
+    html = buildEmailBase({ title: 'Merci pour votre confiance — Assist Renov', preheader: 'Merci pour la confiance que vous accordez à Assist Renov.', accentColor: '#1a6b3c', bodyHtml: buildFollowupEmailBody(sampleAppt, fakeClient3, coordName3) }).html;
   } else if (type === 'rdv-visio') {
     const sampleAppt = db.prepare("SELECT * FROM appointments WHERE visio_link != '' ORDER BY created_at DESC LIMIT 1").get()
       || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: 'Visite de chantier et validation des travaux.', visio_link: 'https://meet.google.com/abc-defg-hij' };
