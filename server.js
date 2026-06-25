@@ -9,7 +9,8 @@ const fs         = require('fs');
 const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
 const PDFDocument = require('pdfkit');
-const { PDFDocument: PdfLib, rgb, StandardFonts } = require('pdf-lib');
+let PdfLib, rgb, StandardFonts;
+try { ({ PDFDocument: PdfLib, rgb, StandardFonts } = require('pdf-lib')); } catch { console.warn('pdf-lib non disponible — tampon PDF désactivé'); }
 const { execFileSync } = require('child_process');
 const { google }  = require('googleapis');
 
