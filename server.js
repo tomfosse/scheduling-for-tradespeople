@@ -3263,7 +3263,7 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
 
   return `
     ${p(`${civTitle}${clientName},`)}
-    ${p(`Je voulais vous écrire pour vous remercier du temps que vous avez accordé à notre équipe aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
+    ${p(`Je voulais vous écrire pour vous remercier du temps que vous m'avez accordé aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
     ${p(`Notre échange m'a permis de bien cerner ce que vous souhaitez, et je repars avec une idée claire de vos attentes. Je vais maintenant contacter les artisans de notre réseau qui correspondent le mieux à votre projet, en gardant en tête ce dont nous avons parlé&nbsp;: qualité, budget, délais.`)}
     ${p(`Dans les prochains jours, je vais organiser les visites de chiffrage. Dès que j'ai les retours, je reviens vers vous pour qu'on regarde ça ensemble.`)}
     ${p(`D'ici là, si quelque chose vous revient à l'esprit, une précision, une question, un détail que vous n'avez pas eu le temps de mentionner, n'hésitez pas à m'écrire ou à m'appeler directement.<br><br>À très bientôt.`)}
