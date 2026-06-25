@@ -4311,7 +4311,7 @@ app.get('/signer/:token', (req, res) => {
 // API : soumettre la signature
 app.post('/api/sign/:token', async (req, res) => {
   const quote = db.prepare(`
-    SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility
+    SELECT q.*, c.name as client_name, c.emails as client_emails, c.phones as client_phones, c.civility
     FROM quotes q JOIN clients c ON c.id = q.client_id
     WHERE q.signature_token = ?
   `).get(req.params.token);
@@ -4351,19 +4351,47 @@ app.post('/api/sign/:token', async (req, res) => {
             const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
             const fontSmall = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-            // Coordonnées : sig_x/sig_y sont des fractions (0-1) depuis le coin supérieur gauche
-            // PDF coordinates: origin is bottom-left, so Y needs to be flipped
-            const boxW = 220;
-            const boxH = 55;
-            const px = quote.sig_x * width;
-            const py = (1 - quote.sig_y) * height - boxH; // flip Y
+            // Infos client pour le tampon
+            const clientEmails2 = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
+            const clientPhones2 = (() => { try { return JSON.parse(quote.client_phones || '[]'); } catch { return []; } })();
+            const clientEmail2 = clientEmails2[0] || '';
+            const clientPhone2 = (typeof clientPhones2[0] === 'object' ? clientPhones2[0].value : clientPhones2[0]) || '';
+            const displayIp2 = (ip === '::1' || ip === '127.0.0.1') ? 'localhost' : ip;
 
-            // Fond vert clair
-            page.drawRectangle({ x: px, y: py, width: boxW, height: boxH, color: rgb(0.94, 1, 0.95), borderColor: rgb(0.1, 0.42, 0.24), borderWidth: 1.5 });
-            page.drawText('Signé électroniquement', { x: px + 8, y: py + boxH - 18, size: 9, font, color: rgb(0.1, 0.42, 0.24) });
-            page.drawText(name.trim(), { x: px + 8, y: py + boxH - 32, size: 10, font, color: rgb(0.06, 0.26, 0.15) });
-            page.drawText(new Date().toLocaleString('fr-FR'), { x: px + 8, y: py + 8, size: 7, font: fontSmall, color: rgb(0.4, 0.5, 0.45) });
-            page.drawText('Assist-Renov', { x: px + boxW - 72, y: py + 8, size: 7, font: fontSmall, color: rgb(0.5, 0.6, 0.55) });
+            // Lignes du tampon
+            const lines = [
+              { text: 'Signé électroniquement', bold: true, size: 8, color: rgb(0.1, 0.42, 0.24) },
+              { text: name.trim().toUpperCase(), bold: true, size: 9, color: rgb(0.06, 0.26, 0.15) },
+              { text: nowFr, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) },
+              { text: `IP : ${displayIp2}`, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) },
+              ...(clientEmail2 ? [{ text: clientEmail2, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) }] : []),
+              ...(clientPhone2 ? [{ text: clientPhone2, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) }] : []),
+              { text: 'Assist Renov', bold: false, size: 7, color: rgb(0.5, 0.6, 0.55) },
+            ];
+
+            const lineH = 11;
+            const padV = 8;
+            const padH = 10;
+            const boxW = 240;
+            const boxH = lines.length * lineH + padV * 2;
+
+            // sig_x/sig_y : fraction depuis le coin supérieur gauche du rendu navigateur
+            // L'overlay fait la même taille que l'embed (100% × 600px).
+            // On positionne le coin supérieur gauche du tampon au point cliqué.
+            // En PDF : Y=0 est en bas, donc on flip.
+            const px = Math.min(quote.sig_x * width, width - boxW);
+            const pyTop = (1 - quote.sig_y) * height; // Y du haut du tampon en coordonnées PDF
+            const py = Math.max(pyTop - boxH, 0);
+
+            // Fond vert clair + bordure
+            page.drawRectangle({ x: px, y: py, width: boxW, height: boxH, color: rgb(0.94, 1, 0.95), borderColor: rgb(0.1, 0.42, 0.24), borderWidth: 1 });
+
+            // Texte ligne par ligne (de haut en bas → de boxH en bas en coords PDF)
+            lines.forEach((l, i) => {
+              const f = l.bold ? font : fontSmall;
+              const ty = py + boxH - padV - (i + 1) * lineH + 2;
+              page.drawText(l.text, { x: px + padH, y: ty, size: l.size, font: f, color: l.color, maxWidth: boxW - padH * 2 });
+            });
 
             const stampedBytes = await pdfDoc.save();
             const stampedName = filename.replace('.pdf', '') + '-signe.pdf';
