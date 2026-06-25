@@ -3258,15 +3258,15 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
     <p style="margin:36px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.8;font-style:italic">Bien à vous,</p>
     <p style="margin:8px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.6">
       <strong style="font-style:normal">Pascal</strong><br>
-      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov — <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
+      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
     </p>`;
 
   return `
     ${p(`${civTitle}${clientName},`)}
-    ${p(`Je voulais vous écrire pour vous remercier du temps que vous avez accordé à ${esc(coord)} aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet — je l'apprécie vraiment.`)}
+    ${p(`Je voulais vous écrire pour vous remercier du temps que vous avez accordé à ${esc(coord)} aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
     ${p(`Notre échange m'a permis de bien cerner ce que vous souhaitez, et je repars avec une idée claire de vos attentes. Je vais maintenant contacter les artisans de notre réseau qui correspondent le mieux à votre projet, en gardant en tête ce dont nous avons parlé&nbsp;: qualité, budget, délais.`)}
     ${p(`Dans les prochains jours, je vais organiser les visites de chiffrage. Dès que j'ai les retours, je reviens vers vous pour qu'on regarde ça ensemble.`)}
-    ${p(`D'ici là, si quelque chose vous revient à l'esprit — une précision, une question, un détail que vous n'avez pas eu le temps de mentionner — n'hésitez pas à m'écrire ou à m'appeler directement.<br><br>À très bientôt.`)}
+    ${p(`D'ici là, si quelque chose vous revient à l'esprit, une précision, une question, un détail que vous n'avez pas eu le temps de mentionner, n'hésitez pas à m'écrire ou à m'appeler directement.<br><br>À très bientôt.`)}
     ${sig}`;
 }
 
@@ -3373,7 +3373,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     </p>
     <p style="margin:8px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.6">
       <strong style="font-style:normal">Pascal</strong><br>
-      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov — <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
+      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
     </p>`;
 
   const p = (txt, extra = '') => `<p style="margin:0 0 20px;font-size:1rem;color:#2a2a2a;line-height:1.8${extra ? ';' + extra : ''}">${txt}</p>`;
@@ -3383,7 +3383,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
     ${p(`J'ai le plaisir de vous informer que vos devis sont prêts.`)}
     ${p(`Chaque artisan a été sélectionné personnellement, selon les critères que nous avons définis ensemble lors de notre rencontre&nbsp;: qualité, sérieux, savoir-faire et adéquation avec votre projet.`)}
-    ${p(`Prenez le temps de les parcourir sans vous presser. Si quelque chose vous semble flou, si vous voulez qu'on en parle ensemble avant de décider, je suis là — c'est exactement pour ça que je suis votre interlocuteur.`)}
+    ${p(`Prenez le temps de les parcourir sans vous presser. Si quelque chose vous semble flou, si vous voulez qu'on en parle ensemble avant de décider, je suis là. C'est exactement pour ça que je suis votre interlocuteur.`)}
     ${ctaBtn}
     ${p(`Au plaisir d'échanger avec vous prochainement.`)}
     ${sig}`;
@@ -3393,14 +3393,14 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
     ${p(`J'espère que vous allez bien.`)}
     ${p(`Je me permets de revenir vers vous pour m'assurer que vous avez bien reçu les devis et eu l'occasion de les consulter. Parfois ces emails passent entre les mailles, je préfère vérifier.`)}
-    ${p(`Si vous avez des questions — sur une prestation, un matériau, un tarif — n'hésitez pas à me le faire savoir. Mon rôle est aussi d'être là pour vous aider à lire et comparer ces propositions, pas seulement de vous les transmettre.`)}
+    ${p(`Si vous avez des questions sur une prestation, un matériau, un tarif, n'hésitez pas à me le faire savoir. Mon rôle est aussi d'être là pour vous aider à lire et comparer ces propositions, pas seulement de vous les transmettre.`)}
     ${ctaBtn}
     ${sig}`;
 
   if (weekNum === 2) return `
     ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
     ${p(`Je reviens vers vous quelques semaines après vous avoir transmis les devis, pour prendre de vos nouvelles et savoir si vous avez avancé dans votre réflexion.`)}
-    ${p(`Si vous souhaitez qu'on en parle, que ce soit par téléphone ou en se retrouvant, dites-le moi — je m'adapte à vos disponibilités. Parfois un échange de quelques minutes permet de lever des doutes qu'on n'ose pas formuler par écrit.`)}
+    ${p(`Si vous souhaitez qu'on en parle, que ce soit par téléphone ou en se retrouvant, dites-le moi, je m'adapte à vos disponibilités. Parfois un échange de quelques minutes permet de lever des doutes qu'on n'ose pas formuler par écrit.`)}
     ${p(`Je reste à votre disposition, sans aucune pression.`)}
     ${ctaBtn}
     ${sig}`;
@@ -3408,8 +3408,8 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   return `
     ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
     ${p(`Je me permets de reprendre contact une dernière fois concernant votre projet.`)}
-    ${p(`Je ne sais pas où vous en êtes dans votre réflexion, et c'est tout à fait normal — ce genre de décision prend du temps. Mais si votre projet est toujours d'actualité, sachez que les devis que nous vous avons transmis ont une durée de validité limitée, et que les artisans n'ont pas leurs plannings ouverts indéfiniment.`)}
-    ${p(`Si vous avez besoin d'un coup de main pour avancer, ou simplement d'en rediscuter, je suis là.<br>Et si ce n'est finalement pas le bon moment pour vous, c'est tout à fait compréhensible — n'hésitez pas à revenir vers moi quand vous serez prêt.`)}
+    ${p(`Je ne sais pas où vous en êtes dans votre réflexion, et c'est tout à fait normal. Ce genre de décision prend du temps. Mais si votre projet est toujours d'actualité, sachez que les devis que nous vous avons transmis ont une durée de validité limitée, et que les artisans n'ont pas leurs plannings ouverts indéfiniment.`)}
+    ${p(`Si vous avez besoin d'un coup de main pour avancer, ou simplement d'en rediscuter, je suis là.<br>Et si ce n'est finalement pas le bon moment pour vous, c'est tout à fait compréhensible, n'hésitez pas à revenir vers moi quand vous serez prêt.`)}
     ${ctaBtn}
     ${sig}`;
 }
