@@ -106,12 +106,14 @@
           </div>
         </div>
         <div class="field">
-          <label>Nom du chantier</label>
-          <input type="text" id="editLabel" placeholder="Ex : Rénovation salle de bain…">
+          <label>Nature chantier</label>
+          <input type="text" id="editLabel" list="labelSuggestionsEdit" placeholder="Ex : Rénovation salle de bain…">
+          <datalist id="labelSuggestionsEdit"></datalist>
         </div>
         <div class="field">
           <label>État</label>
           <select id="editStatus">
+            <option value="en_attente">En attente de date</option>
             <option value="devis_signe">Devis signé</option>
             <option value="chantier_en_cours">Chantier en cours</option>
             <option value="chantier_termine">Chantier terminé</option>
@@ -149,17 +151,24 @@
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
-  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
-  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c', en_attente: '#95a5a6' };
+  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé', en_attente: 'En attente de date' };
 
   const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   const DAYS_FR   = ['D','L','M','M','J','V','S'];
 
-  // Compte les colonnes (jours ouvrés) entre deux jours du mois inclus
   function weekdayCols(year, month, from, to) {
     let n = 0;
     for (let d = from; d <= to; d++) if (!isWeekend(year, month, d)) n++;
     return n;
+  }
+
+  function getISOWeek(year, month, day) {
+    const d = new Date(year, month, day);
+    const thu = new Date(d);
+    thu.setDate(d.getDate() + (4 - (d.getDay() || 7)));
+    const yearStart = new Date(thu.getFullYear(), 0, 1);
+    return Math.ceil(((thu - yearStart) / 864e5 + 1) / 7);
   }
 
   let currentYear  = new Date().getFullYear();
@@ -180,6 +189,12 @@
     renderHeader();
     renderBody();
     renderLegend();
+    // Populate nature chantier autocomplete
+    const dl = document.getElementById('labelSuggestionsEdit');
+    if (dl) {
+      const unique = [...new Set(_items.map(it => it.label).filter(Boolean))];
+      dl.innerHTML = unique.map(l => `<option value="${esc(l)}">`).join('');
+    }
   }
 
   function renderHeader() {
@@ -191,12 +206,15 @@
 
     let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
     for (let d = 1; d <= days; d++) {
-      if (isWeekend(currentYear, currentMonth, d)) continue;
+      const we = isWeekend(currentYear, currentMonth, d);
       const ymd = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const tod = ymd === today;
-      const cls = tod ? 'today-col' : '';
-      const dayName = DAYS_FR[new Date(currentYear, currentMonth, d).getDay()];
-      th += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span></th>`;
+      const dow = new Date(currentYear, currentMonth, d).getDay();
+      const isMonday = dow === 1;
+      const dayName = DAYS_FR[dow];
+      const weekNum = isMonday ? `<br><span style="font-size:.6rem;color:rgba(255,255,255,.5);font-weight:400">S${getISOWeek(currentYear, currentMonth, d)}</span>` : '';
+      const cls = [tod ? 'today-col' : '', we ? 'weekend' : ''].filter(Boolean).join(' ');
+      th += `<th class="${cls}" title="${ymd}">${d}<br><span style="font-weight:400;font-size:.7rem">${dayName}</span>${weekNum}</th>`;
     }
     th += '</tr>';
     document.getElementById('planHead').innerHTML = th;
@@ -217,12 +235,22 @@
       if (_viewByClient) {
         rows = rows.filter(r => r.id === _filteredClientId);
       } else {
-        // Vue par société : ne garder que les sociétés ayant des items pour ce client
         const activeCompanyIds = new Set(
           _items.filter(it => it.clientId === _filteredClientId).map(it => it.companyId)
         );
         rows = rows.filter(r => activeCompanyIds.has(r.id));
       }
+    }
+
+    // N'afficher que les sociétés ayant des chantiers ce mois (vue par société, sans filtre client)
+    if (!_filteredClientId && !_viewByClient) {
+      const activeCompanyIds = new Set(
+        _items.filter(it => {
+          const effEnd = it.extension_end && it.extension_end > it.end ? it.extension_end : it.end;
+          return it.start <= lastDay && effEnd >= firstDay;
+        }).map(it => it.companyId)
+      );
+      if (activeCompanyIds.size > 0) rows = rows.filter(r => activeCompanyIds.has(r.id));
     }
 
     if (!rows.length) {
@@ -285,27 +313,16 @@
         while (d <= days) {
           const we = isWeekend(currentYear, currentMonth, d);
 
-          if (we) {
-            d++;
-            continue;
-          }
-
           const item = lane.find(it => it.s <= d && it.e >= d);
           if (item) {
             const segEnd = item.e;
-            // Count only weekday columns for colspan
-            let segSpan = 0;
-            for (let dd = d; dd <= segEnd; dd++) {
-              if (!isWeekend(currentYear, currentMonth, dd)) segSpan++;
-            }
-            // First visible weekday of the item (item may start on a hidden weekend)
-            let firstVisible = item.s;
-            while (firstVisible <= item.e && isWeekend(currentYear, currentMonth, firstVisible)) firstVisible++;
-            const isFirstSeg = (d === firstVisible);
+            const segSpan = segEnd - d + 1;
+            const isFirstSeg = (d === item.s);
 
             const co = _companies.find(x => x.id === item.companyId);
             const cl = _clients.find(x => x.id === item.clientId);
             const mainColor = STATUS_COLORS[item.status] || '#999';
+            const pendingCls = item.status === 'en_attente' ? ' pending' : '';
             let displayName;
             if (_viewByClient) {
               displayName = item.label ? `${co ? co.name : '?'} - ${item.label}` : (co ? co.name : '?');
@@ -317,33 +334,31 @@
             const segInMain = segEnd <= mainEnd;
             const segInExt  = d > mainEnd;
 
-            // Count weekday cols for flex proportions (main vs extension)
             let mainWDCols = 0, extWDCols = 0;
             for (let dd = d; dd <= segEnd; dd++) {
-              if (isWeekend(currentYear, currentMonth, dd)) continue;
               if (dd <= mainEnd) mainWDCols++; else extWDCols++;
             }
 
             if (item.has_ext && !segInMain && !segInExt) {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
                 <div style="display:flex;height:32px;overflow:hidden;border-radius:4px;gap:1px">
-                  <span class="plan-block" style="background:${mainColor};flex:${mainWDCols};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
+                  <span class="plan-block${pendingCls}" style="background:${mainColor};flex:${mainWDCols};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
                   <span data-id="${item.id}" style="background:#f0e020;flex:${extWDCols};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
                 </div>
               </td>`;
             } else if (item.has_ext && segInExt) {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${isFirstSeg ? esc(displayName) : ''}</span>
+                <span class="plan-block${pendingCls}" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${isFirstSeg ? esc(displayName) : ''}</span>
               </td>`;
             } else {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
+                <span class="plan-block${pendingCls}" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
               </td>`;
             }
             d = segEnd + 1;
           } else {
             const tod = ymd(d) === today;
-            const cls = ['day-cell', tod ? 'today-col' : ''].filter(Boolean).join(' ');
+            const cls = ['day-cell', tod ? 'today-col' : '', we ? 'weekend' : ''].filter(Boolean).join(' ');
             html += `<td class="${cls}"></td>`;
             d++;
           }
@@ -456,6 +471,15 @@
     document.getElementById('detailModal').classList.remove('open');
     document.getElementById('editModal').classList.add('open');
   }
+
+  document.getElementById('editLabel').addEventListener('change', function() {
+    const val = this.value.trim();
+    const match = _items.find(it => it.label && it.label.trim() === val && it.description);
+    if (match) {
+      const descEl = document.getElementById('editDescription');
+      if (!descEl.value.trim()) descEl.value = match.description;
+    }
+  });
 
   document.getElementById('editCancel').addEventListener('click', () => {
     document.getElementById('editModal').classList.remove('open');

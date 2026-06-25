@@ -850,12 +850,12 @@ app.put('/api/items/:id', requirePlannerOrAbove, async (req, res) => {
 
 app.patch('/api/items/:id/status', requirePlannerOrAbove, (req, res) => {
   const { status } = req.body;
-  const valid = ['devis_signe', 'chantier_en_cours', 'chantier_termine'];
+  const valid = ['en_attente', 'devis_signe', 'chantier_en_cours', 'chantier_termine'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Statut invalide.' });
   const it = db.prepare('SELECT label FROM items WHERE id=?').get(req.params.id);
   const info = db.prepare('UPDATE items SET status=? WHERE id=?').run(status, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Élément introuvable.' });
-  const statusLabels = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+  const statusLabels = { en_attente: 'En attente de date', devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
   writeLog('STATUT', `"${it?.label || req.params.id}" → ${statusLabels[status] || status}`, req.session.username);
   res.json({ ok: true });
 });
@@ -898,9 +898,9 @@ app.delete('/api/history/:id', requireModifier, (req, res) => {
 
 function autoUpdateStatuses() {
   const today = getTodayParis();
-  const r1 = db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ? AND status != 'chantier_termine'").run(today);
-  const r2 = db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ? AND status != 'chantier_en_cours'").run(today, today);
-  const r3 = db.prepare("UPDATE items SET status='devis_signe' WHERE start > ? AND status != 'devis_signe'").run(today);
+  const r1 = db.prepare("UPDATE items SET status='chantier_termine' WHERE end < ? AND status NOT IN ('chantier_termine','en_attente')").run(today);
+  const r2 = db.prepare("UPDATE items SET status='chantier_en_cours' WHERE start <= ? AND end >= ? AND status NOT IN ('chantier_en_cours','en_attente')").run(today, today);
+  const r3 = db.prepare("UPDATE items SET status='devis_signe' WHERE start > ? AND status NOT IN ('devis_signe','en_attente')").run(today);
   const total = r1.changes + r2.changes + r3.changes;
   if (total > 0) writeLog('STATUT-AUTO', `${total} statut(s) mis à jour (terminés:${r1.changes}, en cours:${r2.changes}, à venir:${r3.changes})`);
   console.log('[statut-auto] Statuts mis à jour pour', today);
@@ -3088,6 +3088,23 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}`, req.session.username);
 
   await sendQuoteNotification(quote, client);
+
+  // Créer le dossier client/année sur le NAS (async, non bloquant)
+  setImmediate(() => {
+    try {
+      const nasHost      = process.env.NAS_HOST      || '80.13.167.101';
+      const nasUser      = process.env.NAS_USER      || 'tomfosse';
+      const nasDevisBase = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
+      const sshKey       = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
+      const safeClient   = client.name.replace(/[^a-zA-Z0-9À-ɏ _-]/g, '_').trim();
+      const year         = new Date().getFullYear();
+      const folderPath   = `${nasDevisBase}/${safeClient}/${year}`;
+      execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
+      writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
+    } catch(e) {
+      writeLog('DEVIS-ERREUR', `Création dossier NAS échouée : ${e.message}`);
+    }
+  });
 
   res.json(quote);
 });

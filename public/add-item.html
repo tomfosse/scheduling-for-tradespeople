@@ -62,13 +62,15 @@
           </div>
 
           <div class="field">
-            <label>Nom du chantier *</label>
-            <input type="text" id="label" placeholder="Ex : Rénovation salle de bain…" required>
+            <label>Nature chantier *</label>
+            <input type="text" id="label" list="labelSuggestions" placeholder="Ex : Rénovation salle de bain…" required>
+            <datalist id="labelSuggestions"></datalist>
           </div>
 
           <div class="field">
             <label>État *</label>
             <select id="status">
+              <option value="en_attente">En attente de date</option>
               <option value="devis_signe">Devis signé</option>
               <option value="chantier_en_cours">Chantier en cours</option>
               <option value="chantier_termine">Chantier terminé</option>
@@ -128,8 +130,8 @@
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
-  const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
-  const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
+  const STATUS_LABELS = { en_attente: 'En attente de date', devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé' };
+  const STATUS_COLORS = { en_attente: '#95a5a6', devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
 
   let _companies = [], _clients = [], _items = [];
 
@@ -389,9 +391,24 @@
     updateConflictPanel(clientId, start, end);
   });
 
+  // Auto-fill description when a known nature chantier is selected
+  document.getElementById('label').addEventListener('change', function() {
+    const val = this.value.trim();
+    const match = _items.find(it => it.label && it.label.trim() === val && it.description);
+    if (match) {
+      const descEl = document.getElementById('description');
+      if (!descEl.value.trim()) descEl.value = match.description;
+    }
+  });
+
   async function init() {
     await populateSelects();
     _items = await DB.getItems();
+
+    // Populate nature chantier autocomplete
+    const dl = document.getElementById('labelSuggestions');
+    const unique = [...new Set(_items.map(it => it.label).filter(Boolean))];
+    dl.innerHTML = unique.map(l => `<option value="${esc(l)}">`).join('');
 
     if (editItemId) {
       const item = _items.find(i => i.id === editItemId);

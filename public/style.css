@@ -229,6 +229,10 @@ table.planning tbody tr:hover td.col-company { background: #e8f0fb; }
   transition: filter .15s;
 }
 .plan-block:hover { filter: brightness(1.12); }
+.plan-block.pending {
+  background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(255,255,255,.35) 5px, rgba(255,255,255,.35) 10px) !important;
+  color: #444 !important;
+}
 
 /* ── LEGEND ── */
 .legend {
