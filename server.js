@@ -4156,24 +4156,44 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
   const transport = getMailTransport();
   try {
     if (transport) {
+      const sigBodyHtml = `
+        <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis à signer</h2>
+        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
+
+        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${esc(civility)},</p>
+        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
+          Nous avons le plaisir de vous soumettre votre devis <strong>${esc(quote.title)}</strong> pour validation.
+        </p>
+        <p style="margin:0 0 24px;font-size:1rem;color:#344;line-height:1.6">
+          Cliquez sur le bouton ci-dessous pour consulter votre devis et apposer votre signature électronique :
+        </p>
+
+        <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
+          <tr><td style="background:#1a6b3c;border-radius:8px">
+            <a href="${sigUrl}" style="display:inline-block;padding:14px 32px;color:#fff;font-size:1rem;font-weight:700;text-decoration:none">
+              ✍️ Signer mon devis
+            </a>
+          </td></tr>
+        </table>
+
+        <p style="margin:0 0 28px;font-size:.85rem;color:#8899aa;line-height:1.5">
+          Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>
+          Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.
+        </p>
+
+        <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+      `;
+      const { html, attachments } = buildEmailBase({
+        title: `Votre devis à signer — ${esc(quote.title)}`,
+        preheader: `Signez électroniquement votre devis Assist Renov.`,
+        accentColor: '#8e44ad',
+        bodyHtml: sigBodyHtml,
+      });
       await transport.transport.sendMail({
         from: getMailFrom(),
         to: email,
-        subject: `Signature de votre devis — ${quote.title}`,
-        html: `
-        <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
-          <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
-            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
-            <p style="margin:0 0 16px;color:#374151">Nous vous invitons à signer électroniquement votre devis <strong>${esc(quote.title)}</strong>.</p>
-            <p style="margin:0 0 24px;color:#374151">Cliquez sur le bouton ci-dessous pour accéder à votre devis et procéder à la signature :</p>
-            <div style="text-align:center;margin:28px 0">
-              <a href="${sigUrl}" style="display:inline-block;background:#1a6b3c;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:1rem">✍️ Signer le devis</a>
-            </div>
-            <p style="margin:16px 0 0;font-size:.82rem;color:#9ca3af">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
-            <hr style="border:none;border-top:1px solid #f0f0f0;margin:20px 0">
-            <p style="margin:0;font-size:.8rem;color:#9ca3af">Assist-Renov — Signature électronique sécurisée</p>
-          </div>
-        </div>`
+        subject: `✍️ Signez votre devis — ${quote.title}`,
+        html, attachments,
       });
     }
   } catch (e) { console.error('Mail send-signature-request error:', e.message); }
@@ -4637,7 +4657,25 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   { const { html, attachments } = buildEmailBase({ title: 'Merci pour notre échange — Assist Renov', preheader: 'Suite à notre rendez-vous', accentColor: '#1a6b3c', bodyHtml: buildFollowupEmailBody(fakeAppt, fakeClient, 'Pascal') }); await send('[TEST] Remerciement RDV', html, attachments); }
 
   // 5. Demande de signature
-  { const sigUrl = `${appUrl}/signer/TOKEN_TEST`; const { html, attachments } = buildEmailBase({ title: 'Votre devis à signer — Assist Renov', preheader: 'Signez votre devis en ligne', accentColor: '#8e44ad', bodyHtml: `<p>Bonjour M. Client Test,</p><p>Voici votre devis à signer : <a href="${sigUrl}">${sigUrl}</a></p>` }); await send('[TEST] Demande signature', html, attachments); }
+  {
+    const sigUrl = `${appUrl}/signer/TOKEN_TEST`;
+    const sigBodyHtml = `
+      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis à signer</h2>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — Devis de test</p>
+      <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour Monsieur,</p>
+      <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Nous avons le plaisir de vous soumettre votre devis <strong>Devis de test</strong> pour validation.</p>
+      <p style="margin:0 0 24px;font-size:1rem;color:#344;line-height:1.6">Cliquez sur le bouton ci-dessous pour consulter votre devis et apposer votre signature électronique :</p>
+      <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
+        <tr><td style="background:#1a6b3c;border-radius:8px">
+          <a href="${sigUrl}" style="display:inline-block;padding:14px 32px;color:#fff;font-size:1rem;font-weight:700;text-decoration:none">✍️ Signer mon devis</a>
+        </td></tr>
+      </table>
+      <p style="margin:0 0 28px;font-size:.85rem;color:#8899aa;line-height:1.5">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.</p>
+      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+    `;
+    const { html, attachments } = buildEmailBase({ title: 'Votre devis à signer — Assist Renov', preheader: 'Signez électroniquement votre devis Assist Renov.', accentColor: '#8e44ad', bodyHtml: sigBodyHtml });
+    await send('[TEST] Demande signature', html, attachments);
+  }
 
   // 6. Confirmation signature
   { const { html, attachments } = buildEmailBase({ title: '✅ Devis signé — Assist Renov', preheader: 'Votre devis a été signé', accentColor: '#27ae60', bodyHtml: `<p>Bonjour M. Client Test,</p><p>Votre devis a bien été signé électroniquement. Nous vous recontacterons prochainement.</p>` }); await send('[TEST] Confirmation signature client', html, attachments); }
