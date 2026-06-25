@@ -133,6 +133,12 @@
               </select>
             </div>
             <div class="field">
+              <label>Entreprise *</label>
+              <select id="devisCompanyName" required>
+                <option value="">— Choisir une entreprise —</option>
+              </select>
+            </div>
+            <div class="field">
               <label>Référence / Titre *</label>
               <input type="text" id="devisTitle" placeholder="Ex : Rénovation salle de bain" required>
             </div>
@@ -205,8 +211,10 @@
   });
 
   // ── Init ──────────────────────────────────────────────────────────
+  let _companies = [];
+
   async function init() {
-    _clients = await DB.getClients();
+    [_clients, _companies] = await Promise.all([DB.getClients(), DB.getCompanies()]);
     await Promise.all([loadAppointments(), loadQuotes()]);
     populateClientSelects();
   }
@@ -215,6 +223,8 @@
     const opts = _clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
     document.getElementById('devisClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    const coOpts = _companies.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    document.getElementById('devisCompanyName').innerHTML = '<option value="">— Choisir une entreprise —</option>' + coOpts;
   }
 
   // ── Rendez-vous ───────────────────────────────────────────────────
@@ -478,13 +488,14 @@
     const clientId = document.getElementById('devisClientId').value;
     const payload = {
       client_id: clientId,
+      company_name: document.getElementById('devisCompanyName').value,
       title: document.getElementById('devisTitle').value.trim(),
       description: document.getElementById('devisDescription').value,
       amount: parseFloat(document.getElementById('devisAmount').value) || 0,
       files: _pendingFiles,
       file_url: _pendingFiles.length ? _pendingFiles[0].url : '',
     };
-    if (!payload.client_id || !payload.title) return showAlert('devisAlert','Client et titre requis.','error');
+    if (!payload.client_id || !payload.title || !payload.company_name) return showAlert('devisAlert','Client, entreprise et titre requis.','error');
 
     const url = id ? `/api/quotes/${id}` : '/api/quotes';
     const method = id ? 'PUT' : 'POST';
@@ -515,6 +526,7 @@
     document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
     document.getElementById('devisCancelBtn').style.display = 'none';
     document.getElementById('devisClientId').value = keepClientId || '';
+    document.getElementById('devisCompanyName').value = '';
   }
 
   function editDevis(id) {
@@ -524,6 +536,7 @@
     renderPdfList();
     document.getElementById('devisEditId').value = id;
     document.getElementById('devisClientId').value = q.client_id;
+    document.getElementById('devisCompanyName').value = q.company_name || '';
     document.getElementById('devisTitle').value = q.title;
     document.getElementById('devisDescription').value = q.description || '';
     document.getElementById('devisAmount').value = q.amount || '';

@@ -94,6 +94,7 @@ try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").
 
 // ── Migrations quotes ─────────────────────────────────────────────
 try { db.prepare("ALTER TABLE quotes ADD COLUMN files TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN company_name TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}

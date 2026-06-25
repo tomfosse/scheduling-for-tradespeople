@@ -3337,7 +3337,7 @@ function syncClientRevenue(clientId) {
 }
 
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, title, description, amount, file_url, files = [] } = req.body;
+  const { client_id, company_name = '', title, description, amount, file_url, files = [] } = req.body;
   if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
@@ -3347,9 +3347,9 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   const today = getTodayParis();
   const filesJson = JSON.stringify(Array.isArray(files) ? files : []);
   db.prepare(`
-    INSERT INTO quotes (id, client_id, title, description, amount, file_url, files, status, created_at, sent_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
-  `).run(id, client_id, title, description || '', amount || 0, file_url || '', filesJson, now, today);
+    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
+  `).run(id, client_id, company_name, title, description || '', amount || 0, file_url || '', filesJson, now, today);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
   syncClientRevenue(client_id);
@@ -3357,16 +3357,16 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
 
   await sendQuoteNotification(quote, client);
 
-  // Créer le dossier client/année sur le NAS et y copier tous les PDFs du devis (async)
+  // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async)
   setImmediate(() => {
     try {
-      const nasHost      = process.env.NAS_HOST      || '80.13.167.101';
-      const nasUser      = process.env.NAS_USER      || 'tomfosse';
-      const nasDevisBase = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
-      const sshKey       = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
-      const safeClient   = client.name.replace(/[^a-zA-Z0-9À-ɏ _-]/g, '_').trim();
-      const year         = new Date().getFullYear();
-      const folderPath   = `${nasDevisBase}/${safeClient}/${year}`;
+      const nasHost       = process.env.NAS_HOST     || '80.13.167.101';
+      const nasUser       = process.env.NAS_USER     || 'tomfosse';
+      const nasBase       = process.env.NAS_PATH     || '/volume1/BACKUP-PLANNING';
+      const sshKey        = process.env.NAS_SSH_KEY  || `${process.env.HOME}/.ssh/nas_backup`;
+      const safeClient    = client.name.replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+      const safeCompany   = (company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+      const folderPath    = `${nasBase}/DOSSIERS CLIENTS/${safeClient}/${safeCompany}`;
       execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
       writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
 
@@ -3390,7 +3390,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
 });
 
 app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
-  const { title, description, amount, file_url, files, status } = req.body;
+  const { title, description, amount, file_url, files, status, company_name } = req.body;
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
 
@@ -3400,11 +3400,12 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
 
   const filesJson = files !== undefined ? JSON.stringify(Array.isArray(files) ? files : []) : quote.files;
   db.prepare(`
-    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=? WHERE id=?
+    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=?, company_name=? WHERE id=?
   `).run(
     title ?? quote.title, description ?? quote.description,
     amount ?? quote.amount, file_url ?? quote.file_url,
-    filesJson, status ?? quote.status, signed_at, req.params.id
+    filesJson, status ?? quote.status, signed_at,
+    company_name ?? quote.company_name ?? '', req.params.id
   );
   syncClientRevenue(quote.client_id);
   writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);

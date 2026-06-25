@@ -61,51 +61,70 @@
     }
 
     if (isAdmin) {
-      const page = location.pathname.split('/').pop();
+      const curPath = location.pathname;
+      const adminPages = ['/users', '/logs', '/email-previews', '/backups'];
+      const isAdminPage = adminPages.some(p => curPath === p);
 
-      const linkUsers = document.createElement('a');
-      linkUsers.href = '/users';
-      linkUsers.textContent = 'Utilisateurs';
-      if (page === 'users') linkUsers.classList.add('active');
-      nav.appendChild(linkUsers);
+      const adminItems = [
+        { href: '/users',          label: 'Utilisateurs' },
+        { href: '/logs',           label: 'Journaux' },
+        { href: '/email-previews', label: 'Prévisus mail' },
+        { href: '/backups',        label: 'Backups' },
+      ];
 
-      const linkLogs = document.createElement('a');
-      linkLogs.href = '/logs';
-      linkLogs.textContent = 'Journaux';
-      if (location.pathname === '/logs') linkLogs.classList.add('active');
-      nav.appendChild(linkLogs);
+      // Dropdown wrapper
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center';
 
-      const linkPreviews = document.createElement('a');
-      linkPreviews.href = '/email-previews';
-      linkPreviews.textContent = 'Prévisus mail';
-      if (location.pathname === '/email-previews') linkPreviews.classList.add('active');
-      nav.appendChild(linkPreviews);
+      const toggle = document.createElement('button');
+      toggle.className = 'btn btn-ghost btn-sm';
+      toggle.style.cssText = 'border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.85);padding:6px 10px;gap:4px;display:inline-flex;align-items:center';
+      toggle.innerHTML = `Admin <span style="font-size:.7rem;opacity:.7">▾</span>`;
+      if (isAdminPage) toggle.style.background = 'rgba(255,255,255,.15)';
 
-      const linkBackups = document.createElement('a');
-      linkBackups.href = '/backups';
-      linkBackups.textContent = 'Backups';
-      if (location.pathname === '/backups') linkBackups.classList.add('active');
-      nav.appendChild(linkBackups);
+      const dropdown = document.createElement('div');
+      dropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);right:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:160px;z-index:999;overflow:hidden';
 
-      const btnMaint = document.createElement('button');
-      btnMaint.id = '_maintBtn';
-      btnMaint.className = 'btn btn-ghost btn-sm';
-      btnMaint.style.cssText = 'margin-left:4px;border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.8)';
-      btnMaint.title = 'Mode maintenance';
+      adminItems.forEach(({ href, label }) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.textContent = label;
+        a.style.cssText = 'display:block;padding:10px 16px;color:#333;text-decoration:none;font-size:.88rem;border-bottom:1px solid #f0f0f0';
+        if (curPath === href) a.style.cssText += ';background:#f5f5f5;font-weight:600';
+        a.onmouseenter = () => { if (curPath !== href) a.style.background = '#f8f8f8'; };
+        a.onmouseleave = () => { if (curPath !== href) a.style.background = ''; };
+        dropdown.appendChild(a);
+      });
+
+      // Maintenance toggle inside dropdown
+      const maintRow = document.createElement('div');
+      maintRow.style.cssText = 'padding:10px 16px;font-size:.88rem;color:#333;cursor:pointer;display:flex;align-items:center;justify-content:space-between';
+      maintRow.onmouseenter = () => maintRow.style.background = '#f8f8f8';
+      maintRow.onmouseleave = () => maintRow.style.background = '';
       async function refreshMaint() {
         const s = await fetch('/api/maintenance').then(r => r.json()).catch(() => ({ enabled: false }));
-        btnMaint.textContent = s.enabled ? '🔧 Maintenance ON' : '🔧 Maintenance';
-        btnMaint.style.background = s.enabled ? 'rgba(231,76,60,.5)' : '';
+        maintRow.innerHTML = `<span>Maintenance</span><span style="font-size:.75rem;padding:2px 7px;border-radius:10px;background:${s.enabled ? '#fdecea' : '#eee'};color:${s.enabled ? '#c0392b' : '#666'}">${s.enabled ? 'ON' : 'OFF'}</span>`;
       }
-      btnMaint.onclick = async () => {
+      maintRow.onclick = async () => {
         const s = await fetch('/api/maintenance').then(r => r.json());
         const next = !s.enabled;
-        if (!confirm(next ? 'Activer le mode maintenance ? Les utilisateurs non-admin seront déconnectés.' : 'Désactiver le mode maintenance ?')) return;
+        if (!confirm(next ? 'Activer le mode maintenance ?' : 'Désactiver le mode maintenance ?')) return;
         await fetch('/api/maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: next }) });
         refreshMaint();
       };
       refreshMaint();
-      nav.appendChild(btnMaint);
+      dropdown.appendChild(maintRow);
+
+      toggle.onclick = (e) => {
+        e.stopPropagation();
+        const open = dropdown.style.display === 'block';
+        dropdown.style.display = open ? 'none' : 'block';
+      };
+      document.addEventListener('click', () => { dropdown.style.display = 'none'; });
+
+      wrapper.appendChild(toggle);
+      wrapper.appendChild(dropdown);
+      nav.appendChild(wrapper);
     }
 
     const userEl = document.createElement('span');
