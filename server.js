@@ -2983,30 +2983,59 @@ function buildVisioEmailBody(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const firstName = (client.name || '').split(/[\s,]+/)[0];
   return `
-<p style="margin:0 0 18px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(firstName)}</strong>,</p>
-<p style="margin:0 0 18px;font-size:1rem;color:#2c3e50">
-  Votre rendez-vous avec Assist Renov est prévu le <strong>${dateFR}</strong>.
-  Nous vous communiquons ci-dessous votre lien de visioconférence pour rejoindre la réunion.
+<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(firstName)}</strong>,</p>
+<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50;line-height:1.6">
+  Nous avons le plaisir de vous confirmer votre rendez-vous avec notre équipe et vous adressons dès maintenant
+  votre lien de visioconférence afin que vous puissiez le rejoindre facilement le <strong>${dateFR}</strong>.
 </p>
-<table width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0">
+<p style="margin:0 0 24px;font-size:1rem;color:#2c3e50;line-height:1.6">
+  Un simple clic sur le bouton ci-dessous suffit pour accéder à la réunion, sans téléchargement requis.
+</p>
+
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px">
   <tr><td align="center">
     <a href="${appt.visio_link}"
-       style="display:inline-block;padding:14px 32px;background:#1a6b3c;color:#fff;text-decoration:none;border-radius:8px;font-size:1rem;font-weight:700;letter-spacing:.3px">
-      🎥 Rejoindre la visioconférence
+       style="display:inline-block;padding:16px 40px;background:#1a6b3c;color:#fff;text-decoration:none;border-radius:8px;font-size:1.05rem;font-weight:700;letter-spacing:.3px;box-shadow:0 2px 8px rgba(26,107,60,.25)">
+      Rejoindre la visioconférence
     </a>
   </td></tr>
 </table>
-<table cellpadding="0" cellspacing="0" style="background:#f4f8f4;border-radius:8px;border:1px solid #c8e0cc;margin-bottom:24px;width:100%">
-  <tr><td style="padding:16px 20px">
-    <div style="font-size:.82rem;color:#5a7a5a;text-transform:uppercase;font-weight:700;letter-spacing:.5px;margin-bottom:6px">Lien direct</div>
-    <a href="${appt.visio_link}" style="color:#1a6b3c;font-size:.9rem;word-break:break-all">${appt.visio_link}</a>
-  </td></tr>
+
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px">
+  <tr>
+    <td style="background:#f4f8f4;border-radius:8px;border:1px solid #c8e0cc;padding:16px 20px">
+      <div style="font-size:.78rem;color:#1a6b3c;text-transform:uppercase;font-weight:700;letter-spacing:.8px;margin-bottom:8px">Lien de connexion direct</div>
+      <a href="${appt.visio_link}" style="color:#1a6b3c;font-size:.88rem;word-break:break-all;text-decoration:underline">${appt.visio_link}</a>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid #c8e0cc;display:flex;gap:24px">
+        <div>
+          <div style="font-size:.75rem;color:#5a7a5a;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Date &amp; heure</div>
+          <div style="font-size:.9rem;color:#2c3e50;font-weight:600;margin-top:2px">${dateFR}</div>
+        </div>
+        ${appt.duration_minutes ? `<div>
+          <div style="font-size:.75rem;color:#5a7a5a;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Durée prévue</div>
+          <div style="font-size:.9rem;color:#2c3e50;font-weight:600;margin-top:2px">${appt.duration_minutes} min</div>
+        </div>` : ''}
+      </div>
+    </td>
+  </tr>
 </table>
-${appt.notes ? `<p style="margin:0 0 18px;font-size:.9rem;color:#555"><strong>Note :</strong> ${esc(appt.notes)}</p>` : ''}
-<p style="margin:0 0 8px;font-size:.9rem;color:#555">
-  En cas de difficulté de connexion, n'hésitez pas à nous contacter.
+
+${appt.notes ? `
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">
+  <tr><td style="background:#fff8f0;border-left:3px solid #e67e22;border-radius:0 6px 6px 0;padding:12px 16px">
+    <div style="font-size:.78rem;color:#9a5a00;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Objet du rendez-vous</div>
+    <div style="font-size:.9rem;color:#2c3e50">${esc(appt.notes)}</div>
+  </td></tr>
+</table>` : ''}
+
+<p style="margin:0 0 12px;font-size:.92rem;color:#2c3e50;line-height:1.6">
+  Si vous rencontrez la moindre difficulté pour vous connecter, n'hésitez pas à nous appeler directement —
+  nous serons ravis de vous accompagner.
 </p>
-<p style="margin:24px 0 0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+<p style="margin:0 0 28px;font-size:.92rem;color:#2c3e50;line-height:1.6">
+  Nous vous souhaitons une excellente journée et avons hâte de vous retrouver lors de cet échange.
+</p>
+<p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
 }
 
 async function sendVisioLinkEmail(appt, client) {
