@@ -35,6 +35,9 @@ function writeLog(category, message, user = null) {
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const IS_PROD = process.env.NODE_ENV === 'production';
 
+const DEVIS_PDF_DIR = path.join(__dirname, 'uploads', 'devis');
+if (!fs.existsSync(DEVIS_PDF_DIR)) fs.mkdirSync(DEVIS_PDF_DIR, { recursive: true });
+
 app.use(express.json());
 
 app.use(session({
@@ -357,6 +360,19 @@ app.get('/maintenance', (req, res) => {
   <h1 style="font-size:1.4rem;margin-bottom:12px">Site en maintenance</h1>
   <p style="color:var(--muted);font-size:.95rem">L'application est temporairement indisponible.<br>Réessayez dans quelques instants.</p>
 </div></body></html>`);
+});
+
+// ── Route publique devis (sans auth — lien envoyé au client) ────────
+
+app.get('/api/public/quotes/:clientId', (req, res) => {
+  const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+  const rawQuotes = db.prepare(`
+    SELECT id, title, description, amount, file_url, files, status, sent_at, signed_at
+    FROM quotes WHERE client_id = ? ORDER BY created_at ASC
+  `).all(req.params.clientId);
+  const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
+  res.json({ client, quotes });
 });
 
 // ── Toutes les routes API protégées ──────────────────────────────
@@ -3065,17 +3081,6 @@ cron.schedule('0 9 * * *', processQuoteReminders, { timezone: 'Europe/Paris' });
 
 // ── Dossier devis public (accès client sans authentification) ────
 
-app.get('/api/public/quotes/:clientId', (req, res) => {
-  const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
-  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
-  const rawQuotes = db.prepare(`
-    SELECT id, title, description, amount, file_url, files, status, sent_at, signed_at
-    FROM quotes WHERE client_id = ? ORDER BY created_at ASC
-  `).all(req.params.clientId);
-  const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
-  res.json({ client, quotes });
-});
-
 app.get('/mes-devis/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).send('Dossier introuvable.');
@@ -3346,7 +3351,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
 
   await sendQuoteNotification(quote, client);
 
-  // Créer le dossier client/année sur le NAS (async, non bloquant)
+  // Créer le dossier client/année sur le NAS et y copier tous les PDFs du devis (async)
   setImmediate(() => {
     try {
       const nasHost      = process.env.NAS_HOST      || '80.13.167.101';
@@ -3358,8 +3363,20 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
       const folderPath   = `${nasDevisBase}/${safeClient}/${year}`;
       execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
       writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
+
+      // Copier chaque PDF local vers le dossier client sur le NAS
+      const allFiles = (() => { try { return JSON.parse(filesJson || '[]'); } catch { return []; } })();
+      if (!allFiles.length && file_url) allFiles.push({ url: file_url });
+      for (const f of allFiles) {
+        const match = f.url && f.url.match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
+        if (!match) continue;
+        const localFile = path.join(DEVIS_PDF_DIR, match[1]);
+        if (!fs.existsSync(localFile)) continue;
+        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localFile, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
+        writeLog('DEVIS', `PDF ${match[1]} copié sur NAS → ${folderPath}`);
+      }
     } catch(e) {
-      writeLog('DEVIS-ERREUR', `Création dossier NAS échouée : ${e.message}`);
+      writeLog('DEVIS-ERREUR', `NAS sync échoué : ${e.message}`);
     }
   });
 
@@ -3397,9 +3414,6 @@ app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
 });
 
 // ── Upload PDF devis ──────────────────────────────────────────────
-
-const DEVIS_PDF_DIR = path.join(__dirname, 'uploads', 'devis');
-if (!fs.existsSync(DEVIS_PDF_DIR)) fs.mkdirSync(DEVIS_PDF_DIR, { recursive: true });
 
 app.post('/api/quotes/pdf', requireAuth, requireModifier,
   express.raw({ type: 'application/pdf', limit: '30mb' }),
