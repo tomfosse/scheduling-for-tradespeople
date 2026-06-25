@@ -2522,6 +2522,9 @@ async function sendAppointmentConfirmation(appt, client) {
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const firstName = esc(client.name).split(' ')[0];
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
+  const gcalUrl = buildGoogleCalendarLink(appt);
 
   const body = `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rendez-vous confirmé</h2>
@@ -2561,16 +2564,26 @@ async function sendAppointmentConfirmation(appt, client) {
       </tr>
     </table>
 
-    ${appt.visio_link ? `
+    <!-- Boutons action -->
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
       <tr>
-        <td style="background:#1a6b3c;border-radius:8px">
-          <a href="${esc(appt.visio_link)}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
+        ${appt.visio_link ? `<td style="padding-right:8px">
+          <a href="${esc(appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
             Rejoindre la réunion →
+          </a>
+        </td>` : ''}
+        <td style="padding-right:8px">
+          <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
+            📅 Google Agenda
+          </a>
+        </td>
+        <td>
+          <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
+            📥 Outlook / Apple
           </a>
         </td>
       </tr>
-    </table>` : ''}
+    </table>
 
     <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
       Si vous avez des questions ou souhaitez modifier ce rendez-vous,
@@ -2608,6 +2621,9 @@ async function sendAppointmentReminder24h(appt, client) {
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const firstName = esc(client.name).split(' ')[0];
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
+  const gcalUrl = buildGoogleCalendarLink(appt);
 
   const body = `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rappel — demain</h2>
@@ -2641,7 +2657,7 @@ async function sendAppointmentReminder24h(appt, client) {
     </table>
 
     ${appt.visio_link ? `
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
       <tr>
         <td style="background:#c77c0a;border-radius:8px">
           <a href="${esc(appt.visio_link)}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
@@ -2650,6 +2666,22 @@ async function sendAppointmentReminder24h(appt, client) {
         </td>
       </tr>
     </table>` : ''}
+
+    <!-- Boutons calendrier -->
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr>
+        <td style="padding-right:8px">
+          <a href="${gcalUrl}" style="display:inline-block;background:#fff8f0;border:1.5px solid #f5c98a;border-radius:8px;padding:10px 18px;color:#c77c0a;font-size:.88rem;font-weight:600;text-decoration:none">
+            📅 Google Agenda
+          </a>
+        </td>
+        <td>
+          <a href="${icsUrl}" style="display:inline-block;background:#fff8f0;border:1.5px solid #f5c98a;border-radius:8px;padding:10px 18px;color:#c77c0a;font-size:.88rem;font-weight:600;text-decoration:none">
+            📥 Outlook / Apple
+          </a>
+        </td>
+      </tr>
+    </table>
 
     <p style="margin:0;font-size:.9rem;color:#8899aa">
       Cordialement,<br>
@@ -3136,6 +3168,67 @@ app.get('/devis-pdf/:filename', (req, res) => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
   res.sendFile(filePath);
+});
+
+// ── ICS (iCalendar) pour ajout au calendrier ─────────────────────
+
+function buildICS(appt) {
+  const [y, m, d] = appt.date.split('-').map(Number);
+  const [hh = 9, mm = 0] = (appt.time || '09:00').split(':').map(Number);
+  const pad = n => String(n).padStart(2, '0');
+  const dtStart = `${y}${pad(m)}${pad(d)}T${pad(hh)}${pad(mm)}00`;
+  const endDate = new Date(y, m - 1, d, hh + 1, mm);
+  const dtEnd = `${endDate.getFullYear()}${pad(endDate.getMonth()+1)}${pad(endDate.getDate())}T${pad(endDate.getHours())}${pad(endDate.getMinutes())}00`;
+  const now = new Date().toISOString().replace(/[-:]/g,'').split('.')[0] + 'Z';
+  const desc = [
+    appt.notes ? `Notes : ${appt.notes}` : '',
+    appt.visio_link ? `Visio : ${appt.visio_link}` : '',
+    `Contact : ${ASSIST_RENOV_CONTACT.phone} — ${ASSIST_RENOV_CONTACT.email}`,
+  ].filter(Boolean).join('\\n');
+  return [
+    'BEGIN:VCALENDAR','VERSION:2.0',
+    'PRODID:-//Assist Renov//Planning//FR',
+    'CALSCALE:GREGORIAN','METHOD:REQUEST',
+    'BEGIN:VEVENT',
+    `UID:rdv-${appt.id}@assist-renov.com`,
+    `DTSTAMP:${now}`,`DTSTART:${dtStart}`,`DTEND:${dtEnd}`,
+    'SUMMARY:Rendez-vous Assist Renov',
+    `DESCRIPTION:${desc}`,
+    `LOCATION:${appt.visio_link || ASSIST_RENOV_CONTACT.address}`,
+    `ORGANIZER;CN=Assist Renov:mailto:${ASSIST_RENOV_CONTACT.email}`,
+    appt.visio_link ? `URL:${appt.visio_link}` : '',
+    'END:VEVENT','END:VCALENDAR',
+  ].filter(Boolean).join('\r\n');
+}
+
+function buildGoogleCalendarLink(appt) {
+  const [y, m, d] = appt.date.split('-').map(Number);
+  const [hh = 9, mm = 0] = (appt.time || '09:00').split(':').map(Number);
+  const pad = n => String(n).padStart(2, '0');
+  const start = `${y}${pad(m)}${pad(d)}T${pad(hh)}${pad(mm)}00`;
+  const endDate = new Date(y, m - 1, d, hh + 1, mm);
+  const end = `${endDate.getFullYear()}${pad(endDate.getMonth()+1)}${pad(endDate.getDate())}T${pad(endDate.getHours())}${pad(endDate.getMinutes())}00`;
+  const details = [
+    appt.notes || '',
+    appt.visio_link ? `Lien visio : ${appt.visio_link}` : '',
+    `Contact : ${ASSIST_RENOV_CONTACT.phone}`,
+  ].filter(Boolean).join('\n');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE', text: 'Rendez-vous Assist Renov',
+    dates: `${start}/${end}`,
+    details, location: appt.visio_link || ASSIST_RENOV_CONTACT.address,
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+// Route publique ICS (l'id hex 12 chars est suffisamment opaque)
+app.get('/rdv-ics/:id.ics', (req, res) => {
+  const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
+  if (!appt) return res.status(404).send('Rendez-vous introuvable.');
+  const ics = buildICS(appt);
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="rdv-assist-renov.ics"');
+  res.send(ics);
 });
 
 // Route page interactions
