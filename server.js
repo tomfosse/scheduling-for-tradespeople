@@ -2669,35 +2669,35 @@ function buildRdvReminderBody(appt, client, appUrl) {
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
   return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est demain !</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov vous attend avec impatience.</p>
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est demain</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
 
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName},</p>
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${firstName},<br><br>
-      Nous vous rappelons avec plaisir que votre rendez-vous avec notre équipe a lieu <strong>demain</strong>. Nous avons hâte de vous rencontrer et d'échanger sur votre projet !
+      Je me permets de vous envoyer ce petit rappel : nous nous retrouvons <strong>demain</strong> pour échanger sur votre projet. Je suis impatient de vous rencontrer et d'avancer ensemble.
     </p>
 
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:20px 24px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          <tr><td style="padding-bottom:${appt.visio_link ? '14px' : '0'}">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 Date et heure</div>
+          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes) ? '14px' : '0'}">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
             <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
           </td></tr>
           ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 Lien visioconférence</div>
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 LIEN VISIOCONFÉRENCE</div>
             <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
           </td></tr>` : ''}
           ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 Notes</div>
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
             <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
           </td></tr>` : ''}
         </table>
       </td></tr>
     </table>
 
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
       <tr>
         ${appt.visio_link ? `<td style="padding-right:8px">
           <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:12px 24px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
@@ -2718,9 +2718,9 @@ function buildRdvReminderBody(appt, client, appUrl) {
     </table>
 
     <p style="margin:0 0 20px;font-size:.92rem;color:#556;line-height:1.6">
-      Si vous avez des questions avant notre rencontre ou souhaitez modifier ce rendez-vous, n'hésitez pas à nous contacter — nous sommes à votre disposition.
+      Si vous avez la moindre question avant notre rencontre ou si vous souhaitez modifier ce rendez-vous, n'hésitez pas à me contacter directement — je reste disponible.
     </p>
-    <p style="margin:0;font-size:.9rem;color:#8899aa">À demain !<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
+    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">À demain !<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>`;
 }
 
 
@@ -2737,45 +2737,35 @@ async function sendAppointmentConfirmation(appt, client) {
   const gcalUrl = buildGoogleCalendarLink(appt);
 
   const body = `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rendez-vous confirmé</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Nous avons bien enregistré votre rendez-vous.</p>
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est confirmé</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
 
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName},</p>
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${firstName},<br>
-      Nous vous confirmons votre rendez-vous avec l'équipe Assist Renov.
+      Merci d'avoir pris rendez-vous avec nous. Je confirme notre rencontre et me réjouis d'ores et déjà d'échanger avec vous sur votre projet.
     </p>
 
-    <!-- Info card -->
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
-      <tr>
-        <td style="padding:20px 24px">
-          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-            <tr>
-              <td style="padding-bottom:14px">
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 Date et heure</div>
-                <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
-              </td>
-            </tr>
-            ${appt.visio_link ? `<tr>
-              <td style="padding-bottom:14px;padding-top:14px;border-top:1px solid #d0e8d8">
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Visioconférence</div>
-                <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
-              </td>
-            </tr>` : ''}
-            ${appt.notes ? `<tr>
-              <td style="padding-top:14px;border-top:1px solid #d0e8d8">
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 Notes</div>
-                <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
-              </td>
-            </tr>` : ''}
-          </table>
-        </td>
-      </tr>
+      <tr><td style="padding:20px 24px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes) ? '14px' : '0'}">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
+            <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
+          </td></tr>
+          ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 VISIOCONFÉRENCE</div>
+            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+          </td></tr>` : ''}
+          ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
+            <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
+          </td></tr>` : ''}
+        </table>
+      </td></tr>
     </table>
 
-    <!-- Boutons action -->
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
       <tr>
         ${appt.visio_link ? `<td style="padding-right:8px">
           <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
@@ -2796,13 +2786,10 @@ async function sendAppointmentConfirmation(appt, client) {
     </table>
 
     <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
-      Si vous avez des questions ou souhaitez modifier ce rendez-vous,
-      n'hésitez pas à nous contacter directement.
+      Si vous souhaitez modifier ce rendez-vous ou si vous avez des questions, n'hésitez pas à me contacter directement — je serai heureux de vous répondre.
     </p>
-
-    <p style="margin:0;font-size:.9rem;color:#8899aa">
-      Cordialement,<br>
-      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">
+      À très bientôt,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
     </p>`;
 
   const { html, attachments } = buildEmailBase({
@@ -4494,23 +4481,50 @@ app.post('/api/sign/:token', async (req, res) => {
 
   try {
     if (transport && clientEmail) {
+      const confirmBodyHtml = `
+        <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre signature a bien été enregistrée</h2>
+        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
+
+        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${esc(civility)},</p>
+        <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+          Nous vous confirmons que votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée. Nous vous remercions pour votre confiance.
+        </p>
+
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+               style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+          <tr><td style="padding:20px 24px">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:12px">✅ RÉCAPITULATIF</div>
+            <table width="100%" cellpadding="0" cellspacing="0">
+              <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Signataire :</strong> ${esc(name.trim())}</td></tr>
+              <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Date et heure :</strong> ${nowFr}</td></tr>
+              <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Devis :</strong> ${esc(quote.title)}</td></tr>
+              ${pdfHash ? `<tr><td style="font-size:.78rem;color:#8899aa;padding-top:8px;border-top:1px solid #d0e8d8;word-break:break-all">Empreinte SHA-256 : ${pdfHash.slice(0,32)}…</td></tr>` : ''}
+            </table>
+          </td></tr>
+        </table>
+
+        <p style="margin:0 0 20px;font-size:.88rem;color:#8899aa;line-height:1.5">
+          Conservez cet email comme preuve de votre accord. Nous allons maintenant planifier les prochaines étapes de votre projet.
+        </p>
+        <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
+          Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.
+        </p>
+        <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">
+          Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
+        </p>
+      `;
+      const { html: sigHtml, attachments: sigAttachments } = buildEmailBase({
+        title: `Signature confirmée — ${esc(quote.title)}`,
+        preheader: 'Votre signature électronique a bien été enregistrée.',
+        accentColor: '#1a6b3c',
+        bodyHtml: confirmBodyHtml,
+      });
       await transport.transport.sendMail({
         from: getMailFrom(),
         to: clientEmail,
-        subject: `Confirmation de signature — ${quote.title}`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
-          <div style="background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb">
-            <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(civility)},</p>
-            <p style="margin:0 0 16px;color:#374151">Votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée.</p>
-            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;margin:20px 0;font-size:.85rem;color:#166534">
-              <strong>Récapitulatif de signature</strong><br>
-              Signataire : ${esc(name.trim())}<br>
-              Date et heure : ${nowFr}<br>
-              ${pdfHash ? `Empreinte du document (SHA-256) : <code style="font-size:.75rem">${pdfHash.slice(0,32)}…</code><br>` : ''}
-            </div>
-            <p style="margin:0;font-size:.82rem;color:#9ca3af">Conservez cet email comme preuve de votre accord.</p>
-          </div>
-        </div>`
+        subject: `✅ Signature confirmée — ${quote.title}`,
+        html: sigHtml,
+        attachments: sigAttachments,
       });
     }
   } catch (e) { console.error('Mail client signature error:', e.message); }
@@ -4678,7 +4692,30 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   }
 
   // 6. Confirmation signature
-  { const { html, attachments } = buildEmailBase({ title: '✅ Devis signé — Assist Renov', preheader: 'Votre devis a été signé', accentColor: '#27ae60', bodyHtml: `<p>Bonjour M. Client Test,</p><p>Votre devis a bien été signé électroniquement. Nous vous recontacterons prochainement.</p>` }); await send('[TEST] Confirmation signature client', html, attachments); }
+  {
+    const nowFrTest = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+    const confirmBodyHtml = `
+      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre signature a bien été enregistrée</h2>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — Devis de test</p>
+      <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour Monsieur,</p>
+      <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous vous confirmons que votre signature électronique pour le devis <strong>Devis de test</strong> a bien été enregistrée. Nous vous remercions pour votre confiance.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+        <tr><td style="padding:20px 24px">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:12px">✅ RÉCAPITULATIF</div>
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Signataire :</strong> Client Test</td></tr>
+            <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Date et heure :</strong> ${nowFrTest}</td></tr>
+            <tr><td style="font-size:.88rem;color:#344;padding-bottom:6px"><strong>Devis :</strong> Devis de test</td></tr>
+          </table>
+        </td></tr>
+      </table>
+      <p style="margin:0 0 20px;font-size:.88rem;color:#8899aa;line-height:1.5">Conservez cet email comme preuve de votre accord. Nous allons maintenant planifier les prochaines étapes de votre projet.</p>
+      <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.</p>
+      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+    `;
+    const { html, attachments } = buildEmailBase({ title: 'Signature confirmée — Devis de test', preheader: 'Votre signature électronique a bien été enregistrée.', accentColor: '#1a6b3c', bodyHtml: confirmBodyHtml });
+    await send('[TEST] Confirmation signature client', html, attachments);
+  }
 
   res.json({ to, sent: results.length, results });
 });
