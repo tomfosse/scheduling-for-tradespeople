@@ -66,6 +66,7 @@ try { db.prepare("ALTER TABLE clients ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
 try { db.prepare("ALTER TABLE clients ADD COLUMN revenue REAL NOT NULL DEFAULT 0").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN phones TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN emails TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 'M.'").run(); } catch {}
 
 // Migrer phone/email existants vers phones/emails JSON
 try {

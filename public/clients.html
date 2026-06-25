@@ -31,6 +31,13 @@
         <input type="hidden" id="editId">
         <div class="form-grid single">
           <div class="field">
+            <label>Civilité</label>
+            <select id="civility">
+              <option value="M.">M.</option>
+              <option value="Mme">Mme</option>
+            </select>
+          </div>
+          <div class="field">
             <label>Prénom / Nom *</label>
             <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
           </div>
@@ -145,6 +152,7 @@
       `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
 
     let rows = '';
+    if (cl.civility) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Civilité</td><td>${esc(cl.civility)}</td></tr>`;
     if (cl.phones && cl.phones.length) {
       cl.phones.forEach((p, i) => {
         rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
@@ -249,6 +257,7 @@
     const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     document.getElementById('editId').value   = cl.id;
+    document.getElementById('civility').value = cl.civility || 'M.';
     document.getElementById('name').value     = cl.name;
     document.getElementById('address').value  = cl.address || '';
     document.getElementById('notes').value    = cl.notes || '';

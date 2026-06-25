@@ -425,20 +425,20 @@ app.get('/api/clients', (req, res) => {
 });
 
 app.post('/api/clients', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [] } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.');
   writeLog('CLIENT', `Créé : "${name.trim()}"`, req.session.username);
   res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
 app.put('/api/clients/:id', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [] } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=? WHERE id=?')
-    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
+  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=?, civility=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   writeLog('CLIENT', `Modifié : "${name.trim()}"`, req.session.username);
   res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
@@ -2601,7 +2601,7 @@ function formatDateTimeFR(date, time) {
 }
 
 function buildRdvReminderBody(appt, client, appUrl) {
-  const firstName = esc(client.name).split(' ')[0];
+  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
@@ -2661,7 +2661,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
 }
 
 function buildRdvFollowupBody(appt, client) {
-  const firstName = esc(client.name).split(' ')[0];
+  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour notre échange !</h2>
@@ -2709,7 +2709,7 @@ async function sendAppointmentConfirmation(appt, client) {
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = esc(client.name).split(' ')[0];
+  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
@@ -2866,25 +2866,25 @@ async function processAppointmentEmails() {
 
   // Reminders 24h before
   const toRemind = db.prepare(`
-    SELECT a.*, c.name AS client_name, c.emails AS client_emails
+    SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
     FROM appointments a
     LEFT JOIN clients c ON c.id = a.client_id
     WHERE a.date = ? AND a.status = 'scheduled' AND a.reminder_24h_sent = 0
   `).all(tomorrowStr);
   for (const appt of toRemind) {
-    const client = { name: appt.client_name, emails: appt.client_emails };
+    const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
     await sendAppointmentReminder24h(appt, client);
   }
 
   // Follow-up 72h after
   const toFollowup = db.prepare(`
-    SELECT a.*, c.name AS client_name, c.emails AS client_emails
+    SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
     FROM appointments a
     LEFT JOIN clients c ON c.id = a.client_id
     WHERE a.date = ? AND a.status = 'scheduled' AND a.followup_72h_sent = 0
   `).all(threeDaysAgoStr);
   for (const appt of toFollowup) {
-    const client = { name: appt.client_name, emails: appt.client_emails };
+    const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
     await sendAppointmentFollowup72h(appt, client);
   }
 }
@@ -2982,10 +2982,10 @@ async function deleteCalendarEvent(eventId) {
 
 function buildVisioEmailBody(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = (client.name || '').split(/[\s,]+/)[0];
+  const firstName = (client.civility || 'M.') + ' ' + esc(client.name || '');
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
   return `
-<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(firstName)}</strong>,</p>
+<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour <strong>${firstName}</strong>,</p>
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50;line-height:1.6">
   Nous avons le plaisir de vous confirmer votre rendez-vous avec notre équipe et vous adressons dès maintenant
   votre lien de visioconférence afin que vous puissiez le rejoindre facilement le <strong>${dateFR}</strong>.
@@ -3219,7 +3219,7 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 // ── Emails Devis ──────────────────────────────────────────────────
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
-  const firstName = esc(client.name).split(' ')[0];
+  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
   const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
 
   const ctaBtns = dossierUrl ? `
@@ -3370,7 +3370,7 @@ async function processQuoteReminders() {
   const todayMs = new Date(y, m - 1, d).getTime();
 
   const quotes = db.prepare(`
-    SELECT q.*, c.name AS client_name, c.emails AS client_emails
+    SELECT q.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
     FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
     WHERE q.status = 'devis_envoye' AND q.sent_at != ''
   `).all();
@@ -3378,7 +3378,7 @@ async function processQuoteReminders() {
   for (const quote of quotes) {
     const sentMs = new Date(quote.sent_at).getTime();
     const daysDiff = Math.floor((todayMs - sentMs) / 86400000);
-    const client = { name: quote.client_name, emails: quote.client_emails };
+    const client = { name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility };
 
     if (daysDiff >= 7  && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
     if (daysDiff >= 14 && !quote.reminder_w2_sent) await sendQuoteReminder(quote, client, 2);
