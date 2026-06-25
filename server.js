@@ -2723,47 +2723,6 @@ function buildRdvReminderBody(appt, client, appUrl) {
     <p style="margin:0;font-size:.9rem;color:#8899aa">À demain !<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
 }
 
-function buildRdvFollowupBody(appt, client) {
-  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
-  const dateFR    = formatDateTimeFR(appt.date, appt.time);
-  return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour notre échange !</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Votre devis est en cours de préparation.</p>
-
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${firstName},<br><br>
-      Nous vous remercions chaleureusement pour le temps que vous nous avez accordé lors de notre rendez-vous du <strong>${dateFR}</strong>. Ce fut un réel plaisir d'échanger avec vous sur votre projet !
-    </p>
-
-    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
-      <tr><td style="padding:20px 24px">
-        <table cellpadding="0" cellspacing="0" role="presentation"><tr>
-          <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px">⚙️</td>
-          <td>
-            <div style="font-size:.85rem;font-weight:700;color:#1a6b3c;margin-bottom:6px">Devis en cours d'élaboration</div>
-            <div style="font-size:.92rem;color:#344;line-height:1.6">
-              Notre équipe travaille activement sur votre devis. Nous mettons tout en œuvre pour vous proposer une offre au plus juste, adaptée à vos besoins et votre budget.
-            </div>
-          </td>
-        </tr></table>
-      </td></tr>
-    </table>
-
-    <p style="margin:0 0 20px;font-size:.95rem;color:#344;line-height:1.6">
-      Vous recevrez votre devis par email dans les <strong>prochains jours</strong>. En attendant, si vous avez des questions ou souhaitez nous communiquer des précisions supplémentaires, nous sommes entièrement disponibles.
-    </p>
-
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
-      <tr><td style="background:#1a6b3c;border-radius:8px">
-        <a href="mailto:${ASSIST_RENOV_CONTACT.email}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.92rem;font-weight:700;text-decoration:none">
-          ✉️ Nous contacter
-        </a>
-      </td></tr>
-    </table>
-
-    <p style="margin:0;font-size:.9rem;color:#8899aa">À très bientôt,<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
-}
 
 async function sendAppointmentConfirmation(appt, client) {
   const transport = getMailTransport();
@@ -2892,40 +2851,11 @@ async function sendAppointmentReminder24h(appt, client) {
   } catch(e) { writeLog('EMAIL-ERREUR', `RDV rappel 24h échoué : ${e.message}`); }
 }
 
-async function sendAppointmentFollowup72h(appt, client) {
-  const transport = getMailTransport();
-  if (!transport) return;
-  const emails = parseArr(client.emails);
-  if (!emails.length) return;
-
-  const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const body = buildRdvFollowupBody(appt, client);
-  const { html, attachments } = buildEmailBase({
-    title: 'Merci pour notre échange — Assist Renov',
-    preheader: `Suite à notre rendez-vous du ${dateFR}, votre devis est en cours de préparation.`,
-    accentColor: '#1a6b3c',
-    bodyHtml: body,
-  });
-  const fromEmail = process.env.SMTP_USER || '';
-  try {
-    await transport.sendMail({
-      from: `"Assist Renov" <${fromEmail}>`,
-      to: emails.join(', '),
-      subject: `✅ Merci pour notre échange — votre devis est en cours`,
-      html, attachments,
-    });
-    db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
-    writeLog('EMAIL', `RDV suivi 72h envoyé à ${client.name}`);
-  } catch(e) { writeLog('EMAIL-ERREUR', `RDV suivi 72h échoué : ${e.message}`); }
-}
-
 async function processAppointmentEmails() {
   const today = getTodayParis();
   const [y, m, d] = today.split('-').map(Number);
   const tomorrow = new Date(y, m - 1, d + 1);
   const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
-  const threeDaysAgo = new Date(y, m - 1, d - 3);
-  const threeDaysAgoStr = `${threeDaysAgo.getFullYear()}-${String(threeDaysAgo.getMonth()+1).padStart(2,'0')}-${String(threeDaysAgo.getDate()).padStart(2,'0')}`;
 
   // Reminders 24h before
   const toRemind = db.prepare(`
@@ -2976,7 +2906,6 @@ async function processAppointmentEmails() {
     }
   }
 
-  // Follow-up 72h automatique désactivé — utiliser le bouton manuel dans la page RDV
 }
 
 cron.schedule('0 9 * * *', processAppointmentEmails, { timezone: 'Europe/Paris' });
