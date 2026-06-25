@@ -146,7 +146,7 @@
       </div>
     </form>
     <p style="margin-top:10px;font-size:.77rem;color:var(--muted)">
-      Le client recevra le devis par email. Des relances hebdomadaires seront envoyées pendant 4 semaines si non signé.
+      Le client recevra le devis par email. Des relances hebdomadaires seront envoyées pendant 3 semaines si non signé.
     </p>
   </div>
 </div>
@@ -270,11 +270,10 @@
         // Reminder dots (only if not signed)
         let dotsHtml = '';
         if (!isSigned) {
-          dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+4">'
+          dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+3">'
             + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="S+1"></span>'
             + '<span class="reminder-dot ' + (q.reminder_w2_sent ? 'sent' : '') + '" title="S+2"></span>'
             + '<span class="reminder-dot ' + (q.reminder_w3_sent ? 'sent' : '') + '" title="S+3"></span>'
-            + '<span class="reminder-dot ' + (q.reminder_w4_sent ? 'sent' : '') + '" title="S+4"></span>'
             + '</div>';
         }
 
