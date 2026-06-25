@@ -3886,7 +3886,7 @@ app.post('/api/quotes/pdf', requireAuth, requireModifier,
 // Servir les PDFs devis (lien public pour le client)
 app.get('/devis-pdf/:filename', (req, res) => {
   const filename = path.basename(req.params.filename); // sécurité : pas de path traversal
-  if (!/^devis-[a-f0-9]+\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
+  if (!/^devis-[a-f0-9]+(-signe)?\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
   const filePath = path.join(DEVIS_PDF_DIR, filename);
   if (!fs.existsSync(filePath)) return res.status(404).send('Fichier introuvable.');
   res.setHeader('Content-Type', 'application/pdf');
@@ -3909,6 +3909,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })(),
     client_emails: (() => { try { return JSON.parse(q.client_emails || '[]'); } catch { return []; } })(),
     signature_audit: (() => { try { return JSON.parse(q.signature_audit || '[]'); } catch { return []; } })(),
+    signed_pdf_url: (() => { try { const f = JSON.parse(q.files || '[]').find(f => f.signed && f.url && f.url.includes('-signe')); return f ? f.url : null; } catch { return null; } })(),
   }));
 
   const navLinks = `
@@ -3931,7 +3932,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
         <td><strong>${esc(q.title)}</strong><br><span style="font-size:.8rem;color:#64748b">${esc(q.client_name)}</span></td>
         <td style="font-size:.85rem;color:#64748b">${esc(email)}</td>
         <td><span style="font-weight:600;color:${statusColor}">${statusLabel}</span>${reqDate ? `<br><span style="font-size:.75rem;color:#94a3b8">Demandé le ${esc(reqDate)}</span>` : ''}${sigDate ? `<br><span style="font-size:.75rem;color:#166534">Signé le ${esc(sigDate)}</span>` : ''}</td>
-        <td style="font-size:.82rem;color:#475569">${q.signature_name ? `Par <strong>${esc(q.signature_name)}</strong><br>IP : ${esc(q.signature_ip || '—')}<br>Hash : <code style="font-size:.7rem">${(q.signature_pdf_hash||'').slice(0,16)}…</code>` : '—'}</td>
+        <td style="font-size:.82rem;color:#475569">${q.signature_name ? `Par <strong>${esc(q.signature_name)}</strong><br>IP : ${esc(q.signature_ip || '—')}<br>Hash : <code style="font-size:.7rem">${(q.signature_pdf_hash||'').slice(0,16)}…</code>${q.signed_pdf_url ? `<br><a href="${esc(q.signed_pdf_url)}" target="_blank" style="color:#1a6b3c;font-weight:600">📄 PDF signé</a>` : ''}` : '—'}</td>
         <td style="white-space:nowrap">
           ${!q.signature_signed_at && email ? `<button class="btn btn-success btn-sm" onclick="openPlacementModal('${q.id}','${esc(email)}','${esc(q.client_name)}','${esc(firstFileUrl)}')">📨 Envoyer</button>` : ''}
           ${q.signature_requested_at && !q.signature_signed_at ? `<button class="btn btn-success btn-sm" onclick="openPlacementModal('${q.id}','${esc(email)}','${esc(q.client_name)}','${esc(firstFileUrl)}')">🔁 Relancer</button>` : ''}
