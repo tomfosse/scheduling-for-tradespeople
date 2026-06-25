@@ -56,13 +56,15 @@
           </div>
           <div class="field">
             <label>Participants (équipe)</label>
-            <div style="display:flex;gap:8px;align-items:center">
+            <div id="rdvParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+            <div id="rdvAddRow" style="display:none;gap:8px;align-items:center">
               <select id="rdvUserAdd" style="flex:1">
-                <option value="">— Ajouter un participant —</option>
+                <option value="">— Choisir un participant —</option>
               </select>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="addParticipant()" style="padding:6px 12px;font-size:1.1rem;line-height:1">+</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="confirmAddParticipant()" style="white-space:nowrap">Ajouter</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="hideAddRow()">✕</button>
             </div>
-            <div id="rdvParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+            <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter un participant</button>
           </div>
           <div class="field">
             <label>Notes</label>
@@ -155,12 +157,24 @@
     }).join('');
   }
 
-  function addParticipant() {
+  function showAddRow() {
+    document.getElementById('rdvAddRow').style.display = 'flex';
+    document.getElementById('rdvAddBtn').style.display = 'none';
+    document.getElementById('rdvUserAdd').focus();
+  }
+
+  function hideAddRow() {
+    document.getElementById('rdvAddRow').style.display = 'none';
+    document.getElementById('rdvAddBtn').style.display = '';
+    document.getElementById('rdvUserAdd').value = '';
+  }
+
+  function confirmAddParticipant() {
     const sel = document.getElementById('rdvUserAdd');
     const id = sel.value;
     if (!id || _selectedUserIds.includes(id)) return;
     _selectedUserIds.push(id);
-    sel.value = '';
+    hideAddRow();
     refreshParticipantDropdown();
     renderParticipantTags();
   }
