@@ -3257,13 +3257,13 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
   const sig = `
     <p style="margin:36px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.8;font-style:italic">Bien à vous,</p>
     <p style="margin:8px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.6">
-      <strong style="font-style:normal">Pascal</strong><br>
+      <strong style="font-style:normal">${esc(coord)}</strong><br>
       <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
     </p>`;
 
   return `
     ${p(`${civTitle}${clientName},`)}
-    ${p(`Je voulais vous écrire pour vous remercier du temps que vous avez accordé à ${esc(coord)} aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
+    ${p(`Je voulais vous écrire pour vous remercier du temps que vous avez accordé à notre équipe aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
     ${p(`Notre échange m'a permis de bien cerner ce que vous souhaitez, et je repars avec une idée claire de vos attentes. Je vais maintenant contacter les artisans de notre réseau qui correspondent le mieux à votre projet, en gardant en tête ce dont nous avons parlé&nbsp;: qualité, budget, délais.`)}
     ${p(`Dans les prochains jours, je vais organiser les visites de chiffrage. Dès que j'ai les retours, je reviens vers vous pour qu'on regarde ça ensemble.`)}
     ${p(`D'ici là, si quelque chose vous revient à l'esprit, une précision, une question, un détail que vous n'avez pas eu le temps de mentionner, n'hésitez pas à m'écrire ou à m'appeler directement.<br><br>À très bientôt.`)}
