@@ -55,7 +55,7 @@
     const interactionsDropdown = document.createElement('div');
     interactionsDropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:150px;z-index:999;overflow:hidden';
 
-    [{ href: '/rdv', label: 'Rendez-vous' }, { href: '/devis', label: 'Devis' }].forEach(({ href, label }) => {
+    [{ href: '/rdv', label: '📅 Rendez-vous' }, { href: '/devis', label: '📄 Devis' }].forEach(({ href, label }) => {
       const a = document.createElement('a');
       a.href = href;
       a.textContent = label;
@@ -160,7 +160,7 @@
     userEl.textContent = username;
 
     const btnPwd = document.createElement('button');
-    btnPwd.textContent = 'Mdp';
+    btnPwd.textContent = '🔑';
     btnPwd.title = 'Changer le mot de passe';
     btnPwd.className = 'btn btn-ghost btn-sm';
     btnPwd.style.cssText = 'padding:6px 8px;margin-left:4px';

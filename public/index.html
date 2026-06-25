@@ -27,7 +27,7 @@
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
     <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
-      <span style="color:#2980b9"><span id="clientFilterName"></span></span>
+      <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
       <button id="clearClientFilter" title="Supprimer le filtre" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:1rem;padding:0;line-height:1">×</button>
     </div>
     <a href="/add-item" class="btn btn-primary btn-sm" style="margin-left:auto" id="addItemBtn">+ Ajouter un élément</a>
@@ -648,7 +648,7 @@
         const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const firstUrl = fileList.length ? fileList[0].url : null;
         const extraLinks = fileList.slice(1).map((f, i) =>
-          `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">Doc ${i+2}</a>`
+          `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄 Doc ${i+2}</a>`
         ).join('');
         const titleCell = firstUrl
           ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline;font-weight:600">${esc(q.title)}</a>${extraLinks}`
