@@ -609,6 +609,12 @@
     let histEntries = [];
     try { histEntries = await DB.getHistory(clientId); } catch {}
 
+    let quotes = [];
+    const showDevis = !['viewer','artisan'].includes(window._userRole);
+    if (showDevis) {
+      try { quotes = await fetch(`/api/quotes?clientId=${clientId}`).then(r=>r.json()); } catch {}
+    }
+
     function renderHistPanel(entries) {
       const list = entries.length
         ? entries.map(e => `<div class="history-entry" style="border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:8px;background:#fafbfc">
@@ -627,15 +633,49 @@
       <div id="histList">${list}</div>`;
     }
 
+    function renderDevisPanel(qs) {
+      const QSTATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
+      const QCOLOR  = { devis_envoye:'#856404', devis_signe:'#1a7a45' };
+      const QBG     = { devis_envoye:'#fff3cd', devis_signe:'#d1f0e0' };
+      if (!qs.length) return `<p style="color:var(--muted);font-size:.9rem">Aucun devis pour ce client.</p>
+        <a href="/devis" class="btn btn-ghost btn-sm">Ajouter un devis →</a>`;
+      let html = `<table class="list-table"><thead><tr><th>Référence</th><th>Montant</th><th>Envoyé le</th><th>Statut</th></tr></thead><tbody>`;
+      for (const q of qs) {
+        const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
+        const sc = QCOLOR[q.status]||'#666';
+        const bg = QBG[q.status]||'#eee';
+        const sl = QSTATUS[q.status]||q.status;
+        const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
+        const firstUrl = fileList.length ? fileList[0].url : null;
+        const extraLinks = fileList.slice(1).map((f, i) =>
+          `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄 Doc ${i+2}</a>`
+        ).join('');
+        const titleCell = firstUrl
+          ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline;font-weight:600">${esc(q.title)}</a>${extraLinks}`
+          : `<strong>${esc(q.title)}</strong>`;
+        html += `<tr>
+          <td>${titleCell}</td>
+          <td style="color:#27ae60;font-weight:600">${amount}</td>
+          <td style="color:var(--muted);font-size:.85rem">${q.sent_at||'—'}</td>
+          <td><span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:.78rem;font-weight:600;background:${bg};color:${sc}">${sl}</span></td>
+        </tr>`;
+      }
+      html += '</tbody></table>';
+      html += `<p style="margin-top:8px;text-align:right"><a href="/devis" class="btn btn-ghost btn-sm">Gérer les devis →</a></p>`;
+      return html;
+    }
+
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
         <button class="tab-btn" data-tab="chantiers">Chantiers (${missions.length})</button>
         <button class="tab-btn" data-tab="notes">Historique (${histEntries.length})</button>
+        ${showDevis ? `<button class="tab-btn" data-tab="devis">Devis (${quotes.length})</button>` : ''}
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
       <div class="tab-panel" id="fiche-tab-chantiers">${chantiersPanel}</div>
-      <div class="tab-panel" id="fiche-tab-notes">${renderHistPanel(histEntries)}</div>`;
+      <div class="tab-panel" id="fiche-tab-notes">${renderHistPanel(histEntries)}</div>
+      ${showDevis ? `<div class="tab-panel" id="fiche-tab-devis">${renderDevisPanel(quotes)}</div>` : ''}`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {

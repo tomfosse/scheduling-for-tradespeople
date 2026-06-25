@@ -11,7 +11,7 @@
   // Rediriger les lecteurs, artisans et planneurs hors des pages non autorisées
   const VIEWER_ALLOWED   = ['', 'index.html'];
   const ARTISAN_ALLOWED  = ['', 'index.html'];
-  const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item', 'interactions'];
+  const PLANNEUR_ALLOWED = ['', 'index.html', 'add-item', 'interactions', 'rdv', 'devis'];
   if (window._userRole === 'viewer') {
     const page = location.pathname.replace(/^\//, '') || 'index.html';
     if (!VIEWER_ALLOWED.includes(page)) { location.replace('/'); return; }
@@ -55,7 +55,7 @@
     const interactionsDropdown = document.createElement('div');
     interactionsDropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:150px;z-index:999;overflow:hidden';
 
-    [{ href: '/interactions?tab=rdv', label: '📅 Rendez-vous' }, { href: '/interactions?tab=devis', label: '📄 Devis' }].forEach(({ href, label }) => {
+    [{ href: '/rdv', label: '📅 Rendez-vous' }, { href: '/devis', label: '📄 Devis' }].forEach(({ href, label }) => {
       const a = document.createElement('a');
       a.href = href;
       a.textContent = label;
@@ -81,6 +81,7 @@
 
     if (isViewer || isArtisan) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
+      interactionsWrapper.remove();
     }
     if (isPlanneur) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"]').forEach(a => a.remove());

@@ -3570,6 +3570,12 @@ app.get('/rdv-ics/:id.ics', (req, res) => {
 app.get('/interactions', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'interactions.html'));
 });
+app.get('/rdv', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'rdv.html'));
+});
+app.get('/devis', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'devis.html'));
+});
 
 // ── Start ──────────────────────────────────────────────────────────
 
