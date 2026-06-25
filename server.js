@@ -3253,7 +3253,7 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
 
 function buildFollowupEmailBody(appt, client, coordinatorName) {
   const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
-  const clientName = client.name ? ` ${esc(client.name)}` : '';
+  
   const coord = coordinatorName || 'notre équipe';
 
   const p = (txt) => `<p style="margin:0 0 20px;font-size:1rem;color:#2a2a2a;line-height:1.8">${txt}</p>`;
@@ -3265,7 +3265,7 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
     </p>`;
 
   return `
-    ${p(`${civTitle}${clientName},`)}
+    ${p(`${civTitle},`)}
     ${p(`Je voulais vous écrire pour vous remercier du temps que vous m'avez accordé aujourd'hui. Ce n'est pas anodin d'ouvrir sa porte et de parler de son projet, je l'apprécie vraiment.`)}
     ${p(`Notre échange m'a permis de bien cerner ce que vous souhaitez, et je repars avec une idée claire de vos attentes. Je vais maintenant contacter les artisans de notre réseau qui correspondent le mieux à votre projet, en gardant en tête ce dont nous avons parlé&nbsp;: qualité, budget, délais.`)}
     ${p(`Dans les prochains jours, je vais organiser les visites de chiffrage. Dès que j'ai les retours, je reviens vers vous pour qu'on regarde ça ensemble.`)}
@@ -3359,7 +3359,7 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
   const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
-  const clientName = client.name ? ` ${esc(client.name)}` : '';
+  
 
   const ctaBtn = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
@@ -3383,7 +3383,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
 
   if (!isReminder) {
     return `
-    ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
+    ${p(`${civTitle},`, 'font-size:1.05rem')}
     ${p(`J'ai le plaisir de vous informer que vos devis sont prêts.`)}
     ${p(`Chaque artisan a été sélectionné personnellement, selon les critères que nous avons définis ensemble lors de notre rencontre&nbsp;: qualité, sérieux, savoir-faire et adéquation avec votre projet.`)}
     ${p(`Prenez le temps de les parcourir sans vous presser. Si quelque chose vous semble flou, si vous voulez qu'on en parle ensemble avant de décider, je suis là. C'est exactement pour ça que je suis votre interlocuteur.`)}
@@ -3393,7 +3393,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   }
 
   if (weekNum === 1) return `
-    ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
+    ${p(`${civTitle},`, 'font-size:1.05rem')}
     ${p(`J'espère que vous allez bien.`)}
     ${p(`Je me permets de revenir vers vous pour m'assurer que vous avez bien reçu les devis et eu l'occasion de les consulter. Parfois ces emails passent entre les mailles, je préfère vérifier.`)}
     ${p(`Si vous avez des questions sur une prestation, un matériau, un tarif, n'hésitez pas à me le faire savoir. Mon rôle est aussi d'être là pour vous aider à lire et comparer ces propositions, pas seulement de vous les transmettre.`)}
@@ -3401,7 +3401,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     ${sig}`;
 
   if (weekNum === 2) return `
-    ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
+    ${p(`${civTitle},`, 'font-size:1.05rem')}
     ${p(`Je reviens vers vous quelques semaines après vous avoir transmis les devis, pour prendre de vos nouvelles et savoir si vous avez avancé dans votre réflexion.`)}
     ${p(`Si vous souhaitez qu'on en parle, que ce soit par téléphone ou en se retrouvant, dites-le moi, je m'adapte à vos disponibilités. Parfois un échange de quelques minutes permet de lever des doutes qu'on n'ose pas formuler par écrit.`)}
     ${p(`Je reste à votre disposition, sans aucune pression.`)}
@@ -3409,7 +3409,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     ${sig}`;
 
   return `
-    ${p(`${civTitle}${clientName},`, 'font-size:1.05rem')}
+    ${p(`${civTitle},`, 'font-size:1.05rem')}
     ${p(`Je me permets de reprendre contact une dernière fois concernant votre projet.`)}
     ${p(`Je ne sais pas où vous en êtes dans votre réflexion, et c'est tout à fait normal. Ce genre de décision prend du temps. Mais si votre projet est toujours d'actualité, sachez que les devis que nous vous avons transmis ont une durée de validité limitée, et que les artisans n'ont pas leurs plannings ouverts indéfiniment.`)}
     ${p(`Si vous avez besoin d'un coup de main pour avancer, ou simplement d'en rediscuter, je suis là.<br>Et si ce n'est finalement pas le bon moment pour vous, c'est tout à fait compréhensible, n'hésitez pas à revenir vers moi quand vous serez prêt.`)}
