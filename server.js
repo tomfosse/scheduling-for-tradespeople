@@ -171,7 +171,7 @@ app.get('/api/me', (req, res) => {
 // ── Users (admin only) ───────────────────────────────────────────
 
 app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
-  res.json(db.prepare('SELECT id, username, email, is_admin, role, company_id FROM users ORDER BY username').all()
+  res.json(db.prepare('SELECT id, username, email, is_admin, role, company_id, initials FROM users ORDER BY username').all()
     .map(u => ({ ...u, role: u.role || (u.is_admin ? 'admin' : 'modifier'), isAdmin: u.role === 'admin' || !!u.is_admin })));
 });
 
@@ -291,7 +291,7 @@ app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
 });
 
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
-  const { username, email = '', password, role = 'modifier', company_id = null } = req.body;
+  const { username, email = '', password, role = 'modifier', company_id = null, initials = '' } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
   if (!['admin','modifier','viewer','planneur','artisan'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
@@ -303,15 +303,15 @@ app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (password) {
     if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
     const hash = bcrypt.hashSync(password, 10);
-    db.prepare('UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, role=?, company_id=? WHERE id=?')
-      .run(username.trim(), email.trim(), hash, isAdmin, role, coId, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, role=?, company_id=?, initials=? WHERE id=?')
+      .run(username.trim(), email.trim(), hash, isAdmin, role, coId, initials.trim(), req.params.id);
     writeLog('UTILISATEUR', `Modifié (mdp inclus) : "${username.trim()}" (rôle : ${role})`, req.session.username);
   } else {
-    db.prepare('UPDATE users SET username=?, email=?, is_admin=?, role=?, company_id=? WHERE id=?')
-      .run(username.trim(), email.trim(), isAdmin, role, coId, req.params.id);
+    db.prepare('UPDATE users SET username=?, email=?, is_admin=?, role=?, company_id=?, initials=? WHERE id=?')
+      .run(username.trim(), email.trim(), isAdmin, role, coId, initials.trim(), req.params.id);
     writeLog('UTILISATEUR', `Modifié : "${username.trim()}" (rôle : ${role})`, req.session.username);
   }
-  res.json({ id: req.params.id, username: username.trim(), email: email.trim(), role, company_id: coId, isAdmin: !!isAdmin });
+  res.json({ id: req.params.id, username: username.trim(), email: email.trim(), role, company_id: coId, initials: initials.trim(), isAdmin: !!isAdmin });
 });
 
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
@@ -2922,10 +2922,11 @@ function getAuthenticatedGoogleClient() {
   return client;
 }
 
-function getUserInitials(username) {
+function getUserInitials(username, initials) {
+  if (initials && initials.trim()) return initials.trim().toUpperCase();
   const parts = String(username || '').trim().split(/[\s._-]+/).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return username.slice(0, 2).toUpperCase();
+  return (username[0] + username[username.length - 1]).toUpperCase();
 }
 
 async function syncCalendarEvent(appt, client, userIds) {
@@ -2933,10 +2934,10 @@ async function syncCalendarEvent(appt, client, userIds) {
   if (!auth) return null;
 
   const users = userIds && userIds.length
-    ? db.prepare(`SELECT username FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`)
+    ? db.prepare(`SELECT username, initials FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`)
         .all(...userIds)
     : [];
-  const initials = users.map(u => getUserInitials(u.username)).join(' / ');
+  const initials = users.map(u => getUserInitials(u.username, u.initials)).join(' / ');
   const title = initials ? `${initials} - ${client.name}` : `RDV Assist Renov — ${client.name}`;
 
   const [y, m, d] = appt.date.split('-').map(Number);

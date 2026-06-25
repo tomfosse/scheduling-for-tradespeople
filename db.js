@@ -105,6 +105,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL DEFAULT ''
 )`);
 
+// ── Migrations users (initials) ───────────────────────────────────
+try { db.prepare("ALTER TABLE users ADD COLUMN initials TEXT NOT NULL DEFAULT ''").run(); } catch {}
+
 // ── Migrations appointments ───────────────────────────────────────
 try { db.prepare("ALTER TABLE appointments ADD COLUMN user_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN google_event_id TEXT DEFAULT NULL").run(); } catch {}
