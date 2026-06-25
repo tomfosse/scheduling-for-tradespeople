@@ -2078,8 +2078,8 @@ ${ADMIN_NAV}
   </a>
   <a class="card" href="/api/email-preview/rdv-followup" target="_blank">
     <span class="tag" style="background:#e3f2fd;color:#0d47a1">RDV</span>
-    <h3>Suivi RDV (72h)</h3>
-    <p>Email envoyé 72h après un rendez-vous pour informer que le devis est en cours</p>
+    <h3>Remerciement (manuel)</h3>
+    <p>Email déclenché manuellement via le bouton "Merci" dans la page Rendez-vous — envoyé dans 15 minutes</p>
   </a>
   <a class="card" href="/api/email-preview/rdv-visio" target="_blank">
     <span class="tag" style="background:#e8f5e9;color:#2e7d32">RDV</span>
