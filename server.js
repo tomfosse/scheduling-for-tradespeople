@@ -2611,32 +2611,34 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
             </tr>
           </table>
 
-          <!-- CONTACT FOOTER -->
+          <!-- FOOTER -->
           <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
             <tr>
-              <td style="background:#f8f9fb;border-top:1px solid #e8ecf0;padding:20px 40px">
-                <table cellpadding="0" cellspacing="0" role="presentation">
+              <td style="background:#1a2733;padding:28px 40px">
+                <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
                   <tr>
-                    <td style="padding-right:16px;vertical-align:middle;border-right:3px solid #1a6b3c">
-                      <div style="font-size:.8rem;font-weight:700;color:#1a6b3c;letter-spacing:.08em;text-transform:uppercase">Assist Renov</div>
+                    <td style="padding-bottom:16px">
+                      <div style="font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1a6b3c;margin-bottom:4px">Assist Renov</div>
+                      <div style="font-size:.8rem;color:#8899aa;line-height:1.4">Votre partenaire de confiance pour tous vos projets de rénovation</div>
                     </td>
-                    <td style="padding-left:16px;font-size:.82rem;color:#556;line-height:1.7;vertical-align:middle">
-                      <a href="tel:${c.phone}" style="color:#1a6b3c;text-decoration:none;font-weight:600">${c.phone}</a> &nbsp;·&nbsp;
-                      <a href="mailto:${c.email}" style="color:#1a6b3c;text-decoration:none">${c.email}</a><br>
-                      ${c.address}<br>
-                      <a href="https://${c.website}" style="color:#8899aa;text-decoration:none">${c.website}</a>
+                  </tr>
+                  <tr>
+                    <td style="border-top:1px solid #2e3d4a;padding-top:16px">
+                      <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                        <tr>
+                          <td style="font-size:.78rem;color:#6b7f8e;line-height:1.8">
+                            <a href="tel:${c.phone}" style="color:#aab8c2;text-decoration:none;font-weight:600">${c.phone}</a>
+                            &nbsp;&nbsp;·&nbsp;&nbsp;
+                            <a href="mailto:${c.email}" style="color:#aab8c2;text-decoration:none">${c.email}</a>
+                            &nbsp;&nbsp;·&nbsp;&nbsp;
+                            <a href="https://${c.website}" style="color:#aab8c2;text-decoration:none">${c.website}</a><br>
+                            <span style="color:#4a5f6e">${c.address}</span>
+                          </td>
+                        </tr>
+                      </table>
                     </td>
                   </tr>
                 </table>
-              </td>
-            </tr>
-          </table>
-
-          <!-- LEGAL FOOTER -->
-          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-            <tr>
-              <td style="padding:12px 40px;font-size:.72rem;color:#b0bec5;border-top:1px solid #e8ecf0;text-align:center">
-                Ce message est envoyé automatiquement — merci de ne pas y répondre directement.
               </td>
             </tr>
           </table>
