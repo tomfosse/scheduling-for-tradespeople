@@ -33,6 +33,7 @@ function writeLog(category, message, user = null) {
 }
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const IS_PROD = process.env.NODE_ENV === 'production';
 
 app.use(express.json());
 
@@ -489,8 +490,8 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
         continue;
       }
       const emails = parseArr(ci.company_emails);
-      const COPY_EMAIL2 = process.env.REMINDER_CC || 'devis@assist-renov.com';
-      const toList = [...emails, COPY_EMAIL2].join(', ');
+      const COPY_EMAIL2 = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
+      const toList = COPY_EMAIL2 ? [...emails, COPY_EMAIL2].join(', ') : emails.join(', ');
 
       const logoHtml = fs.existsSync(faviconPath)
         ? `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
@@ -625,9 +626,9 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
   const causeCo = db.prepare('SELECT name FROM companies WHERE id=?').get(causeItem.company_id);
 
   const fromEmail  = process.env.SMTP_USER || '';
-  const COPY_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const COPY_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const emails     = [...new Set(parseArr(co?.emails || '[]'))];
-  const toList     = emails.length ? emails.join(', ') : COPY_EMAIL;
+  const toList     = emails.length ? emails.join(', ') : (COPY_EMAIL || fromEmail);
   const bcc        = emails.length ? COPY_EMAIL : undefined;
 
   const faviconPath = path.join(__dirname, 'public', 'favicon.png');
@@ -1252,12 +1253,12 @@ async function sendItemChangeNotification(item, action, opts = {}) {
   const attachments = [];
   if (fs.existsSync(faviconPath)) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_notif' });
 
-  const COPY_EMAIL    = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const COPY_EMAIL    = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail     = process.env.SMTP_USER || '';
   const companyEmails = [...new Set(parseArr(co?.emails || '[]'))];
   await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
-    to:   companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
+    to:   companyEmails.length ? companyEmails.join(', ') : (COPY_EMAIL || fromEmail),
     bcc:  companyEmails.length ? COPY_EMAIL : undefined,
     subject: `[Planning] Chantier ${action} : ${label} — ${companyName}`,
     html,
@@ -1283,13 +1284,13 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
     WHERE i.start = ? AND i.${sentColumn} = 0 AND i.status != 'chantier_termine'
   `).all(targetDate);
 
-  const COPY_EMAIL   = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const COPY_EMAIL   = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail    = process.env.SMTP_USER || '';
   const from         = `"Assist Renov" <${fromEmail}>`;
 
   for (const item of items) {
     const companyEmails = [...new Set(parseArr(item.company_emails))];
-    if (companyEmails.length === 0) {
+    if (companyEmails.length === 0 && IS_PROD) {
       console.log(`[relances] Aucun email société pour chantier ${item.id}, envoi uniquement à ${COPY_EMAIL}.`);
     }
 
@@ -1299,7 +1300,7 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
 
     const mailOptions = {
       from,
-      to:      companyEmails.length ? companyEmails.join(', ') : COPY_EMAIL,
+      to:      companyEmails.length ? companyEmails.join(', ') : (COPY_EMAIL || fromEmail),
       bcc:     companyEmails.length ? COPY_EMAIL : undefined,
       subject,
       html,
@@ -2371,7 +2372,8 @@ async function sendWeeklyRecap() {
     const pdfBuffer = await generateWeeklyPDF(items, companies, clients);
     const today = getTodayParis();
     const fromEmail = process.env.SMTP_USER || '';
-    const RECAP_TO  = process.env.RECAP_EMAIL || 'devis@assist-renov.com';
+    const RECAP_TO  = IS_PROD ? (process.env.RECAP_EMAIL || 'devis@assist-renov.com') : null;
+    if (!RECAP_TO) return;
 
     await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
@@ -2994,7 +2996,7 @@ async function sendQuoteNotification(quote, client) {
   const transport = getMailTransport();
   if (!transport) return;
   const clientEmails = parseArr(client.emails);
-  const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const DEVIS_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
@@ -3010,8 +3012,8 @@ async function sendQuoteNotification(quote, client) {
 
   try {
     if (clientEmails.length) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL, subject, html, attachments });
-    } else {
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+    } else if (DEVIS_EMAIL) {
       await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     writeLog('EMAIL', `Devis envoyé à ${client.name} (${clientEmails.join(', ')})`);
@@ -3022,7 +3024,7 @@ async function sendQuoteReminder(quote, client, weekNum) {
   const transport = getMailTransport();
   if (!transport) return;
   const clientEmails = parseArr(client.emails);
-  const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
+  const DEVIS_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
@@ -3039,8 +3041,8 @@ async function sendQuoteReminder(quote, client, weekNum) {
 
   try {
     if (clientEmails.length) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL, subject, html, attachments });
-    } else {
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+    } else if (DEVIS_EMAIL) {
       await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
