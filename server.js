@@ -1898,29 +1898,19 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     html = qHtml;
   } else if (type === 'rdv-reminder') {
     const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
-      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '' };
+      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: 'Visite sur site pour évaluer les travaux de rénovation.', visio_link: '' };
     const cl2 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
-    const fakeClient = cl2 || { name: 'Dupont Marie', emails: '[]' };
-    const dateFR = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
-    const firstName = esc(fakeClient.name).split(' ')[0];
-    const icsUrl = `${(process.env.APP_URL||'').replace(/\/$/,'')}/api/appointments/${sampleAppt.id}/ics`;
-    const body = `
-      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733">Rappel de votre rendez-vous</h2>
-      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — demain, ${dateFR}</p>
-      <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName}, votre rendez-vous a lieu <strong>demain</strong>.</p>`;
-    ({ html } = buildEmailBase({ title: 'Rappel rendez-vous demain', preheader: `Rappel : votre rendez-vous a lieu demain, ${dateFR}.`, accentColor: '#c77c0a', bodyHtml: body }));
+    const fakeClient = cl2 || { name: 'Marie Dupont', emails: '[]' };
+    const appUrl2 = (process.env.APP_URL || '').replace(/\/$/, '');
+    const dateFR2 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
+    html = buildEmailBase({ title: 'Rappel rendez-vous demain — Assist Renov', preheader: `Votre rendez-vous a lieu demain, ${dateFR2}.`, accentColor: '#1a6b3c', bodyHtml: buildRdvReminderBody(sampleAppt, fakeClient, appUrl2) }).html;
   } else if (type === 'rdv-followup') {
     const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
-      || { id: 'x', date: getTodayParis(), time: '14:00' };
+      || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '' };
     const cl3 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
-    const fakeClient3 = cl3 || { name: 'Dupont Marie', emails: '[]' };
+    const fakeClient3 = cl3 || { name: 'Marie Dupont', emails: '[]' };
     const dateFR3 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
-    const firstName3 = esc(fakeClient3.name).split(' ')[0];
-    const body3 = `
-      <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733">Votre devis est en cours</h2>
-      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Suite à votre rendez-vous du ${dateFR3}.</p>
-      <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName3}, merci pour notre échange. Nous travaillons sur votre devis.</p>`;
-    ({ html } = buildEmailBase({ title: 'Votre devis est en cours', preheader: `Suite à notre rendez-vous du ${dateFR3}.`, accentColor: '#1a4a8a', bodyHtml: body3 }));
+    html = buildEmailBase({ title: 'Merci pour notre échange — Assist Renov', preheader: `Suite à notre rendez-vous du ${dateFR3}, votre devis est en cours.`, accentColor: '#1a6b3c', bodyHtml: buildRdvFollowupBody(sampleAppt, fakeClient3) }).html;
   } else if (type === 'welcome') {
     const faviconPath2 = path.join(__dirname, 'public', 'favicon.png');
     const b64w = fs.existsSync(faviconPath2) ? `data:image/png;base64,${fs.readFileSync(faviconPath2).toString('base64')}` : '';
@@ -2598,6 +2588,108 @@ function formatDateTimeFR(date, time) {
   return time ? `${dateFR} à ${time}` : dateFR;
 }
 
+function buildRdvReminderBody(appt, client, appUrl) {
+  const firstName = esc(client.name).split(' ')[0];
+  const dateFR    = formatDateTimeFR(appt.date, appt.time);
+  const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
+  const gcalUrl   = buildGoogleCalendarLink(appt);
+  return `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est demain !</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov vous attend avec impatience.</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br><br>
+      Nous vous rappelons avec plaisir que votre rendez-vous avec notre équipe a lieu <strong>demain</strong>. Nous avons hâte de vous rencontrer et d'échanger sur votre projet !
+    </p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr><td style="padding:20px 24px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          <tr><td style="padding-bottom:${appt.visio_link ? '14px' : '0'}">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 Date et heure</div>
+            <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
+          </td></tr>
+          ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 Lien visioconférence</div>
+            <a href="${esc(appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+          </td></tr>` : ''}
+          ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 Notes</div>
+            <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
+          </td></tr>` : ''}
+        </table>
+      </td></tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr>
+        ${appt.visio_link ? `<td style="padding-right:8px">
+          <a href="${esc(appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:12px 24px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+            Rejoindre la réunion →
+          </a>
+        </td>` : ''}
+        <td style="padding-right:8px">
+          <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none">
+            📅 Google Agenda
+          </a>
+        </td>
+        <td>
+          <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none">
+            📥 Outlook / Apple
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:0 0 20px;font-size:.92rem;color:#556;line-height:1.6">
+      Si vous avez des questions avant notre rencontre ou souhaitez modifier ce rendez-vous, n'hésitez pas à nous contacter — nous sommes à votre disposition.
+    </p>
+    <p style="margin:0;font-size:.9rem;color:#8899aa">À demain !<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
+}
+
+function buildRdvFollowupBody(appt, client) {
+  const firstName = esc(client.name).split(' ')[0];
+  const dateFR    = formatDateTimeFR(appt.date, appt.time);
+  return `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour notre échange !</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Votre devis est en cours de préparation.</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br><br>
+      Nous vous remercions chaleureusement pour le temps que vous nous avez accordé lors de notre rendez-vous du <strong>${dateFR}</strong>. Ce fut un réel plaisir d'échanger avec vous sur votre projet !
+    </p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr><td style="padding:20px 24px">
+        <table cellpadding="0" cellspacing="0" role="presentation"><tr>
+          <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px">⚙️</td>
+          <td>
+            <div style="font-size:.85rem;font-weight:700;color:#1a6b3c;margin-bottom:6px">Devis en cours d'élaboration</div>
+            <div style="font-size:.92rem;color:#344;line-height:1.6">
+              Notre équipe travaille activement sur votre devis personnalisé. Nous mettons tout en œuvre pour vous proposer une offre au plus juste, adaptée à vos besoins et votre budget.
+            </div>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+
+    <p style="margin:0 0 20px;font-size:.95rem;color:#344;line-height:1.6">
+      Vous recevrez votre devis par email dans les <strong>prochains jours</strong>. En attendant, si vous avez des questions ou souhaitez nous communiquer des précisions supplémentaires, nous sommes entièrement disponibles.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr><td style="background:#1a6b3c;border-radius:8px">
+        <a href="mailto:${ASSIST_RENOV_CONTACT.email}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.92rem;font-weight:700;text-decoration:none">
+          ✉️ Nous contacter
+        </a>
+      </td></tr>
+    </table>
+
+    <p style="margin:0;font-size:.9rem;color:#8899aa">À très bientôt,<br><strong style="color:#1a2733">L'équipe Assist Renov</strong></p>`;
+}
+
 async function sendAppointmentConfirmation(appt, client) {
   const transport = getMailTransport();
   if (!transport) return;
@@ -2703,79 +2795,13 @@ async function sendAppointmentReminder24h(appt, client) {
   const emails = parseArr(client.emails);
   if (!emails.length) return;
 
-  const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = esc(client.name).split(' ')[0];
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
-  const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
-  const gcalUrl = buildGoogleCalendarLink(appt);
-
-  const body = `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rappel — demain</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Votre rendez-vous avec Assist Renov est demain.</p>
-
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${firstName},<br>
-      Nous vous rappelons que votre rendez-vous avec l'équipe Assist Renov a lieu <strong>demain</strong>.
-    </p>
-
-    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background:#fff8f0;border-radius:10px;border:1.5px solid #f5c98a;margin:0 0 24px">
-      <tr>
-        <td style="padding:20px 24px">
-          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-            <tr>
-              <td ${appt.visio_link ? 'style="padding-bottom:14px"' : ''}>
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#c77c0a;margin-bottom:4px">Date et heure</div>
-                <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
-              </td>
-            </tr>
-            ${appt.visio_link ? `<tr>
-              <td style="padding-top:14px;border-top:1px solid #f0d8a8">
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#c77c0a;margin-bottom:4px">Visioconférence</div>
-                <a href="${esc(appt.visio_link)}" style="color:#c77c0a;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
-              </td>
-            </tr>` : ''}
-          </table>
-        </td>
-      </tr>
-    </table>
-
-    ${appt.visio_link ? `
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
-      <tr>
-        <td style="background:#c77c0a;border-radius:8px">
-          <a href="${esc(appt.visio_link)}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
-            Rejoindre la réunion →
-          </a>
-        </td>
-      </tr>
-    </table>` : ''}
-
-    <!-- Boutons calendrier -->
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
-      <tr>
-        <td style="padding-right:8px">
-          <a href="${gcalUrl}" style="display:inline-block;background:#fff8f0;border:1.5px solid #f5c98a;border-radius:8px;padding:10px 18px;color:#c77c0a;font-size:.88rem;font-weight:600;text-decoration:none">
-            📅 Google Agenda
-          </a>
-        </td>
-        <td>
-          <a href="${icsUrl}" style="display:inline-block;background:#fff8f0;border:1.5px solid #f5c98a;border-radius:8px;padding:10px 18px;color:#c77c0a;font-size:.88rem;font-weight:600;text-decoration:none">
-            📥 Outlook / Apple
-          </a>
-        </td>
-      </tr>
-    </table>
-
-    <p style="margin:0;font-size:.9rem;color:#8899aa">
-      Cordialement,<br>
-      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
-    </p>`;
-
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const body = buildRdvReminderBody(appt, client, appUrl);
   const { html, attachments } = buildEmailBase({
     title: 'Rappel rendez-vous demain — Assist Renov',
-    preheader: `Rappel : votre rendez-vous avec Assist Renov a lieu demain, ${dateFR}.`,
-    accentColor: '#c77c0a',
+    preheader: `Votre rendez-vous avec Assist Renov a lieu demain, ${dateFR}.`,
+    accentColor: '#1a6b3c',
     bodyHtml: body,
   });
   const fromEmail = process.env.SMTP_USER || '';
@@ -2798,50 +2824,11 @@ async function sendAppointmentFollowup72h(appt, client) {
   if (!emails.length) return;
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = esc(client.name).split(' ')[0];
-
-  const body = `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis est en cours</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Suite à votre rendez-vous du ${dateFR}.</p>
-
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${firstName},<br>
-      Merci pour notre échange du <strong>${dateFR}</strong>. Nous travaillons activement
-      sur votre devis et vous ferons parvenir une proposition détaillée dans les meilleurs délais.
-    </p>
-
-    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background:#f0f6ff;border-radius:10px;border:1.5px solid #b8d0f0;margin:0 0 24px">
-      <tr>
-        <td style="padding:20px 24px">
-          <table cellpadding="0" cellspacing="0" role="presentation">
-            <tr>
-              <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px">⚙️</td>
-              <td>
-                <div style="font-size:.85rem;font-weight:700;color:#1a4a8a;margin-bottom:4px">En cours de traitement</div>
-                <div style="font-size:.9rem;color:#344;line-height:1.5">
-                  Votre devis est en cours d'élaboration. Vous recevrez une notification dès qu'il sera prêt.
-                </div>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-
-    <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
-      Si vous avez des questions en attendant, n'hésitez pas à nous contacter directement.
-    </p>
-
-    <p style="margin:0;font-size:.9rem;color:#8899aa">
-      Cordialement,<br>
-      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
-    </p>`;
-
+  const body = buildRdvFollowupBody(appt, client);
   const { html, attachments } = buildEmailBase({
-    title: 'Votre devis est en cours — Assist Renov',
-    preheader: `Suite à notre rendez-vous du ${dateFR}, nous travaillons sur votre devis.`,
-    accentColor: '#1a4a8a',
+    title: 'Merci pour notre échange — Assist Renov',
+    preheader: `Suite à notre rendez-vous du ${dateFR}, votre devis est en cours de préparation.`,
+    accentColor: '#1a6b3c',
     bodyHtml: body,
   });
   const fromEmail = process.env.SMTP_USER || '';
@@ -2849,7 +2836,7 @@ async function sendAppointmentFollowup72h(appt, client) {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `Suivi de votre rendez-vous du ${dateFR} — nous travaillons sur votre devis`,
+      subject: `✅ Merci pour notre échange — votre devis est en cours`,
       html, attachments,
     });
     db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
