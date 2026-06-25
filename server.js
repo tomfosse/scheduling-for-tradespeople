@@ -3597,12 +3597,12 @@ fetch('/api/public/quotes/${clientId}')
         ? \`<span class="badge badge-signed"><span class="badge-dot"></span>Signé</span>\`
         : \`<span class="badge badge-pending"><span class="badge-dot"></span>En attente de signature</span>\`;
       const fileList = (q.files&&q.files.length) ? q.files : (q.file_url ? [{url:q.file_url,name:'Télécharger le PDF'}] : []);
-      const trackUrl = f => { const m = (f.url||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/); return m ? \`/devis-pdf-track/\${q.id}/\${m[1]}\` : f.url; };
+      const trackedUrls = fileList.map(function(f) { var mm = String(f.url||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/); return mm ? '/devis-pdf-track/' + q.id + '/' + mm[1] : (f.url||''); });
       const pdfBtns = fileList.length ? \`
         <div class="devis-separator"></div>
         <div class="devis-body" style="padding-top:0">
           <div class="pdf-list">
-            \${fileList.map((f,i) => \`<a class="pdf-btn" href="\${esc(trackUrl(f))}" target="_blank">\${pdfIcon} \${fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF'}</a>\`).join('')}
+            \${fileList.map(function(f,i){ return '<a class="pdf-btn" href="' + esc(trackedUrls[i]) + '" target="_blank">' + pdfIcon + ' ' + (fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF') + '</a>'; }).join('')}
           </div>
         </div>\` : '';
 
@@ -3684,13 +3684,13 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async)
   setImmediate(() => {
     try {
-      const nasHost       = process.env.NAS_HOST     || '80.13.167.101';
-      const nasUser       = process.env.NAS_USER     || 'tomfosse';
-      const nasBase       = process.env.NAS_PATH     || '/volume1/BACKUP-PLANNING';
-      const sshKey        = process.env.NAS_SSH_KEY  || `${process.env.HOME}/.ssh/nas_backup`;
+      const nasHost       = process.env.NAS_HOST      || '80.13.167.101';
+      const nasUser       = process.env.NAS_USER      || 'tomfosse';
+      const nasDevisBase  = process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS';
+      const sshKey        = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
       const safeClient    = client.name.replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
       const safeCompany   = (company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
-      const folderPath    = `${nasBase}/DOSSIERS CLIENTS/${safeClient}/${safeCompany}`;
+      const folderPath    = `${nasDevisBase}/${safeClient}/${safeCompany}`;
       execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
       writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
 
