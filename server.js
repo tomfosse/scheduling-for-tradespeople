@@ -369,7 +369,7 @@ app.get('/api/public/quotes/:clientId', (req, res) => {
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
   const rawQuotes = db.prepare(`
     SELECT id, title, description, amount, file_url, files, status, sent_at, signed_at
-    FROM quotes WHERE client_id = ? ORDER BY created_at ASC
+    FROM quotes WHERE client_id = ? ORDER BY created_at DESC
   `).all(req.params.clientId);
   const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
   res.json({ client, quotes });
