@@ -3255,21 +3255,15 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
         <td style="padding:20px 24px">
           <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
             <tr>
-              <td style="padding-bottom:${quote.description || amountFR ? '16px' : '0'}">
+              <td style="padding-bottom:${quote.description ? '16px' : '0'}">
                 <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Référence</div>
                 <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${esc(quote.title)}</div>
               </td>
             </tr>
             ${quote.description ? `<tr>
-              <td style="padding-bottom:${amountFR ? '16px' : '0'};padding-top:16px;border-top:1px solid #d0e8d8">
+              <td style="padding-top:16px;border-top:1px solid #d0e8d8">
                 <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Description</div>
                 <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(quote.description)}</div>
-              </td>
-            </tr>` : ''}
-            ${amountFR ? `<tr>
-              <td style="padding-top:16px;border-top:1px solid #d0e8d8">
-                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Montant total TTC</div>
-                <div style="font-size:1.4rem;font-weight:800;color:#1a6b3c">${amountFR}</div>
               </td>
             </tr>` : ''}
           </table>
@@ -3303,13 +3297,6 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
       à toutes vos questions ou apporter des ajustements si nécessaire.
     </p>
 
-    ${amountFR ? `<table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background:#f8f9fb;border-radius:10px;border:1.5px solid #e0e5ec;margin:0 0 8px">
-      <tr><td style="padding:16px 24px">
-        <span style="font-size:.8rem;color:#8899aa">Montant du devis</span><br>
-        <span style="font-size:1.2rem;font-weight:800;color:#1a2733">${amountFR}</span>
-      </td></tr>
-    </table>` : ''}
 
     ${ctaBtn}
 
