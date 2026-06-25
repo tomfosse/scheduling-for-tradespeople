@@ -4613,7 +4613,9 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   // Fake data pour les previews
   const fakeClient = { id: 'test', name: 'Client Test', civility: 'M.', emails: JSON.stringify([to]), phones: JSON.stringify([{ label: 'Mobile', value: '06 00 00 00 00' }]) };
   const fakeQuote = { id: 'test', title: 'Devis de test', amount: 1500, file_url: '', sig_x: 0.1, sig_y: 0.8, sig_file_url: null, signature_token: 'TOKEN_TEST' };
-  const fakeAppt = { id: 'test', date: new Date().toISOString().slice(0,10), time: '10:00', duration_minutes: 60, notes: 'Notes de test', visio_link: '', status: 'scheduled' };
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+  const fakeAppt = { id: 'test', date: tomorrowStr, time: '10:00', duration_minutes: 60, notes: 'Notes de test', visio_link: '', status: 'scheduled' };
 
   const appUrl = process.env.APP_URL || `http://localhost:${PORT}`;
 
