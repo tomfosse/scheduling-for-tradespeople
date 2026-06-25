@@ -987,6 +987,11 @@ function getMailTransport() {
   });
 }
 
+// L'adresse expéditeur doit correspondre au compte SMTP authentifié
+function getMailFrom() {
+  return process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || '';
+}
+
 // ── Formatage date française ──────────────────────────────────────
 
 const JOURS_FR  = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
@@ -4154,7 +4159,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
   try {
     if (transport) {
       await transport.sendMail({
-        from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+        from: getMailFrom(),
         to: email,
         subject: `Signature de votre devis — ${quote.title}`,
         html: `
@@ -4402,7 +4407,7 @@ app.post('/api/sign/:token', async (req, res) => {
   try {
     if (transport && clientEmail) {
       await transport.sendMail({
-        from: process.env.MAIL_FROM || 'no-reply@assist-pros.fr',
+        from: getMailFrom(),
         to: clientEmail,
         subject: `Confirmation de signature — ${quote.title}`,
         html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#f9fafb;padding:24px">
@@ -4424,7 +4429,7 @@ app.post('/api/sign/:token', async (req, res) => {
 
   // Notifier l'admin
   try {
-    const adminEmail = process.env.MAIL_FROM || process.env.MAIL_USER;
+    const adminEmail = getMailFrom();
     if (transport && adminEmail) {
       await transport.sendMail({
         from: adminEmail,
