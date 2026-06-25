@@ -4062,11 +4062,9 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
       embed.src = fileUrl;
       embed.style.display = 'block';
       noMsg.style.display = 'none';
-      overlay.style.display = 'block';
     } else {
       embed.style.display = 'none';
       noMsg.style.display = 'block';
-      overlay.style.display = 'none';
     }
     document.getElementById('placementModal').classList.add('open');
   }
