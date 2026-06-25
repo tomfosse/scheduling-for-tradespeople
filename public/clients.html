@@ -222,11 +222,9 @@
     document.getElementById('ficheBody').innerHTML = `
       <div class="tabs">
         <button class="tab-btn active" data-tab="infos">Infos</button>
-        <button class="tab-btn" data-tab="historique">Historique (${missions.length})</button>
         <button class="tab-btn" data-tab="devis">Devis (${quotes.length})</button>
       </div>
       <div class="tab-panel active" id="fiche-tab-infos">${infosPanel}</div>
-      <div class="tab-panel" id="fiche-tab-historique">${histPanel}</div>
       <div class="tab-panel" id="fiche-tab-devis">${devisPanel}</div>`;
 
     document.getElementById('ficheBody').querySelectorAll('.tab-btn').forEach(btn => {
