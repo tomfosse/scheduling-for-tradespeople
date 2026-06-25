@@ -238,10 +238,10 @@ async function sendWelcomeEmail(to, username, tempPassword) {
             </td></tr>
           </table>
           <p style="margin:0 0 8px;font-size:.9rem;color:#e67e22;font-weight:600">
-            ⚠️ Pensez à changer votre mot de passe après votre première connexion.
+            ! Pensez à changer votre mot de passe après votre première connexion.
           </p>
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">
-            Pour cela, cliquez sur l'icône 🔑 dans le menu en haut de la page.
+            Pour cela, cliquez sur l'icône Mdp dans le menu en haut de la page.
           </p>
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>
         </td></tr>
@@ -357,7 +357,7 @@ app.get('/maintenance', (req, res) => {
 <link rel="shortcut icon" href="/favicon.png">
 </head><body style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)">
 <div class="card" style="max-width:420px;width:90%;text-align:center;padding:40px 32px">
-  <div style="font-size:3rem;margin-bottom:16px">🔧</div>
+  
   <h1 style="font-size:1.4rem;margin-bottom:12px">Site en maintenance</h1>
   <p style="color:var(--muted);font-size:.95rem">L'application est temporairement indisponible.<br>Réessayez dans quelques instants.</p>
 </div></body></html>`);
@@ -1848,7 +1848,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
           </tr></table>
         </td></tr>
         <tr><td style="background:#819f34;padding:10px 28px">
-          <span style="color:#fff;font-size:.9rem;font-weight:600">📅 Récap planning — semaine du ${formatDateFR(today)}</span>
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Récap planning — semaine du ${formatDateFR(today)}</span>
         </td></tr>
         <tr><td style="padding:24px 28px 8px">
           <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
@@ -1967,10 +1967,10 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
             </td></tr>
           </table>
           <p style="margin:0 0 8px;font-size:.9rem;color:#e67e22;font-weight:600">
-            ⚠️ Pensez à changer votre mot de passe après votre première connexion.
+            ! Pensez à changer votre mot de passe après votre première connexion.
           </p>
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">
-            Pour cela, cliquez sur l'icône 🔑 dans le menu en haut de la page.
+            Pour cela, cliquez sur l'icône Mdp dans le menu en haut de la page.
           </p>
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>
         </td></tr>
@@ -2114,7 +2114,7 @@ ${ADMIN_NAV}
 
 <div class="section">
   <div class="section-header">
-    <h2>💾 Backups locaux</h2>
+    <h2>Backups locaux</h2>
     <div style="display:flex;gap:8px">
       <button class="btn btn-primary" id="runBackupBtn" onclick="runBackup()">+ Backup maintenant</button>
       <button class="btn btn-ghost" onclick="loadLocal()">↻ Actualiser</button>
@@ -2459,7 +2459,7 @@ async function sendWeeklyRecap() {
     await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      RECAP_TO,
-      subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
+      subject: `Récap planning hebdomadaire — ${formatDateFR(today)}`,
       html: `<div style="font-family:sans-serif;padding:16px">
         <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
         <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (7 jours).</p>
@@ -2619,15 +2619,15 @@ function buildRdvReminderBody(appt, client, appUrl) {
       <tr><td style="padding:20px 24px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
           <tr><td style="padding-bottom:${appt.visio_link ? '14px' : '0'}">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 Date et heure</div>
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Date et heure</div>
             <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
           </td></tr>
           ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 Lien visioconférence</div>
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Lien visioconférence</div>
             <a href="${esc(appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
           </td></tr>` : ''}
           ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 Notes</div>
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Notes</div>
             <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
           </td></tr>` : ''}
         </table>
@@ -2643,12 +2643,12 @@ function buildRdvReminderBody(appt, client, appUrl) {
         </td>` : ''}
         <td style="padding-right:8px">
           <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none">
-            📅 Google Agenda
+            Google Agenda
           </a>
         </td>
         <td>
           <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none">
-            📥 Outlook / Apple
+            Outlook / Apple
           </a>
         </td>
       </tr>
@@ -2676,7 +2676,7 @@ function buildRdvFollowupBody(appt, client) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:20px 24px">
         <table cellpadding="0" cellspacing="0" role="presentation"><tr>
-          <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px">⚙️</td>
+          <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px"></td>
           <td>
             <div style="font-size:.85rem;font-weight:700;color:#1a6b3c;margin-bottom:6px">Devis en cours d'élaboration</div>
             <div style="font-size:.92rem;color:#344;line-height:1.6">
@@ -2694,7 +2694,7 @@ function buildRdvFollowupBody(appt, client) {
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
       <tr><td style="background:#1a6b3c;border-radius:8px">
         <a href="mailto:${ASSIST_RENOV_CONTACT.email}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.92rem;font-weight:700;text-decoration:none">
-          ✉️ Nous contacter
+          Nous contacter
         </a>
       </td></tr>
     </table>
@@ -2762,12 +2762,12 @@ async function sendAppointmentConfirmation(appt, client) {
         </td>` : ''}
         <td style="padding-right:8px">
           <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
-            📅 Google Agenda
+            Google Agenda
           </a>
         </td>
         <td>
           <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
-            📥 Outlook / Apple
+            Outlook / Apple
           </a>
         </td>
       </tr>
@@ -2794,7 +2794,7 @@ async function sendAppointmentConfirmation(appt, client) {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `✅ Rendez-vous confirmé — ${dateFR}`,
+      subject: `Rendez-vous confirmé — ${dateFR}`,
       html, attachments,
     });
     writeLog('EMAIL', `RDV confirmation envoyée à ${client.name} (${emails.join(', ')})`);
@@ -2821,7 +2821,7 @@ async function sendAppointmentReminder24h(appt, client) {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `⏰ Rappel — votre rendez-vous est demain (${dateFR})`,
+      subject: `Rappel — votre rendez-vous est demain (${dateFR})`,
       html, attachments,
     });
     db.prepare('UPDATE appointments SET reminder_24h_sent=1 WHERE id=?').run(appt.id);
@@ -2848,7 +2848,7 @@ async function sendAppointmentFollowup72h(appt, client) {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `✅ Merci pour notre échange — votre devis est en cours`,
+      subject: `Merci pour notre échange — votre devis est en cours`,
       html, attachments,
     });
     db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
@@ -3228,7 +3228,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
           <table cellpadding="0" cellspacing="0" role="presentation">
             <tr><td style="background:#1a6b3c;border-radius:8px">
               <a href="${esc(dossierUrl)}" style="display:inline-block;padding:13px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
-                📁 Consulter mes devis
+                Consulter mes devis
               </a>
             </td></tr>
           </table>
@@ -3334,7 +3334,7 @@ async function sendQuoteNotification(quote, client) {
     accentColor: '#1a6b3c',
     bodyHtml: body,
   });
-  const subject = `📄 Votre devis — ${quote.title}`;
+  const subject = `Votre devis — ${quote.title}`;
 
   try {
     if (clientEmails.length) {
@@ -3362,7 +3362,7 @@ async function sendQuoteReminder(quote, client, weekNum) {
     accentColor: '#c77c0a',
     bodyHtml: body,
   });
-  const subject = `🔔 Relance devis — ${quote.title}`;
+  const subject = `Relance devis — ${quote.title}`;
   const weekCol = `reminder_w${weekNum}_sent`;
 
   try {
@@ -3535,7 +3535,7 @@ app.get('/mes-devis/:clientId', (req, res) => {
   <div class="hero-logo"><img src="/favicon.png" alt="${appName}" style="width:48px;height:48px;border-radius:12px;display:block"></div>
   <h1>${appName}</h1>
   <p>Votre espace devis personnalisé</p>
-  <div class="hero-badge">👤 ${client.name}</div>
+  <div class="hero-badge">${client.name}</div>
 </div>
 
 <div class="container" id="app">
@@ -3615,8 +3615,8 @@ fetch('/api/public/quotes/${clientId}')
         <div class="devis-body">
           \${q.description ? \`<div class="devis-desc">\${esc(q.description)}</div>\` : ''}
           <div class="devis-meta">
-            \${q.sent_at ? \`<span>📤 Envoyé le \${fmtDate(q.sent_at)}</span>\` : ''}
-            \${q.signed_at ? \`<span style="color:#1a6b3c">✅ Signé le \${fmtDate(q.signed_at)}</span>\` : ''}
+            \${q.sent_at ? \`<span>Envoyé le \${fmtDate(q.sent_at)}</span>\` : ''}
+            \${q.signed_at ? \`<span style="color:#1a6b3c">Signé le \${fmtDate(q.signed_at)}</span>\` : ''}
           </div>
         </div>
         \${pdfBtns}
@@ -3873,7 +3873,7 @@ async function sendDeployNotification() {
     await transport.sendMail({
       from:    `"Assist Renov" <${fromEmail}>`,
       to:      DEPLOY_RECIPIENTS.join(', '),
-      subject: '🚀 Mise à jour déployée — Assist Renov',
+      subject: 'Mise à jour déployée — Assist Renov',
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
           <h2 style="color:#1a5f8a;margin-bottom:8px">Mise à jour déployée</h2>

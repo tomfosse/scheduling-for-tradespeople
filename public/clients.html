@@ -200,7 +200,7 @@
         const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const firstUrl = fileList.length ? fileList[0].url : null;
         const extraLinks = fileList.slice(1).map((f, i) =>
-          `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄 Doc ${i+2}</a>`
+          `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">Doc ${i+2}</a>`
         ).join('');
         const titleCell = firstUrl
           ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline;font-weight:600">${esc(q.title)}</a>${extraLinks}`

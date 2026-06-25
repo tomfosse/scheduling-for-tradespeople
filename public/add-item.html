@@ -91,7 +91,7 @@
           <div id="conflictPanel" style="display:none">
             <div style="border:1px solid #f39c12;border-radius:8px;padding:14px 16px;background:#fffbf0">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                <span style="font-size:1.1rem">⚠️</span>
+                <span style="font-size:1.1rem">!</span>
                 <strong style="color:#e67e22">Événements existants pour ce client</strong>
               </div>
               <p style="font-size:.85rem;color:var(--muted);margin:0 0 12px">
@@ -255,7 +255,7 @@
       const checked = checkedIds.includes(it.id) ? 'checked' : '';
       const isOverlap = overlapIds.has(it.id);
       const rowBg    = isOverlap ? 'background:#fff5f5;border:1px solid #f5c6c6' : 'background:#f8f9fa;border:1px solid var(--border)';
-      const badge    = isOverlap ? `<span style="color:#c0392b;font-size:.75rem;margin-left:6px">⚠ chevauchement</span>` : '';
+      const badge    = isOverlap ? `<span style="color:#c0392b;font-size:.75rem;margin-left:6px">chevauchement</span>` : '';
 
       html += `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:6px;${rowBg};margin-bottom:6px;cursor:pointer">
         <input type="checkbox" class="dep-checkbox" value="${it.id}" ${checked} style="margin-top:3px;flex-shrink:0">

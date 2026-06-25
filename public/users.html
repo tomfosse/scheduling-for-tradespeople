@@ -46,11 +46,11 @@
           <div class="field">
             <label>Rôle</label>
             <select id="role">
-              <option value="modifier">✏️ Modifier — peut créer / éditer / supprimer</option>
-              <option value="planneur">📅 Planneur — planning uniquement</option>
-              <option value="artisan">🔨 Artisan — accès à sa société uniquement</option>
-              <option value="viewer">👁 Lecteur — consultation uniquement</option>
-              <option value="admin">⭐ Admin — accès complet</option>
+              <option value="modifier">Modifier — peut créer / éditer / supprimer</option>
+              <option value="planneur">Planneur — planning uniquement</option>
+              <option value="artisan">Artisan — accès à sa société uniquement</option>
+              <option value="viewer">Lecteur — consultation uniquement</option>
+              <option value="admin">Admin — accès complet</option>
             </select>
           </div>
           <div class="field" id="companyField" style="display:none">
@@ -91,7 +91,7 @@
   let _me        = null;
   let _companies = [];
 
-  const ROLE_LABELS = { admin: '⭐ Admin', modifier: '✏️ Modifier', planneur: '📅 Planneur', artisan: '🔨 Artisan', viewer: '👁 Lecteur' };
+  const ROLE_LABELS = { admin: 'Admin', modifier: 'Modifier', planneur: 'Planneur', artisan: 'Artisan', viewer: 'Lecteur' };
 
   async function loadCompanies() {
     _companies = await DB.getCompanies();
@@ -144,7 +144,7 @@
           ${u.initials ? `<span style="display:inline-block;margin-left:6px;background:#e8f4fd;color:#2980b9;border-radius:4px;padding:1px 6px;font-size:.75rem;font-weight:700">${esc(u.initials)}</span>` : ''}
           ${isMe ? '<span style="color:var(--muted);font-size:.8rem"> (vous)</span>' : ''}
           ${u.email ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(u.email)}</span>` : ''}
-          ${u.role === 'artisan' && u.company_id ? (() => { const co = _companies.find(c => c.id === u.company_id); return co ? `<br><span style="color:var(--muted);font-size:.8rem">🏢 ${esc(co.name)}</span>` : ''; })() : ''}
+          ${u.role === 'artisan' && u.company_id ? (() => { const co = _companies.find(c => c.id === u.company_id); return co ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(co.name)}</span>` : ''; })() : ''}
         </td>
         <td>
           <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600;${rs}">

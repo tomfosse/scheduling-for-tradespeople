@@ -258,7 +258,7 @@
     for (const a of list) {
       const dateStr = a.date + (a.time ? ' ' + a.time : '');
       const visioBtn = a.visio_link
-        ? `<a href="${esc(a.visio_link)}" target="_blank" class="btn btn-ghost btn-sm" title="Lien visio">🎥</a>`
+        ? `<a href="${esc(a.visio_link)}" target="_blank" class="btn btn-ghost btn-sm" title="Lien visio">Visio</a>`
         : '';
       html += `<tr>
         <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
@@ -377,7 +377,7 @@
             ${totalFR ? `<span style="font-weight:400;color:var(--success);margin-left:8px;font-size:.85rem">${totalFR} total</span>` : ''}
           </div>
           <div style="display:flex;gap:6px;align-items:center">
-            ${dossierUrl ? `<a href="${dossierUrl}" target="_blank" class="btn btn-ghost btn-sm" title="Page dossier client (lien à envoyer)">📁 Dossier</a>` : ''}
+            ${dossierUrl ? `<a href="${dossierUrl}" target="_blank" class="btn btn-ghost btn-sm" title="Page dossier client (lien à envoyer)">Dossier</a>` : ''}
             ${canEdit() ? `<button class="btn btn-primary btn-sm" onclick="prefillClient('${group.client_id}')">+ Devis</button>` : ''}
           </div>
         </div>
@@ -396,7 +396,7 @@
           </div>`;
         const filesList = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const linkBtn = filesList.map((f, i) =>
-          `<a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||'PDF')}">📄${filesList.length > 1 ? ` ${i+1}` : ''}</a>`
+          `<a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||'PDF')}">${filesList.length > 1 ? ` ${i+1}` : ''}</a>`
         ).join('');
         const statusToggle = canEdit() ? (q.status === 'devis_envoye'
           ? `<button class="btn btn-success btn-sm" onclick="signQuote('${q.id}')">Signé</button>`
@@ -452,7 +452,7 @@
     if (!_pendingFiles.length) { el.innerHTML = ''; return; }
     el.innerHTML = _pendingFiles.map((f, i) => `
       <div style="display:flex;align-items:center;gap:8px;font-size:.83rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
-        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"> <a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a></span>
         <button type="button" onclick="removePdf(${i})" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1rem;line-height:1" title="Supprimer">×</button>
       </div>`).join('');
   }
@@ -482,10 +482,10 @@
       const { url } = await r.json();
       _pendingFiles.push({ url, name: file.name });
       renderPdfList();
-      statusEl.textContent = '✓ PDF ajouté. Tu peux en ajouter un autre.';
+      statusEl.textContent = 'PDF ajouté. Tu peux en ajouter un autre.';
       statusEl.style.color = 'var(--success)';
     } catch(e) {
-      statusEl.textContent = '✗ Erreur : ' + e.message;
+      statusEl.textContent = 'Erreur : ' + e.message;
       statusEl.style.color = 'var(--danger)';
     }
   });

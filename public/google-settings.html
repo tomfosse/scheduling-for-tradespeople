@@ -71,7 +71,7 @@ GOOGLE_REDIRECT_URI=https://votre-domaine.com/api/google/callback</pre>
     if (s.connected) {
       card.innerHTML += `
         <div style="display:flex;align-items:center;gap:12px;padding:14px;background:#f0faf4;border-radius:8px;border:1px solid #c8e0cc;margin-bottom:16px">
-          <span style="font-size:1.8rem">✅</span>
+          <span style="font-size:1.8rem">OK</span>
           <div>
             <div style="font-weight:700;color:#1a6b3c">Connecté</div>
             <div style="font-size:.85rem;color:var(--muted)">${s.email || 'Compte Google'}</div>
@@ -81,7 +81,7 @@ GOOGLE_REDIRECT_URI=https://votre-domaine.com/api/google/callback</pre>
     } else {
       card.innerHTML += `
         <div style="display:flex;align-items:center;gap:12px;padding:14px;background:#fafafa;border-radius:8px;border:1px solid var(--border);margin-bottom:16px">
-          <span style="font-size:1.8rem">🔌</span>
+          <span style="font-size:1.8rem"></span>
           <div>
             <div style="font-weight:700;color:var(--text)">Non connecté</div>
             <div style="font-size:.85rem;color:var(--muted)">Aucun compte Google lié</div>
