@@ -114,6 +114,18 @@
           <button type="button" id="rdvAddBtn" class="btn btn-ghost btn-sm" onclick="showAddRow()" style="align-self:flex-start">+ Ajouter une entreprise</button>
         </div>
         <div class="field">
+          <label>Utilisateurs participants</label>
+          <div id="rdvUserParticipantsList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+          <div id="rdvAddUserRow" style="display:none;gap:8px;align-items:center">
+            <select id="rdvUserAdd" style="flex:1">
+              <option value="">— Choisir un utilisateur —</option>
+            </select>
+            <button type="button" class="btn btn-success btn-sm" onclick="confirmAddUser()" style="white-space:nowrap">Ajouter</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="hideAddUserRow()">×</button>
+          </div>
+          <button type="button" id="rdvAddUserBtn" class="btn btn-ghost btn-sm" onclick="showAddUserRow()" style="align-self:flex-start">+ Ajouter un utilisateur</button>
+        </div>
+        <div class="field">
           <label>Notes</label>
           <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
         </div>
@@ -150,9 +162,10 @@
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
-  let _clients = [], _appointments = [], _companies = [];
+  let _clients = [], _appointments = [], _companies = [], _users = [];
   let _visioRdvId = null;
   let _selectedCompanyIds = [];
+  let _selectedUserIds = [];
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
 
   function esc(s) {
@@ -250,14 +263,72 @@
     renderParticipantTags();
   }
 
+  // ── Utilisateurs picker ───────────────────────────────────────────
+  function refreshUserDropdown() {
+    var sel = document.getElementById('rdvUserAdd');
+    sel.innerHTML = '<option value="">— Choisir un utilisateur —</option>' +
+      _users
+        .filter(function(u) { return !_selectedUserIds.includes(u.id); })
+        .map(function(u) {
+          var label = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
+          return '<option value="' + u.id + '">' + esc(label) + '</option>';
+        })
+        .join('');
+  }
+
+  function renderUserParticipantTags() {
+    var el = document.getElementById('rdvUserParticipantsList');
+    el.innerHTML = _selectedUserIds.map(function(id) {
+      var u = _users.find(function(x) { return x.id === id; });
+      if (!u) return '';
+      var label = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
+      return '<span style="display:inline-flex;align-items:center;gap:5px;background:#f3e8ff;color:#7c3aed;border-radius:20px;padding:4px 10px;font-size:.82rem;font-weight:600">'
+        + esc(label)
+        + '<button type="button" onclick="removeUser(\'' + u.id + '\')" style="border:none;background:none;cursor:pointer;color:#7c3aed;font-size:.9rem;line-height:1;padding:0">×</button>'
+        + '</span>';
+    }).join('');
+  }
+
+  function showAddUserRow() {
+    document.getElementById('rdvAddUserRow').style.display = 'flex';
+    document.getElementById('rdvAddUserBtn').style.display = 'none';
+    document.getElementById('rdvUserAdd').focus();
+  }
+  function hideAddUserRow() {
+    document.getElementById('rdvAddUserRow').style.display = 'none';
+    document.getElementById('rdvAddUserBtn').style.display = '';
+    document.getElementById('rdvUserAdd').value = '';
+  }
+  function confirmAddUser() {
+    var sel = document.getElementById('rdvUserAdd');
+    var id = sel.value;
+    if (!id || _selectedUserIds.includes(id)) return;
+    _selectedUserIds.push(id);
+    hideAddUserRow();
+    refreshUserDropdown();
+    renderUserParticipantTags();
+  }
+  function removeUser(id) {
+    _selectedUserIds = _selectedUserIds.filter(function(x) { return x !== id; });
+    refreshUserDropdown();
+    renderUserParticipantTags();
+  }
+  function setUsers(ids) {
+    _selectedUserIds = ids.filter(function(id) { return _users.find(function(u) { return u.id === id; }); });
+    refreshUserDropdown();
+    renderUserParticipantTags();
+  }
+
   async function init() {
-    [_clients, _companies] = await Promise.all([
+    [_clients, _companies, _users] = await Promise.all([
       DB.getClients(),
       fetch('/api/companies').then(function(r) { return r.json(); }).catch(function() { return []; }),
+      fetch('/api/users').then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; }),
     ]);
     const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
     refreshCompanyDropdown();
+    refreshUserDropdown();
     await loadAppointments();
   }
 
@@ -291,6 +362,11 @@
       var a = list[i];
       var d = fmtDate(a.date);
       var companies = getCompanyLabels(a);
+      var uIds2 = []; try { uIds2 = JSON.parse(a.user_ids || '[]'); } catch(e) {}
+      var userLabels = uIds2.map(function(id) {
+        var u = _users.find(function(x) { return x.id === id; });
+        return u ? ([u.first_name, u.last_name].filter(Boolean).join(' ') || u.username) : null;
+      }).filter(Boolean).join(', ');
       var visioLink = a.visio_link || '';
       var visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
 
@@ -303,7 +379,8 @@
       html += '</div>';
       html += '<div class="rdv-meta">';
       html += '<div class="rdv-client">' + esc(a.client_name || '—') + '</div>';
-      if (companies) html += '<div class="rdv-companies">' + esc(companies) + '</div>';
+      if (companies) html += '<div class="rdv-companies">🏢 ' + esc(companies) + '</div>';
+      if (userLabels) html += '<div class="rdv-companies" style="color:#7c3aed">👤 ' + esc(userLabels) + '</div>';
       if (a.notes) html += '<div class="rdv-notes">' + esc(a.notes) + '</div>';
       html += '</div>';
       html += '<span class="status-badge ' + (RDV_CLASS[a.status] || '') + '">' + (RDV_STATUS[a.status] || esc(a.status)) + '</span>';
@@ -371,6 +448,7 @@
       time: document.getElementById('rdvTime').value,
       notes: document.getElementById('rdvNotes').value,
       company_ids: _selectedCompanyIds,
+      user_ids: _selectedUserIds,
     };
     if (!payload.client_id || !payload.date) return showModalAlert('Client et date requis.');
     const url = id ? '/api/appointments/' + id : '/api/appointments';
@@ -386,6 +464,7 @@
     document.getElementById('rdvEditId').value = '';
     document.getElementById('rdvForm').reset();
     setCompanies([]);
+    setUsers([]);
     document.getElementById('rdvModalTitle').textContent = 'Nouveau rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
   }
@@ -395,12 +474,15 @@
     if (!a) return;
     var coIds = [];
     try { coIds = JSON.parse(a.company_ids || '[]'); } catch(e) {}
+    var uIds = [];
+    try { uIds = JSON.parse(a.user_ids || '[]'); } catch(e) {}
     document.getElementById('rdvEditId').value = id;
     document.getElementById('rdvClientId').value = a.client_id;
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
     document.getElementById('rdvNotes').value = a.notes || '';
     setCompanies(coIds);
+    setUsers(uIds);
     document.getElementById('rdvModalTitle').textContent = 'Modifier le rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
     openRdvModal(id);
