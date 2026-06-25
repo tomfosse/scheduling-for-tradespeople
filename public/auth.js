@@ -83,14 +83,11 @@
     interactionsWrapper.appendChild(interactionsToggle);
     interactionsWrapper.appendChild(interactionsDropdown);
 
-    const divider1 = document.createElement('div');
-    divider1.className = 'nav-divider';
     const addItemLink = nav.querySelector('a[href="/add-item"]');
     if (addItemLink) {
-      nav.insertBefore(divider1, addItemLink);
       nav.insertBefore(interactionsWrapper, addItemLink);
+      addItemLink.remove();
     } else {
-      nav.appendChild(divider1);
       nav.appendChild(interactionsWrapper);
     }
 
