@@ -81,10 +81,6 @@
               <input type="time" id="rdvTime">
             </div>
             <div class="field">
-              <label>Durée (minutes)</label>
-              <input type="number" id="rdvDuration" value="60" min="15" step="15">
-            </div>
-            <div class="field">
               <label>Lien visioconférence</label>
               <input type="url" id="rdvVisio" placeholder="https://meet.google.com/...">
             </div>
@@ -271,7 +267,6 @@
       client_id: document.getElementById('rdvClientId').value,
       date: document.getElementById('rdvDate').value,
       time: document.getElementById('rdvTime').value,
-      duration_minutes: parseInt(document.getElementById('rdvDuration').value) || 60,
       visio_link: document.getElementById('rdvVisio').value,
       notes: document.getElementById('rdvNotes').value,
     };

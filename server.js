@@ -2489,10 +2489,6 @@ async function sendAppointmentConfirmation(appt, client) {
             <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Date et heure</td>
             <td style="font-size:1rem;font-weight:700;color:#2c3e50">${dateFR}</td>
           </tr>
-          ${appt.duration_minutes ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Durée</td>
-            <td style="color:#2c3e50">${appt.duration_minutes} minutes</td>
-          </tr>` : ''}
           ${appt.visio_link ? `<tr>
             <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Lien visio</td>
             <td><a href="${esc(appt.visio_link)}" style="color:#3498db">${esc(appt.visio_link)}</a></td>
