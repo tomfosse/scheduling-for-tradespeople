@@ -200,6 +200,7 @@
               ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
               : `<strong>${esc(q.title)}</strong>`}
             ${q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : ''}
+            ${q.downloaded_at ? `<br><span style="color:#27ae60;font-size:.75rem">Téléchargé le ${q.downloaded_at}</span>` : `<br><span style="color:#e67e22;font-size:.75rem">Pas encore téléchargé</span>`}
             ${dots}
           </td>
           <td class="quote-amount">${amount}</td>

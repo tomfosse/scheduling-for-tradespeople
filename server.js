@@ -2624,7 +2624,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
           </td></tr>
           ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Lien visioconférence</div>
-            <a href="${esc(appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
           </td></tr>` : ''}
           ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Notes</div>
@@ -2637,7 +2637,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
       <tr>
         ${appt.visio_link ? `<td style="padding-right:8px">
-          <a href="${esc(appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:12px 24px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+          <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:12px 24px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
             Rejoindre la réunion →
           </a>
         </td>` : ''}
@@ -2738,7 +2738,7 @@ async function sendAppointmentConfirmation(appt, client) {
             ${appt.visio_link ? `<tr>
               <td style="padding-bottom:14px;padding-top:14px;border-top:1px solid #d0e8d8">
                 <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Visioconférence</div>
-                <a href="${esc(appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+                <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
               </td>
             </tr>` : ''}
             ${appt.notes ? `<tr>
@@ -2756,7 +2756,7 @@ async function sendAppointmentConfirmation(appt, client) {
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
       <tr>
         ${appt.visio_link ? `<td style="padding-right:8px">
-          <a href="${esc(appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+          <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
             Rejoindre la réunion →
           </a>
         </td>` : ''}
@@ -2983,6 +2983,7 @@ async function deleteCalendarEvent(eventId) {
 function buildVisioEmailBody(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const firstName = (client.name || '').split(/[\s,]+/)[0];
+  const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
   return `
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(firstName)}</strong>,</p>
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50;line-height:1.6">
@@ -2995,7 +2996,7 @@ function buildVisioEmailBody(appt, client) {
 
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px">
   <tr><td align="center">
-    <a href="${appt.visio_link}"
+    <a href="${visioUrl}"
        style="display:inline-block;padding:16px 40px;background:#1a6b3c;color:#fff;text-decoration:none;border-radius:8px;font-size:1.05rem;font-weight:700;letter-spacing:.3px;box-shadow:0 2px 8px rgba(26,107,60,.25)">
       Rejoindre la visioconférence
     </a>
@@ -3006,7 +3007,7 @@ function buildVisioEmailBody(appt, client) {
   <tr>
     <td style="background:#f4f8f4;border-radius:8px;border:1px solid #c8e0cc;padding:16px 20px">
       <div style="font-size:.78rem;color:#1a6b3c;text-transform:uppercase;font-weight:700;letter-spacing:.8px;margin-bottom:8px">Lien de connexion direct</div>
-      <a href="${appt.visio_link}" style="color:#1a6b3c;font-size:.88rem;word-break:break-all;text-decoration:underline">${appt.visio_link}</a>
+      <a href="${visioUrl}" style="color:#1a6b3c;font-size:.88rem;word-break:break-all;text-decoration:underline">${visioUrl}</a>
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid #c8e0cc;display:flex;gap:24px">
         <div>
           <div style="font-size:.75rem;color:#5a7a5a;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Date &amp; heure</div>
@@ -3596,11 +3597,12 @@ fetch('/api/public/quotes/${clientId}')
         ? \`<span class="badge badge-signed"><span class="badge-dot"></span>Signé</span>\`
         : \`<span class="badge badge-pending"><span class="badge-dot"></span>En attente de signature</span>\`;
       const fileList = (q.files&&q.files.length) ? q.files : (q.file_url ? [{url:q.file_url,name:'Télécharger le PDF'}] : []);
+      const trackUrl = f => { const m = (f.url||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/); return m ? \`/devis-pdf-track/\${q.id}/\${m[1]}\` : f.url; };
       const pdfBtns = fileList.length ? \`
         <div class="devis-separator"></div>
         <div class="devis-body" style="padding-top:0">
           <div class="pdf-list">
-            \${fileList.map((f,i) => \`<a class="pdf-btn" href="\${esc(f.url)}" target="_blank">\${pdfIcon} \${fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF'}</a>\`).join('')}
+            \${fileList.map((f,i) => \`<a class="pdf-btn" href="\${esc(trackUrl(f))}" target="_blank">\${pdfIcon} \${fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF'}</a>\`).join('')}
           </div>
         </div>\` : '';
 
@@ -3772,6 +3774,25 @@ app.get('/devis-pdf/:filename', (req, res) => {
   if (!/^devis-[a-f0-9]+\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
   const filePath = path.join(DEVIS_PDF_DIR, filename);
   if (!fs.existsSync(filePath)) return res.status(404).send('Fichier introuvable.');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+  res.sendFile(filePath);
+});
+
+// Route trackée — enregistre le premier téléchargement du PDF par le client
+app.get('/devis-pdf-track/:quoteId/:filename', (req, res) => {
+  const filename = path.basename(req.params.filename);
+  if (!/^devis-[a-f0-9]+\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
+  const filePath = path.join(DEVIS_PDF_DIR, filename);
+  if (!fs.existsSync(filePath)) return res.status(404).send('Fichier introuvable.');
+
+  const quoteId = req.params.quoteId;
+  const quote = db.prepare('SELECT id, downloaded_at FROM quotes WHERE id=?').get(quoteId);
+  if (quote && !quote.downloaded_at) {
+    db.prepare('UPDATE quotes SET downloaded_at=? WHERE id=?').run(getTodayParis(), quoteId);
+    writeLog('DEVIS', `PDF devis ${quoteId} téléchargé pour la première fois`);
+  }
+
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
   res.sendFile(filePath);
