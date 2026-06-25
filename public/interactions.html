@@ -389,7 +389,7 @@
         html += `<tr>
           <td>
             ${firstUrl
-              ? `<a href="${esc(firstUrl)}" target="_blank" style="color:inherit;text-decoration:none"><strong>${esc(q.title)}</strong> <span style="color:var(--muted);font-size:.85rem">📄</span></a>`
+              ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
               : `<strong>${esc(q.title)}</strong>`}
             ${q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : ''}
             ${dots}
