@@ -3187,42 +3187,47 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
 // ── Email de remerciement manuel ──────────────────────────────────
 
 function buildFollowupEmailBody(appt, client, coordinatorName) {
-  const civility = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const clientName = client.name ? ` ${esc(client.name)}` : '';
+  const salutation = `${civTitle}${clientName}`;
   const coord = coordinatorName || 'notre équipe';
+  const divider = `<div style="border-top:1px solid #eef0f3;margin:28px 0"></div>`;
+  const signature = `
+    ${divider}
+    <table cellpadding="0" cellspacing="0" role="presentation">
+      <tr>
+        <td style="padding-right:16px;vertical-align:middle">
+          <div style="width:42px;height:42px;background:#1a6b3c;border-radius:50%;font-size:1.1rem;font-weight:800;color:#fff;text-align:center;line-height:42px">P</div>
+        </td>
+        <td style="vertical-align:middle">
+          <div style="font-size:.95rem;font-weight:700;color:#1a2733;margin-bottom:2px">Pascal</div>
+          <div style="font-size:.82rem;color:#1a6b3c;font-weight:600;margin-bottom:1px">Assist Renov</div>
+          <div style="font-size:.78rem;color:#8899aa">Votre partenaire pour tous vos projets de rénovation</div>
+        </td>
+      </tr>
+    </table>`;
+
   return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour votre confiance</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${civility},
+    <p style="margin:0 0 4px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1a6b3c">Assist Renov</p>
+    <h2 style="margin:0 0 28px;font-size:1.5rem;font-weight:800;color:#1a2733;letter-spacing:-.3px;line-height:1.2">Merci pour votre accueil,<br>${salutation}.</h2>
+
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Je tenais à vous remercier chaleureusement pour le temps que vous avez consacré à ${esc(coord)} aujourd'hui, ainsi que pour la confiance que vous placez en Assist Renov.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Je vous remercie chaleureusement pour le temps que vous avez consacré à ${esc(coord)} aujourd'hui ainsi que pour la confiance que vous accordez à Assist Renov.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Notre échange m'a permis de mieux cerner votre projet, de comprendre vos attentes et d'identifier les solutions les plus adaptées à votre situation et à vos objectifs.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Notre rencontre m'a permis de découvrir votre projet, de comprendre vos attentes et d'identifier les solutions les plus adaptées à votre habitation et à vos objectifs.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Je vais, sans attendre, solliciter les artisans de notre réseau les mieux adaptés à votre projet, afin de vous proposer des solutions de qualité, en cohérence avec vos critères techniques et budgétaires.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Je vais, sans attendre, consulter les artisans de notre groupement les plus adaptés à votre projet afin de vous proposer des solutions de qualité, répondant à vos critères techniques et budgétaires.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Dans les prochains jours, j'organiserai les rendez-vous de chiffrage avec les corps de métier concernés, puis je reviendrai vers vous pour convenir ensemble d'une prochaine rencontre.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Dans les prochains jours, j'organiserai les rendez-vous « devis » avec les corps de métier les mieux adaptés à votre projet. Je reviendrai ensuite vers vous afin de fixer notre prochain rendez-vous.
-    </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Mon engagement est de vous accompagner à chaque étape, avec transparence, disponibilité et exigence, afin que votre projet se concrétise dans les meilleures conditions.
-    </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
-      En attendant, je reste à votre entière disposition si vous souhaitez échanger ou compléter certains éléments de votre projet.
-    </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
-      Je vous remercie une nouvelle fois de votre confiance et me ferai un plaisir de vous accompagner dans la concrétisation de votre projet.<br><br>
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">
+      Mon engagement est de vous accompagner à chaque étape, avec transparence et exigence, pour que votre projet se concrétise dans les meilleures conditions. En attendant, je reste à votre entière disposition si vous souhaitez échanger ou apporter des précisions sur votre projet.<br><br>
       À très bientôt.
     </p>
-    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">
-      Bien cordialement,<br>
-      <strong style="color:#1a2733">Pascal</strong><br>
-      <strong style="color:#1a2733">Assist Renov</strong><br>
-      <em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
-    </p>`;
+    ${signature}`;
 }
 
 app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, async (req, res) => {
@@ -3311,106 +3316,105 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 // ── Emails Devis ──────────────────────────────────────────────────
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
-  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
-  const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
+  const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const clientName = client.name ? ` ${esc(client.name)}` : '';
+  const salutation = `${civTitle}${clientName}`;
 
-  const ctaBtns = dossierUrl ? `
-    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0">
+  const ctaBtn = dossierUrl ? `
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
+      <tr><td style="background:#1a6b3c;border-radius:8px;box-shadow:0 2px 8px rgba(26,107,60,.25)">
+        <a href="${esc(dossierUrl)}" style="display:inline-block;padding:14px 32px;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;letter-spacing:.01em">
+          Consulter mes devis →
+        </a>
+      </td></tr>
+    </table>` : '';
+
+  const divider = `<div style="border-top:1px solid #eef0f3;margin:28px 0"></div>`;
+
+  const signature = `
+    ${divider}
+    <table cellpadding="0" cellspacing="0" role="presentation">
       <tr>
-        <td>
-          <table cellpadding="0" cellspacing="0" role="presentation">
-            <tr><td style="background:#1a6b3c;border-radius:8px">
-              <a href="${esc(dossierUrl)}" style="display:inline-block;padding:13px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
-                📁 Consulter mes devis
-              </a>
-            </td></tr>
-          </table>
+        <td style="padding-right:16px;vertical-align:middle">
+          <div style="width:42px;height:42px;background:#1a6b3c;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800;color:#fff;text-align:center;line-height:42px">P</div>
+        </td>
+        <td style="vertical-align:middle">
+          <div style="font-size:.95rem;font-weight:700;color:#1a2733;margin-bottom:2px">Pascal</div>
+          <div style="font-size:.82rem;color:#1a6b3c;font-weight:600;margin-bottom:1px">Assist Renov</div>
+          <div style="font-size:.78rem;color:#8899aa">Votre partenaire pour tous vos projets de rénovation</div>
         </td>
       </tr>
-    </table>` : '';
-  const ctaBtn = ctaBtns;
-
-  const signature = `<p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>`;
+    </table>`;
 
   if (!isReminder) {
     return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Vos devis sont disponibles</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
+    <p style="margin:0 0 4px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1a6b3c">Assist Renov</p>
+    <h2 style="margin:0 0 28px;font-size:1.5rem;font-weight:800;color:#1a2733;letter-spacing:-.3px;line-height:1.2">Vos devis sont prêts,<br>${salutation}.</h2>
 
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour,</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Nous avons le plaisir de vous informer que les devis correspondant à votre projet sont désormais disponibles.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      J'ai le plaisir de vous informer que les propositions correspondant à votre projet sont désormais disponibles dans votre espace personnel.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Vous pouvez les consulter en toute simplicité en cliquant sur le lien ci-dessous :
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Chaque artisan a été sélectionné avec soin, selon les critères que nous avons définis ensemble lors de notre rencontre&nbsp;: qualité des prestations, sérieux, savoir-faire et adéquation avec votre projet.
+    </p>
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">
+      Prenez le temps de les découvrir en toute sérénité. Je reste disponible pour les analyser avec vous, répondre à toutes vos questions et vous accompagner dans votre décision.
     </p>
 
     ${ctaBtn}
 
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Nous vous remercions sincèrement pour la confiance que vous accordez à <strong>Assist Renov</strong>.
-    </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Les Artisans choisis l'ont été avec le plus grand soin, selon les critères que nous avons définis ensemble lors de notre rencontre : qualité des prestations, sérieux, savoir-faire et adéquation avec votre projet et locaux.
-    </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Nous vous invitons à prendre le temps de consulter ces propositions. Si un point mérite d'être précisé ou si vous souhaitez être conseillé avant de prendre votre décision, nous sommes naturellement à votre entière disposition pour répondre à toutes vos questions.
-    </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;font-weight:600;line-height:1.6">
-      Prenez le temps de découvrir les propositions en toute sérénité. Nous restons disponibles pour les analyser avec vous si vous le souhaitez, répondre à vos questions et vous accompagner le temps que nous vous serons utile.
-    </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">Au plaisir d'échanger avec vous très prochainement.</p>
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">Au plaisir d'échanger avec vous très prochainement.</p>
     ${signature}`;
   }
 
   // Relances
   if (weekNum === 1) return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Relance — vos devis</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour,</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">J'espère que vous allez bien.</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Je me permets de revenir vers vous afin de m'assurer que vous avez bien reçu et pu consulter les devis que nous vous avons transmis.
+    <p style="margin:0 0 4px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1a6b3c">Assist Renov</p>
+    <h2 style="margin:0 0 28px;font-size:1.5rem;font-weight:800;color:#1a2733;letter-spacing:-.3px;line-height:1.2">Un point sur vos devis,<br>${salutation}.</h2>
+
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      J'espère que vous allez bien. Je me permets de revenir vers vous pour m'assurer que vous avez bien reçu les propositions que nous vous avons transmises et que vous avez pu en prendre connaissance.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Si vous avez la moindre question concernant une prestation, un matériau ou une option proposée, je suis à votre entière disposition pour vous apporter toutes les explications nécessaires.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Si vous avez la moindre question sur une prestation, un matériau ou une option proposée, je suis entièrement disponible pour vous apporter toutes les explications nécessaires.
     </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
-      Chez Assist Renov, notre rôle est également de vous accompagner dans l'analyse des devis afin que vous puissiez prendre votre décision en toute confiance. N'hésitez pas à me contacter, je serai ravi d'échanger avec vous.
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">
+      Mon rôle est aussi de vous accompagner dans la lecture et l'analyse de ces devis, pour que vous puissiez décider en toute confiance. N'hésitez pas à me contacter directement — je serai ravi d'échanger avec vous.
     </p>
+
     ${ctaBtn}
     ${signature}`;
 
   if (weekNum === 2) return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Relance — vos devis</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour,</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">J'espère que vous avez eu le temps de prendre connaissance des devis concernant votre projet.</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Si vous le souhaitez, nous pouvons convenir d'un échange téléphonique ou d'un rendez-vous afin de répondre à vos interrogations et de vous accompagner dans votre réflexion.
+    <p style="margin:0 0 4px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1a6b3c">Assist Renov</p>
+    <h2 style="margin:0 0 28px;font-size:1.5rem;font-weight:800;color:#1a2733;letter-spacing:-.3px;line-height:1.2">Votre projet avance,<br>${salutation}.</h2>
+
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      J'espère que vous avez eu le temps de parcourir les devis concernant votre projet. Je souhaitais prendre de vos nouvelles et savoir si certains points méritaient d'être éclaircis.
     </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
-      Notre objectif est que vous puissiez avancer sereinement, avec toutes les informations nécessaires pour faire le meilleur choix. Je reste à votre disposition et serai heureux d'échanger avec vous.
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">
+      Si vous le souhaitez, nous pouvons convenir d'un échange téléphonique ou d'une rencontre pour avancer ensemble sur votre réflexion. Mon objectif est que vous puissiez prendre la meilleure décision, sereinement et en toute connaissance de cause.
     </p>
+
     ${ctaBtn}
     ${signature}`;
 
   // weekNum === 3
   return `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Relance — vos devis</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour,</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Je reviens vers vous concernant votre projet de rénovation.</p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Je souhaitais savoir où vous en êtes dans votre réflexion et si vous souhaitez que nous poursuivions ensemble les prochaines étapes.
+    <p style="margin:0 0 4px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1a6b3c">Assist Renov</p>
+    <h2 style="margin:0 0 28px;font-size:1.5rem;font-weight:800;color:#1a2733;letter-spacing:-.3px;line-height:1.2">Je reste à vos côtés,<br>${salutation}.</h2>
+
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Je me permets de revenir une dernière fois vers vous concernant votre projet de rénovation. Je souhaitais simplement savoir où vous en êtes dans votre réflexion et si vous souhaitez que nous poursuivions ensemble.
     </p>
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Les devis que nous vous avons transmis restent valables pendant une durée limitée. Si votre projet est toujours d'actualité, je vous conseille de ne pas trop tarder afin de préserver les conditions proposées et les disponibilités des artisans.
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.7">
+      Les propositions que nous vous avons transmises restent valables pour une durée limitée. Si votre projet est toujours d'actualité, je vous invite à ne pas trop tarder afin de préserver les conditions et les disponibilités des artisans.
     </p>
-    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">
-      Je reste naturellement à votre disposition pour répondre à vos questions et vous accompagner jusqu'au démarrage de vos travaux.<br><br>
+    <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.7">
+      Quoi qu'il en soit, je reste naturellement disponible pour répondre à vos questions et vous accompagner jusqu'à la réalisation de vos travaux.<br><br>
       Au plaisir de vous lire ou de vous entendre prochainement.
     </p>
+
     ${ctaBtn}
     ${signature}`;
 }
