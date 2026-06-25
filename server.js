@@ -2615,7 +2615,7 @@ function formatDateTimeFR(date, time) {
 }
 
 function buildRdvReminderBody(appt, client, appUrl) {
-  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
+  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
@@ -2675,7 +2675,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
 }
 
 function buildRdvFollowupBody(appt, client) {
-  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
+  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour notre échange !</h2>
@@ -2723,7 +2723,7 @@ async function sendAppointmentConfirmation(appt, client) {
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
+  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
@@ -3026,7 +3026,7 @@ function buildVisioEmailBody(appt, client) {
   const firstName = (client.civility || 'M.') + ' ' + esc(client.name || '');
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
   return `
-<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour <strong>${firstName}</strong>,</p>
+<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour ${firstName},</p>
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50;line-height:1.6">
   Nous avons le plaisir de vous confirmer votre rendez-vous avec notre équipe et vous adressons dès maintenant
   votre lien de visioconférence afin que vous puissiez le rejoindre facilement le <strong>${dateFR}</strong>.
@@ -3222,14 +3222,13 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
 // ── Email de remerciement manuel ──────────────────────────────────
 
 function buildFollowupEmailBody(appt, client) {
-  const civility = client.civility || 'M.';
-  const name = esc(client.name || '');
+  const civility = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Merci pour votre accueil</h2>
     <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Bonjour ${civility} ${name},<br><br>
+      Bonjour ${civility},<br><br>
       Nous vous remercions chaleureusement de nous avoir accueillis lors de notre rendez-vous du <strong>${dateFR}</strong>.<br>
       Nous revenons vers vous très prochainement.
     </p>
@@ -3315,7 +3314,7 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 // ── Emails Devis ──────────────────────────────────────────────────
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
-  const firstName = (client.civility || 'M.') + ' ' + esc(client.name);
+  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
   const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
 
   const ctaBtns = dossierUrl ? `
