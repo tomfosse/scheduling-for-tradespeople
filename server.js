@@ -1939,7 +1939,8 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
     const dossierUrl = `${appUrl}/mes-devis/${cl.id}`;
     const isReminder = type === 'quote-reminder';
-    const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum: isReminder ? 1 : 0, dossierUrl });
+    const weekNum = isReminder ? (parseInt(req.query.week) || 1) : 0;
+    const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum, dossierUrl });
     const { html: qHtml, attachments: qAtt } = buildEmailBase({
       title: isReminder ? `Relance devis — ${sampleQuote.title}` : `Votre devis — ${sampleQuote.title}`,
       preheader: isReminder ? "Avez-vous eu l'occasion de consulter notre devis ?" : 'Votre devis Assist Renov est disponible.',
@@ -2102,10 +2103,20 @@ ${ADMIN_NAV}
     <h3>Envoi devis client</h3>
     <p>Email envoyé au client lors de la création d'un devis avec lien vers son dossier</p>
   </a>
-  <a class="card" href="/api/email-preview/quote-reminder" target="_blank">
+  <a class="card" href="/api/email-preview/quote-reminder?week=1" target="_blank">
     <span class="tag orange">Relance</span>
-    <h3>Relance devis (S+1 à S+4)</h3>
-    <p>Email de relance hebdomadaire envoyé si le devis n'a pas été signé (S+1, S+2, S+3)</p>
+    <h3>Relance devis N°1 (S+1)</h3>
+    <p>Envoyée 7 jours après l'envoi si le devis n'est pas signé</p>
+  </a>
+  <a class="card" href="/api/email-preview/quote-reminder?week=2" target="_blank">
+    <span class="tag orange">Relance</span>
+    <h3>Relance devis N°2 (S+2)</h3>
+    <p>Envoyée 14 jours après l'envoi si le devis n'est pas signé</p>
+  </a>
+  <a class="card" href="/api/email-preview/quote-reminder?week=3" target="_blank">
+    <span class="tag orange">Relance</span>
+    <h3>Relance devis N°3 (S+3)</h3>
+    <p>Envoyée 21 jours après l'envoi si le devis n'est pas signé</p>
   </a>
   <a class="card" href="/api/email-preview/rdv-reminder" target="_blank">
     <span class="tag orange">RDV</span>
