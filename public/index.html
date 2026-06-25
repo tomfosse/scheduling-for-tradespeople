@@ -572,12 +572,16 @@
     let rows = '';
     if (cl.phones && cl.phones.length) {
       cl.phones.forEach((p, i) => {
-        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td><a href="tel:${esc(p)}">${esc(p)}</a></td></tr>`;
+        const num  = typeof p === 'object' ? p.value : p;
+        const name = typeof p === 'object' && p.label ? p.label : '';
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Téléphone':''}</td><td>${name ? `<span style="font-size:.82rem;color:var(--muted)">${esc(name)}</span><br>` : ''}<a href="tel:${esc(num)}">${esc(num)}</a></td></tr>`;
       });
     }
     if (cl.emails && cl.emails.length) {
       cl.emails.forEach((em, i) => {
-        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Email':''}</td><td><a href="mailto:${esc(em)}">${esc(em)}</a></td></tr>`;
+        const addr  = typeof em === 'object' ? em.value : em;
+        const name  = typeof em === 'object' && em.label ? em.label : '';
+        rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">${i===0?'Email':''}</td><td>${name ? `<span style="font-size:.82rem;color:var(--muted)">${esc(name)}</span><br>` : ''}<a href="mailto:${esc(addr)}">${esc(addr)}</a></td></tr>`;
       });
     }
     if (cl.address) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Adresse</td><td>${esc(cl.address)}</td></tr>`;
