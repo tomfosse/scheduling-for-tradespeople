@@ -1891,7 +1891,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum: isReminder ? 1 : 0, dossierUrl });
     const { html: qHtml, attachments: qAtt } = buildEmailBase({
       title: isReminder ? `Relance devis — ${sampleQuote.title}` : `Votre devis — ${sampleQuote.title}`,
-      preheader: isReminder ? "Avez-vous eu l'occasion de consulter notre devis ?" : 'Votre devis personnalisé Assist Renov est disponible.',
+      preheader: isReminder ? "Avez-vous eu l'occasion de consulter notre devis ?" : 'Votre devis Assist Renov est disponible.',
       accentColor: isReminder ? '#c77c0a' : '#1a6b3c',
       bodyHtml: body,
     });
@@ -2668,7 +2668,7 @@ function buildRdvFollowupBody(appt, client) {
           <td>
             <div style="font-size:.85rem;font-weight:700;color:#1a6b3c;margin-bottom:6px">Devis en cours d'élaboration</div>
             <div style="font-size:.92rem;color:#344;line-height:1.6">
-              Notre équipe travaille activement sur votre devis personnalisé. Nous mettons tout en œuvre pour vous proposer une offre au plus juste, adaptée à vos besoins et votre budget.
+              Notre équipe travaille activement sur votre devis. Nous mettons tout en œuvre pour vous proposer une offre au plus juste, adaptée à vos besoins et votre budget.
             </div>
           </td>
         </tr></table>
@@ -2968,11 +2968,11 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   if (!isReminder) {
     return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis est disponible</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — proposition personnalisée</p>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — votre devis</p>
 
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
       Bonjour ${firstName},<br>
-      Nous avons le plaisir de vous transmettre votre devis personnalisé.
+      Nous avons le plaisir de vous transmettre votre devis.
     </p>
 
     <!-- Devis card -->
@@ -3058,7 +3058,7 @@ async function sendQuoteNotification(quote, client) {
   const body = buildQuoteEmailBody(quote, client, { dossierUrl });
   const { html, attachments } = buildEmailBase({
     title: `Votre devis — ${quote.title}`,
-    preheader: `Votre devis personnalisé Assist Renov est disponible.`,
+    preheader: `Votre devis Assist Renov est disponible.`,
     accentColor: '#1a6b3c',
     bodyHtml: body,
   });
