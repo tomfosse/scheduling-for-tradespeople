@@ -2883,32 +2883,20 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   const firstName = esc(client.name).split(' ')[0];
   const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
 
-  const quoteFiles = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
-  if (!quoteFiles.length && quote.file_url) quoteFiles.push({ url: quote.file_url, name: 'Télécharger ce devis' });
-  const pdfBtns = quoteFiles.map((f, i) => `<td style="padding-right:10px">
-    <table cellpadding="0" cellspacing="0" role="presentation">
-      <tr><td style="background:#1a6b3c;border-radius:8px">
-        <a href="${esc(f.url)}" style="display:inline-block;padding:13px 24px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
-          📄 ${quoteFiles.length > 1 ? `Document ${i+1}` : 'Télécharger ce devis'}
-        </a>
-      </td></tr>
-    </table>
-  </td>`).join('');
-  const ctaBtns = `
+  const ctaBtns = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0">
       <tr>
-        ${pdfBtns}
-        ${dossierUrl ? `<td>
+        <td>
           <table cellpadding="0" cellspacing="0" role="presentation">
-            <tr><td style="background:#f0f4f8;border:1.5px solid #c8d5e4;border-radius:8px">
-              <a href="${esc(dossierUrl)}" style="display:inline-block;padding:13px 24px;color:#1a2733;font-size:.95rem;font-weight:700;text-decoration:none">
-                📁 Consulter tous mes devis
+            <tr><td style="background:#1a6b3c;border-radius:8px">
+              <a href="${esc(dossierUrl)}" style="display:inline-block;padding:13px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none">
+                📁 Consulter mes devis
               </a>
             </td></tr>
           </table>
-        </td>` : ''}
+        </td>
       </tr>
-    </table>`;
+    </table>` : '';
   const ctaBtn = ctaBtns;
 
   if (!isReminder) {
@@ -3092,73 +3080,225 @@ app.get('/mes-devis/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).send('Dossier introuvable.');
   const appName = 'Assist Renov';
+  const clientId = req.params.clientId;
   res.send(`<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Mes devis — ${appName}</title>
+  <title>Mon dossier devis — ${appName}</title>
   <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f4f8;color:#1a2733;min-height:100vh}
-    header{background:#1a2733;color:#fff;padding:20px 24px;display:flex;align-items:center;gap:12px}
-    header h1{font-size:1.2rem;font-weight:700}
-    header p{font-size:.85rem;color:rgba(255,255,255,.6);margin-top:2px}
-    .container{max-width:680px;margin:32px auto;padding:0 16px}
-    .card{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.07);margin-bottom:16px;overflow:hidden}
-    .card-header{padding:16px 20px;border-bottom:1px solid #eef1f5;display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .card-body{padding:16px 20px}
-    .badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:600}
-    .badge-envoye{background:#fff3cd;color:#856404}
-    .badge-signe{background:#d1f0e0;color:#1a7a45}
-    .amount{font-size:1.3rem;font-weight:800;color:#1a6b3c;margin-top:4px}
-    .desc{font-size:.9rem;color:#556;margin-top:8px;line-height:1.5}
-    .btn{display:inline-block;padding:11px 24px;border-radius:8px;background:#1a6b3c;color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;margin-top:12px}
-    .date{font-size:.8rem;color:#8899aa;margin-top:6px}
-    .empty{text-align:center;padding:40px;color:#8899aa}
-    footer{text-align:center;padding:24px;font-size:.82rem;color:#8899aa}
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --green: #1a6b3c; --green-dark: #145530; --green-light: #e8f5ee;
+      --amber: #b45309; --amber-bg: #fffbeb; --amber-border: #fde68a;
+      --text: #111827; --muted: #6b7280; --border: #e5e7eb; --bg: #f9fafb;
+    }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Hero header ── */
+    .hero {
+      background: linear-gradient(135deg, #0f3d24 0%, #1a6b3c 60%, #2d9d5c 100%);
+      padding: 48px 24px 80px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+    .hero-logo {
+      width: 64px; height: 64px; border-radius: 16px;
+      background: rgba(255,255,255,.15); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; margin: 0 auto 20px; border: 1.5px solid rgba(255,255,255,.2);
+    }
+    .hero h1 { color: #fff; font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; }
+    .hero p  { color: rgba(255,255,255,.75); margin-top: 6px; font-size: 1rem; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25);
+      color: rgba(255,255,255,.9); border-radius: 20px;
+      padding: 4px 14px; font-size: .82rem; margin-top: 14px;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 700px; margin: -40px auto 48px; padding: 0 16px; position: relative; }
+
+    /* ── Summary card ── */
+    .summary {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.08), 0 1px 4px rgba(0,0,0,.04);
+      padding: 24px 28px; margin-bottom: 20px;
+      display: flex; gap: 24px; flex-wrap: wrap; align-items: center;
+    }
+    .summary-stat { flex: 1; min-width: 100px; }
+    .summary-stat .val { font-size: 1.7rem; font-weight: 800; color: var(--green); line-height: 1; }
+    .summary-stat .lbl { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+    .summary-divider { width: 1px; background: var(--border); align-self: stretch; }
+
+    /* ── Devis cards ── */
+    .devis-card {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.04);
+      margin-bottom: 14px; overflow: hidden;
+      border: 1.5px solid var(--border);
+      transition: box-shadow .2s, border-color .2s;
+    }
+    .devis-card:hover { box-shadow: 0 6px 24px rgba(0,0,0,.1); border-color: #d1d5db; }
+    .devis-card.signed { border-color: #86efac; }
+
+    .devis-top {
+      padding: 20px 24px 16px;
+      display: flex; gap: 16px; align-items: flex-start; justify-content: space-between;
+    }
+    .devis-title { font-size: 1.05rem; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .devis-amount { font-size: 1.5rem; font-weight: 800; color: var(--green); margin-top: 6px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px; border-radius: 20px; font-size: .78rem; font-weight: 600;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge-pending { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-signed  { background: var(--green-light); color: var(--green-dark); border: 1px solid #86efac; }
+    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .devis-body { padding: 0 24px 20px; }
+    .devis-desc { font-size: .9rem; color: #374151; line-height: 1.6; margin-bottom: 14px; }
+    .devis-meta { font-size: .78rem; color: var(--muted); margin-bottom: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .devis-meta span { display: flex; align-items: center; gap: 4px; }
+
+    .devis-separator { height: 1px; background: var(--border); margin: 0 24px 18px; }
+
+    /* ── PDF buttons ── */
+    .pdf-list { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pdf-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: 10px;
+      background: var(--green); color: #fff;
+      font-weight: 600; font-size: .9rem; text-decoration: none;
+      transition: background .15s, transform .1s;
+    }
+    .pdf-btn:hover { background: var(--green-dark); transform: translateY(-1px); }
+    .pdf-btn svg { flex-shrink: 0; }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; padding: 60px 24px; color: var(--muted); }
+    .empty svg { margin: 0 auto 16px; display: block; opacity: .4; }
+
+    /* ── Footer ── */
+    footer { text-align: center; padding: 32px 16px 48px; font-size: .82rem; color: var(--muted); }
+    footer a { color: var(--green); text-decoration: none; }
+
+    @media (max-width: 480px) {
+      .hero { padding: 36px 16px 72px; }
+      .hero h1 { font-size: 1.3rem; }
+      .summary { padding: 18px; gap: 16px; }
+      .devis-top { flex-direction: column; gap: 10px; }
+      .devis-top .badge { align-self: flex-start; }
+    }
   </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>📄 Mes devis — ${appName}</h1>
-    <p>Bonjour ${client.name}, voici tous vos devis</p>
-  </div>
-</header>
-<div class="container" id="app"><p style="text-align:center;padding:40px;color:#8899aa">Chargement…</p></div>
-<footer>© ${appName} — Pour toute question, contactez-nous directement.</footer>
+
+<div class="hero">
+  <div class="hero-logo">🏗️</div>
+  <h1>${appName}</h1>
+  <p>Votre espace devis personnalisé</p>
+  <div class="hero-badge">👤 ${client.name}</div>
+</div>
+
+<div class="container" id="app">
+  <p style="text-align:center;padding:48px;color:var(--muted)">Chargement…</p>
+</div>
+
+<footer>© ${appName} &nbsp;·&nbsp; Pour toute question, <a href="mailto:devis@assist-renov.com">contactez-nous</a>.</footer>
+
 <script>
-fetch('/api/public/quotes/${req.params.clientId}')
-  .then(r=>r.json())
-  .then(({quotes})=>{
+function fmtDate(s) {
+  if (!s) return '';
+  const [y,m,d] = s.split('-');
+  return d + '/' + m + '/' + y;
+}
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+const pdfIcon = \`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/><polyline points="9 9 10 9"/></svg>\`;
+
+fetch('/api/public/quotes/${clientId}')
+  .then(r => r.json())
+  .then(({ quotes }) => {
     const app = document.getElementById('app');
-    if(!quotes.length){
-      app.innerHTML='<div class="empty">Aucun devis pour le moment.</div>';
+    if (!quotes.length) {
+      app.innerHTML = \`<div class="empty">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <p style="font-size:1.1rem;font-weight:600;color:#374151">Aucun devis pour le moment</p>
+        <p style="margin-top:6px;font-size:.9rem">Votre conseiller vous enverra vos devis ici.</p>
+      </div>\`;
       return;
     }
-    app.innerHTML = quotes.map(q=>{
+
+    const total = quotes.reduce((s,q) => s + (Number(q.amount)||0), 0);
+    const signed = quotes.filter(q => q.status === 'devis_signe').length;
+    const fmtTotal = total.toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
+
+    const summary = \`<div class="summary">
+      <div class="summary-stat">
+        <div class="val">\${quotes.length}</div>
+        <div class="lbl">Devis reçu\${quotes.length>1?'s':''}</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="val">\${signed}</div>
+        <div class="lbl">Signé\${signed>1?'s':''}</div>
+      </div>
+      \${total > 0 ? \`<div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="val" style="font-size:1.2rem">\${fmtTotal}</div>
+        <div class="lbl">Total</div>
+      </div>\` : ''}
+    </div>\`;
+
+    const cards = quotes.map(q => {
       const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
-      const statusLabel = q.status==='devis_signe' ? 'Signé ✓' : 'En attente de signature';
-      const statusCls   = q.status==='devis_signe' ? 'signe' : 'envoye';
-      return \`<div class="card">
-        <div class="card-header">
-          <div>
-            <strong>\${q.title}</strong>
-            \${amount ? \`<div class="amount">\${amount}</div>\` : ''}
+      const isSigned = q.status === 'devis_signe';
+      const badge = isSigned
+        ? \`<span class="badge badge-signed"><span class="badge-dot"></span>Signé</span>\`
+        : \`<span class="badge badge-pending"><span class="badge-dot"></span>En attente de signature</span>\`;
+      const fileList = (q.files&&q.files.length) ? q.files : (q.file_url ? [{url:q.file_url,name:'Télécharger le PDF'}] : []);
+      const pdfBtns = fileList.length ? \`
+        <div class="devis-separator"></div>
+        <div class="devis-body" style="padding-top:0">
+          <div class="pdf-list">
+            \${fileList.map((f,i) => \`<a class="pdf-btn" href="\${esc(f.url)}" target="_blank">\${pdfIcon} \${fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF'}</a>\`).join('')}
           </div>
-          <span class="badge badge-\${statusCls}">\${statusLabel}</span>
+        </div>\` : '';
+
+      return \`<div class="devis-card\${isSigned?' signed':''}">
+        <div class="devis-top">
+          <div>
+            <div class="devis-title">\${esc(q.title)}</div>
+            \${amount ? \`<div class="devis-amount">\${amount}</div>\` : ''}
+          </div>
+          \${badge}
         </div>
-        <div class="card-body">
-          \${q.description ? \`<div class="desc">\${q.description}</div>\` : ''}
-          \${q.sent_at ? \`<div class="date">Envoyé le \${q.sent_at}</div>\` : ''}
-          \${q.signed_at ? \`<div class="date" style="color:#1a7a45">Signé le \${q.signed_at}</div>\` : ''}
-          \${(()=>{ const fs=(q.files&&q.files.length)?q.files:(q.file_url?[{url:q.file_url,name:'Télécharger le PDF'}]:[]); return fs.map((f,i)=>\`<a class="btn" href="\${f.url}" target="_blank">📄 \${fs.length>1?'Document '+(i+1):'Télécharger le PDF'}</a>\`).join(''); })()}
+        <div class="devis-body">
+          \${q.description ? \`<div class="devis-desc">\${esc(q.description)}</div>\` : ''}
+          <div class="devis-meta">
+            \${q.sent_at ? \`<span>📤 Envoyé le \${fmtDate(q.sent_at)}</span>\` : ''}
+            \${q.signed_at ? \`<span style="color:#1a6b3c">✅ Signé le \${fmtDate(q.signed_at)}</span>\` : ''}
+          </div>
         </div>
+        \${pdfBtns}
       </div>\`;
     }).join('');
+
+    app.innerHTML = summary + cards;
   })
-  .catch(()=>{document.getElementById('app').innerHTML='<div class="empty">Erreur lors du chargement.</div>';});
+  .catch(() => { document.getElementById('app').innerHTML = '<div class="empty"><p>Erreur lors du chargement.</p></div>'; });
 </script>
 </body>
 </html>`);
