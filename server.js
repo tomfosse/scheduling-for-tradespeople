@@ -2904,6 +2904,56 @@ app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Upload PDF devis ──────────────────────────────────────────────
+
+const DEVIS_PDF_DIR = path.join(__dirname, 'uploads', 'devis');
+if (!fs.existsSync(DEVIS_PDF_DIR)) fs.mkdirSync(DEVIS_PDF_DIR, { recursive: true });
+
+app.post('/api/quotes/pdf', requireAuth, requireModifier,
+  express.raw({ type: 'application/pdf', limit: '30mb' }),
+  (req, res) => {
+    if (!req.body || !req.body.length) return res.status(400).json({ error: 'Aucun fichier reçu.' });
+    const filename = `devis-${uid()}.pdf`;
+    const localPath = path.join(DEVIS_PDF_DIR, filename);
+    try {
+      fs.writeFileSync(localPath, req.body);
+    } catch(e) {
+      return res.status(500).json({ error: 'Erreur lors de la sauvegarde du fichier.' });
+    }
+
+    // Sync NAS (async, ne bloque pas la réponse)
+    const nasHost   = process.env.NAS_HOST     || '80.13.167.101';
+    const nasUser   = process.env.NAS_USER     || 'tomfosse';
+    const nasPath   = process.env.NAS_DEVIS_PATH || `${process.env.NAS_PATH || '/volume1/BACKUP-PLANNING'}/devis`;
+    const sshKey    = process.env.NAS_SSH_KEY  || `${process.env.HOME}/.ssh/nas_backup`;
+    setImmediate(() => {
+      try {
+        execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p ${nasPath}`], { timeout: 15000 });
+        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localPath, `${nasUser}@${nasHost}:${nasPath}/`], { timeout: 30000 });
+        writeLog('DEVIS-PDF', `PDF ${filename} copié sur NAS`);
+      } catch(e) {
+        writeLog('DEVIS-PDF-ERREUR', `SCP NAS échoué pour ${filename} : ${e.message}`);
+      }
+    });
+
+    const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+    const url = `${appUrl}/devis-pdf/${filename}`;
+    writeLog('DEVIS-PDF', `PDF ${filename} uploadé par ${req.session.username}`);
+    res.json({ url, filename });
+  }
+);
+
+// Servir les PDFs devis (lien public pour le client)
+app.get('/devis-pdf/:filename', (req, res) => {
+  const filename = path.basename(req.params.filename); // sécurité : pas de path traversal
+  if (!/^devis-[a-f0-9]+\.pdf$/.test(filename)) return res.status(400).send('Nom de fichier invalide.');
+  const filePath = path.join(DEVIS_PDF_DIR, filename);
+  if (!fs.existsSync(filePath)) return res.status(404).send('Fichier introuvable.');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+  res.sendFile(filePath);
+});
+
 // Route page interactions
 app.get('/interactions', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'interactions.html'));
