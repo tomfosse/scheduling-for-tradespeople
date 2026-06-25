@@ -3548,86 +3548,70 @@ app.get('/mes-devis/:clientId', (req, res) => {
 <script>
 function fmtDate(s) {
   if (!s) return '';
-  const [y,m,d] = s.split('-');
-  return d + '/' + m + '/' + y;
+  var parts = s.split('-');
+  return parts[2] + '/' + parts[1] + '/' + parts[0];
 }
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-const pdfIcon = \`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/><polyline points="9 9 10 9"/></svg>\`;
-
+function trackedUrl(fileUrl, quoteId) {
+  var mm = String(fileUrl||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
+  return mm ? '/devis-pdf-track/' + quoteId + '/' + mm[1] : (fileUrl||'');
+}
+function buildCard(q) {
+  var amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
+  var isSigned = q.status === 'devis_signe';
+  var badge = isSigned
+    ? '<span class="badge badge-signed"><span class="badge-dot"></span>Signé</span>'
+    : '<span class="badge badge-pending"><span class="badge-dot"></span>En attente de signature</span>';
+  var fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{url:q.file_url}] : []);
+  var pdfHtml = '';
+  if (fileList.length) {
+    var links = '';
+    for (var i = 0; i < fileList.length; i++) {
+      var label = fileList.length > 1 ? 'Document ' + (i+1) : 'Télécharger le PDF';
+      links += '<a class="pdf-btn" href="' + esc(trackedUrl(fileList[i].url, q.id)) + '" target="_blank">' + label + '</a>';
+    }
+    pdfHtml = '<div class="devis-separator"></div><div class="devis-body" style="padding-top:0"><div class="pdf-list">' + links + '</div></div>';
+  }
+  var meta = '';
+  if (q.sent_at)   meta += '<span>Envoyé le ' + fmtDate(q.sent_at) + '</span>';
+  if (q.signed_at) meta += '<span style="color:#1a6b3c">Signé le ' + fmtDate(q.signed_at) + '</span>';
+  return '<div class="devis-card' + (isSigned ? ' signed' : '') + '">'
+    + '<div class="devis-top"><div>'
+    + '<div class="devis-title">' + esc(q.title) + '</div>'
+    + (amount ? '<div class="devis-amount">' + amount + '</div>' : '')
+    + '</div>' + badge + '</div>'
+    + '<div class="devis-body">'
+    + (q.description ? '<div class="devis-desc">' + esc(q.description) + '</div>' : '')
+    + '<div class="devis-meta">' + meta + '</div>'
+    + '</div>'
+    + pdfHtml
+    + '</div>';
+}
 fetch('/api/public/quotes/${clientId}')
-  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-  .then(({ quotes }) => {
-    const app = document.getElementById('app');
-    if (!quotes.length) {
-      app.innerHTML = \`<div class="empty">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <p style="font-size:1.1rem;font-weight:600;color:#374151">Aucun devis pour le moment</p>
-        <p style="margin-top:6px;font-size:.9rem">Votre conseiller vous enverra vos devis ici.</p>
-      </div>\`;
+  .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(function(data) {
+    var quotes = data.quotes;
+    var app = document.getElementById('app');
+    if (!quotes || !quotes.length) {
+      app.innerHTML = '<div class="empty"><p style="font-size:1.1rem;font-weight:600;color:#374151">Aucun devis pour le moment</p><p style="margin-top:6px;font-size:.9rem">Votre conseiller vous enverra vos devis ici.</p></div>';
       return;
     }
-
-    const total = quotes.reduce((s,q) => s + (Number(q.amount)||0), 0);
-    const signed = quotes.filter(q => q.status === 'devis_signe').length;
-    const fmtTotal = total.toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
-
-    const summary = \`<div class="summary">
-      <div class="summary-stat">
-        <div class="val">\${quotes.length}</div>
-        <div class="lbl">Devis reçu\${quotes.length>1?'s':''}</div>
-      </div>
-      <div class="summary-divider"></div>
-      <div class="summary-stat">
-        <div class="val">\${signed}</div>
-        <div class="lbl">Signé\${signed>1?'s':''}</div>
-      </div>
-      \${total > 0 ? \`<div class="summary-divider"></div>
-      <div class="summary-stat">
-        <div class="val" style="font-size:1.2rem">\${fmtTotal}</div>
-        <div class="lbl">Total</div>
-      </div>\` : ''}
-    </div>\`;
-
-    const cards = quotes.map(q => {
-      const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : null;
-      const isSigned = q.status === 'devis_signe';
-      const badge = isSigned
-        ? \`<span class="badge badge-signed"><span class="badge-dot"></span>Signé</span>\`
-        : \`<span class="badge badge-pending"><span class="badge-dot"></span>En attente de signature</span>\`;
-      const fileList = (q.files&&q.files.length) ? q.files : (q.file_url ? [{url:q.file_url,name:'Télécharger le PDF'}] : []);
-      const trackedUrls = fileList.map(function(f) { var mm = String(f.url||'').match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/); return mm ? '/devis-pdf-track/' + q.id + '/' + mm[1] : (f.url||''); });
-      const pdfBtns = fileList.length ? \`
-        <div class="devis-separator"></div>
-        <div class="devis-body" style="padding-top:0">
-          <div class="pdf-list">
-            \${fileList.map(function(f,i){ return '<a class="pdf-btn" href="' + esc(trackedUrls[i]) + '" target="_blank">' + pdfIcon + ' ' + (fileList.length>1 ? 'Document '+(i+1) : 'Télécharger le PDF') + '</a>'; }).join('')}
-          </div>
-        </div>\` : '';
-
-      return \`<div class="devis-card\${isSigned?' signed':''}">
-        <div class="devis-top">
-          <div>
-            <div class="devis-title">\${esc(q.title)}</div>
-            \${amount ? \`<div class="devis-amount">\${amount}</div>\` : ''}
-          </div>
-          \${badge}
-        </div>
-        <div class="devis-body">
-          \${q.description ? \`<div class="devis-desc">\${esc(q.description)}</div>\` : ''}
-          <div class="devis-meta">
-            \${q.sent_at ? \`<span>📤 Envoyé le \${fmtDate(q.sent_at)}</span>\` : ''}
-            \${q.signed_at ? \`<span style="color:#1a6b3c">✅ Signé le \${fmtDate(q.signed_at)}</span>\` : ''}
-          </div>
-        </div>
-        \${pdfBtns}
-      </div>\`;
-    }).join('');
-
+    var total = 0, signed = 0;
+    for (var i = 0; i < quotes.length; i++) { total += Number(quotes[i].amount)||0; if (quotes[i].status === 'devis_signe') signed++; }
+    var fmtTotal = total.toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
+    var summary = '<div class="summary">'
+      + '<div class="summary-stat"><div class="val">' + quotes.length + '</div><div class="lbl">Devis reçu' + (quotes.length>1?'s':'') + '</div></div>'
+      + '<div class="summary-divider"></div>'
+      + '<div class="summary-stat"><div class="val">' + signed + '</div><div class="lbl">Signé' + (signed>1?'s':'') + '</div></div>'
+      + (total > 0 ? '<div class="summary-divider"></div><div class="summary-stat"><div class="val" style="font-size:1.2rem">' + fmtTotal + '</div><div class="lbl">Total</div></div>' : '')
+      + '</div>';
+    var cards = '';
+    for (var j = 0; j < quotes.length; j++) { cards += buildCard(quotes[j]); }
     app.innerHTML = summary + cards;
   })
-  .catch(() => { document.getElementById('app').innerHTML = '<div class="empty"><p>Erreur lors du chargement.</p></div>'; });
+  .catch(function() { document.getElementById('app').innerHTML = '<div class="empty"><p>Erreur lors du chargement.</p></div>'; });
 </script>
 </body>
 </html>`);
