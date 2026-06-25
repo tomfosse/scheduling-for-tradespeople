@@ -4209,8 +4209,9 @@ app.get('/signer/:token', (req, res) => {
 
   const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
   const fileList = files.length ? files : (quote.file_url ? [{ url: quote.file_url, label: 'Devis PDF' }] : []);
-  const pdfLinks = fileList.map(f => `<a href="${esc(f.url||'')}" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#f8fafc;border:1.5px solid #e2e8f0;color:#1e293b;text-decoration:none;font-weight:600;font-size:.9rem;margin-bottom:8px">📄 ${esc(f.label||'Télécharger le PDF')}</a>`).join('<br>');
+  const previewPdfUrl = (fileList[0] && fileList[0].url) ? fileList[0].url : '';
   const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const hasSigPos = quote.sig_x != null && quote.sig_y != null;
 
   res.send(`<!DOCTYPE html>
 <html lang="fr">
@@ -4221,7 +4222,7 @@ app.get('/signer/:token', (req, res) => {
   <link rel="stylesheet" href="/style.css">
   <style>
     body { background:#f0f2f5; }
-    .sig-card { max-width:560px; margin:40px auto; background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 24px rgba(0,0,0,.08); overflow:hidden; }
+    .sig-card { max-width:780px; margin:40px auto; background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 24px rgba(0,0,0,.08); overflow:hidden; }
     .sig-header { background:linear-gradient(135deg,#1a4a2e,#1a6b3c); color:#fff; padding:28px 32px; }
     .sig-header h1 { font-size:1.2rem; margin:0 0 4px; }
     .sig-header p { margin:0; opacity:.8; font-size:.9rem; }
@@ -4240,6 +4241,12 @@ app.get('/signer/:token', (req, res) => {
     .sig-success { text-align:center; padding:40px 32px; }
     .sig-success .check { font-size:4rem; margin-bottom:16px; }
     .sig-error { color:#dc2626; font-size:.85rem; margin-top:8px; display:none; }
+    .pdf-preview-wrap { position:relative; border:1.5px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#f8fafc; margin-bottom:24px; }
+    .pdf-preview-wrap embed { width:100%; height:520px; display:block; border:none; pointer-events:none; }
+    .sig-stamp-preview { position:absolute; pointer-events:none; background:rgba(240,253,244,.92); border:1.5px solid #1a6b3c; border-radius:5px; padding:7px 10px; font-family:Arial,sans-serif; min-width:200px; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+    .sig-stamp-preview .s-title { font-size:8px; font-weight:700; color:#166534; text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
+    .sig-stamp-preview .s-name { font-size:10px; font-weight:700; color:#14532d; margin-bottom:2px; }
+    .sig-stamp-preview .s-meta { font-size:7px; color:#4b7a5a; line-height:1.5; }
   </style>
 </head>
 <body>
@@ -4250,14 +4257,24 @@ app.get('/signer/:token', (req, res) => {
   </div>
   <div class="sig-body" id="sigBody">
     <div class="sig-section">
-      <label>Documents à signer</label>
-      ${pdfLinks || '<p style="color:#94a3b8">Aucun document attaché.</p>'}
-    </div>
-    <div class="sig-section">
       <label>Votre nom complet *</label>
       <input type="text" id="sigName" class="sig-input" placeholder="Prénom Nom" autocomplete="name" required>
       <div class="sig-error" id="nameError">Veuillez saisir votre nom complet.</div>
     </div>
+
+    ${previewPdfUrl ? `
+    <div class="sig-section">
+      <label>Aperçu du document avec votre signature</label>
+      <div class="pdf-preview-wrap" id="pdfWrap">
+        <embed src="${esc(previewPdfUrl)}" type="application/pdf">
+        ${hasSigPos ? `<div class="sig-stamp-preview" id="stampPreview" style="left:${(quote.sig_x*100).toFixed(1)}%;top:${(quote.sig_y*100).toFixed(1)}%;transform:translate(0,-100%)">
+          <div class="s-title">Signé électroniquement</div>
+          <div class="s-name" id="previewName">___________</div>
+          <div class="s-meta" id="previewMeta">En attente de signature…</div>
+        </div>` : ''}
+      </div>
+    </div>` : ''}
+
     <div class="sig-consent">
       <label>
         <input type="checkbox" id="sigConsent">
@@ -4277,9 +4294,17 @@ app.get('/signer/:token', (req, res) => {
   var consent = document.getElementById('sigConsent');
   var btn = document.getElementById('sigBtn');
   var display = document.getElementById('sigNameDisplay');
+  var previewName = document.getElementById('previewName');
+  var previewMeta = document.getElementById('previewMeta');
 
   nameInp.addEventListener('input', function() {
-    display.textContent = nameInp.value.trim() || '___________';
+    var n = nameInp.value.trim() || '___________';
+    display.textContent = n;
+    if (previewName) previewName.textContent = n.toUpperCase();
+    if (previewMeta) {
+      var now = new Date().toLocaleString('fr-FR');
+      previewMeta.textContent = nameInp.value.trim().length >= 3 ? now + '\\nAssist Renov' : 'En attente de signature…';
+    }
     updateBtn();
   });
   consent.addEventListener('change', updateBtn);
