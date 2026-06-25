@@ -2408,60 +2408,105 @@ const ASSIST_RENOV_CONTACT = {
   website: process.env.ASSIST_WEBSITE || 'www.assist-renov.com',
 };
 
-function buildEmailWrapper(bannerColor, bannerText, bodyHtml) {
+function buildEmailBase({ title, preheader, accentColor = '#1a6b3c', bodyHtml }) {
   const faviconPath = path.join(__dirname, 'public', 'favicon.png');
   const hasFavicon  = fs.existsSync(faviconPath);
   const logoHtml    = hasFavicon
-    ? `<img src="cid:favicon_int" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
+    ? `<img src="cid:favicon_int" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
     : '';
   const attachments = [];
   if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_int' });
 
+  const c = ASSIST_RENOV_CONTACT;
+
   const html = `<!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
-        <tr>
-          <td style="background:#2c3e50;padding:20px 28px">
-            <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
-              <tr>
-                <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-        <tr>
-          <td style="background:${bannerColor};padding:10px 28px">
-            <span style="color:#fff;font-size:.9rem;font-weight:600">${bannerText}</span>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:28px 28px 8px">
-            ${bodyHtml}
-            <div style="margin-top:24px;padding-top:16px;border-top:1px solid #eee;font-size:.85rem;color:#666">
-              <strong style="color:#2c3e50">Assist Renov</strong><br>
-              📞 <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#3498db">${ASSIST_RENOV_CONTACT.phone}</a><br>
-              ✉️ <a href="mailto:${ASSIST_RENOV_CONTACT.email}" style="color:#3498db">${ASSIST_RENOV_CONTACT.email}</a><br>
-              📍 ${ASSIST_RENOV_CONTACT.address}<br>
-              🌐 ${ASSIST_RENOV_CONTACT.website}
-            </div>
-          </td>
-        </tr>
-        <tr>
-          <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-            Ce message est envoyé automatiquement par Assist Renov. Ne pas répondre à cet email.
-          </td>
-        </tr>
-      </table>
-    </td></tr>
-  </table>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>${title}</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased">
+${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${preheader}&nbsp;‌&nbsp;‌&nbsp;‌&nbsp;‌</div>` : ''}
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#f4f6f8;padding:40px 16px">
+  <tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:580px">
+
+      <!-- LOGO BAR -->
+      <tr>
+        <td style="padding-bottom:20px" align="center">
+          <table cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="padding-right:10px;vertical-align:middle">${logoHtml}</td>
+              <td style="vertical-align:middle;font-size:1.3rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Assist Renov</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- CARD -->
+      <tr>
+        <td style="background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08)">
+
+          <!-- ACCENT TOP BORDER -->
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr><td style="background:${accentColor};height:4px;font-size:0;line-height:0">&nbsp;</td></tr>
+          </table>
+
+          <!-- BODY -->
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="padding:36px 40px 32px">
+                ${bodyHtml}
+              </td>
+            </tr>
+          </table>
+
+          <!-- CONTACT FOOTER -->
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="background:#f8f9fb;border-top:1px solid #e8ecf0;padding:20px 40px">
+                <table cellpadding="0" cellspacing="0" role="presentation">
+                  <tr>
+                    <td style="padding-right:16px;vertical-align:top;border-right:3px solid ${accentColor};padding-right:16px">
+                      <div style="font-size:.8rem;font-weight:700;color:${accentColor};letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Assist Renov</div>
+                    </td>
+                    <td style="padding-left:16px;font-size:.82rem;color:#556;line-height:1.7">
+                      <a href="tel:${c.phone}" style="color:#1a6b3c;text-decoration:none;font-weight:600">${c.phone}</a> &nbsp;·&nbsp;
+                      <a href="mailto:${c.email}" style="color:#1a6b3c;text-decoration:none">${c.email}</a><br>
+                      ${c.address}<br>
+                      <a href="https://${c.website}" style="color:#8899aa;text-decoration:none">${c.website}</a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+
+          <!-- LEGAL FOOTER -->
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="padding:12px 40px;font-size:.72rem;color:#b0bec5;border-top:1px solid #e8ecf0;text-align:center">
+                Ce message est envoyé automatiquement — merci de ne pas y répondre directement.
+              </td>
+            </tr>
+          </table>
+
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+</table>
 </body>
 </html>`;
   return { html, attachments };
+}
+
+// Deprecated wrapper kept for compatibility with reminder emails
+function buildEmailWrapper(bannerColor, bannerText, bodyHtml) {
+  return buildEmailBase({ title: bannerText, accentColor: bannerColor, bodyHtml });
 }
 
 function formatDateTimeFR(date, time) {
@@ -2476,40 +2521,79 @@ async function sendAppointmentConfirmation(appt, client) {
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const body = `
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Nous vous confirmons votre rendez-vous avec Assist Renov.
-    </p>
-    <table width="100%" cellpadding="0" cellspacing="0"
-           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:20px">
-      <tr><td style="padding:16px 20px">
-        <table width="100%" cellpadding="0" cellspacing="6">
-          <tr>
-            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Date et heure</td>
-            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${dateFR}</td>
-          </tr>
-          ${appt.visio_link ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Lien visio</td>
-            <td><a href="${esc(appt.visio_link)}" style="color:#3498db">${esc(appt.visio_link)}</a></td>
-          </tr>` : ''}
-          ${appt.notes ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Notes</td>
-            <td style="color:#2c3e50;font-size:.9rem">${esc(appt.notes)}</td>
-          </tr>` : ''}
-        </table>
-      </td></tr>
-    </table>
-    <p style="margin:0 0 12px;font-size:.95rem;color:#2c3e50">En cas d'empêchement, n'hésitez pas à nous contacter.</p>
-    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+  const firstName = esc(client.name).split(' ')[0];
 
-  const { html, attachments } = buildEmailWrapper('#27ae60', 'Confirmation de rendez-vous', body);
+  const body = `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rendez-vous confirmé</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Nous avons bien enregistré votre rendez-vous.</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br>
+      Nous vous confirmons votre rendez-vous avec l'équipe Assist Renov.
+    </p>
+
+    <!-- Info card -->
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr>
+        <td style="padding:20px 24px">
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="padding-bottom:14px">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Date et heure</div>
+                <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
+              </td>
+            </tr>
+            ${appt.visio_link ? `<tr>
+              <td style="padding-bottom:14px;padding-top:14px;border-top:1px solid #d0e8d8">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Visioconférence</div>
+                <a href="${esc(appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+              </td>
+            </tr>` : ''}
+            ${appt.notes ? `<tr>
+              <td style="padding-top:14px;border-top:1px solid #d0e8d8">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Notes</div>
+                <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
+              </td>
+            </tr>` : ''}
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${appt.visio_link ? `
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr>
+        <td style="background:#1a6b3c;border-radius:8px">
+          <a href="${esc(appt.visio_link)}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
+            Rejoindre la réunion →
+          </a>
+        </td>
+      </tr>
+    </table>` : ''}
+
+    <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
+      Si vous avez des questions ou souhaitez modifier ce rendez-vous,
+      n'hésitez pas à nous contacter directement.
+    </p>
+
+    <p style="margin:0;font-size:.9rem;color:#8899aa">
+      Cordialement,<br>
+      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    </p>`;
+
+  const { html, attachments } = buildEmailBase({
+    title: 'Confirmation de rendez-vous — Assist Renov',
+    preheader: `Votre rendez-vous du ${dateFR} est confirmé.`,
+    accentColor: '#1a6b3c',
+    bodyHtml: body,
+  });
   const fromEmail = process.env.SMTP_USER || '';
   try {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `Confirmation de votre rendez-vous du ${dateFR}`,
+      subject: `✅ Rendez-vous confirmé — ${dateFR}`,
       html, attachments,
     });
     writeLog('EMAIL', `RDV confirmation envoyée à ${client.name} (${emails.join(', ')})`);
@@ -2523,35 +2607,67 @@ async function sendAppointmentReminder24h(appt, client) {
   if (!emails.length) return;
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const body = `
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Nous vous rappelons votre rendez-vous <strong>demain</strong> avec Assist Renov.
-    </p>
-    <table width="100%" cellpadding="0" cellspacing="0"
-           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:20px">
-      <tr><td style="padding:16px 20px">
-        <table width="100%" cellpadding="0" cellspacing="6">
-          <tr>
-            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Date et heure</td>
-            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${dateFR}</td>
-          </tr>
-          ${appt.visio_link ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Lien visio</td>
-            <td><a href="${esc(appt.visio_link)}" style="color:#3498db">${esc(appt.visio_link)}</a></td>
-          </tr>` : ''}
-        </table>
-      </td></tr>
-    </table>
-    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+  const firstName = esc(client.name).split(' ')[0];
 
-  const { html, attachments } = buildEmailWrapper('#e67e22', 'Rappel rendez-vous — demain', body);
+  const body = `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Rappel — demain</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Votre rendez-vous avec Assist Renov est demain.</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br>
+      Nous vous rappelons que votre rendez-vous avec l'équipe Assist Renov a lieu <strong>demain</strong>.
+    </p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#fff8f0;border-radius:10px;border:1.5px solid #f5c98a;margin:0 0 24px">
+      <tr>
+        <td style="padding:20px 24px">
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td ${appt.visio_link ? 'style="padding-bottom:14px"' : ''}>
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#c77c0a;margin-bottom:4px">Date et heure</div>
+                <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
+              </td>
+            </tr>
+            ${appt.visio_link ? `<tr>
+              <td style="padding-top:14px;border-top:1px solid #f0d8a8">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#c77c0a;margin-bottom:4px">Visioconférence</div>
+                <a href="${esc(appt.visio_link)}" style="color:#c77c0a;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+              </td>
+            </tr>` : ''}
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${appt.visio_link ? `
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr>
+        <td style="background:#c77c0a;border-radius:8px">
+          <a href="${esc(appt.visio_link)}" style="display:inline-block;padding:12px 28px;color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
+            Rejoindre la réunion →
+          </a>
+        </td>
+      </tr>
+    </table>` : ''}
+
+    <p style="margin:0;font-size:.9rem;color:#8899aa">
+      Cordialement,<br>
+      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    </p>`;
+
+  const { html, attachments } = buildEmailBase({
+    title: 'Rappel rendez-vous demain — Assist Renov',
+    preheader: `Rappel : votre rendez-vous avec Assist Renov a lieu demain, ${dateFR}.`,
+    accentColor: '#c77c0a',
+    bodyHtml: body,
+  });
   const fromEmail = process.env.SMTP_USER || '';
   try {
     await transport.sendMail({
       from: `"Assist Renov" <${fromEmail}>`,
       to: emails.join(', '),
-      subject: `Rappel : votre rendez-vous demain ${dateFR}`,
+      subject: `⏰ Rappel — votre rendez-vous est demain (${dateFR})`,
       html, attachments,
     });
     db.prepare('UPDATE appointments SET reminder_24h_sent=1 WHERE id=?').run(appt.id);
@@ -2566,19 +2682,52 @@ async function sendAppointmentFollowup72h(appt, client) {
   if (!emails.length) return;
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const body = `
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Suite à notre rendez-vous du <strong>${dateFR}</strong>, nous tenons à vous informer que
-      nous travaillons activement sur votre devis.
-    </p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Vous recevrez une proposition détaillée dans les meilleurs délais. N'hésitez pas à nous contacter
-      si vous avez des questions ou souhaitez des précisions.
-    </p>
-    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+  const firstName = esc(client.name).split(' ')[0];
 
-  const { html, attachments } = buildEmailWrapper('#3498db', 'Suivi de votre rendez-vous', body);
+  const body = `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis est en cours</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Suite à votre rendez-vous du ${dateFR}.</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br>
+      Merci pour notre échange du <strong>${dateFR}</strong>. Nous travaillons activement
+      sur votre devis et vous ferons parvenir une proposition détaillée dans les meilleurs délais.
+    </p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0f6ff;border-radius:10px;border:1.5px solid #b8d0f0;margin:0 0 24px">
+      <tr>
+        <td style="padding:20px 24px">
+          <table cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="font-size:1.6rem;padding-right:16px;vertical-align:top;padding-top:2px">⚙️</td>
+              <td>
+                <div style="font-size:.85rem;font-weight:700;color:#1a4a8a;margin-bottom:4px">En cours de traitement</div>
+                <div style="font-size:.9rem;color:#344;line-height:1.5">
+                  Votre devis est en cours d'élaboration. Vous recevrez une notification dès qu'il sera prêt.
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
+      Si vous avez des questions en attendant, n'hésitez pas à nous contacter directement.
+    </p>
+
+    <p style="margin:0;font-size:.9rem;color:#8899aa">
+      Cordialement,<br>
+      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    </p>`;
+
+  const { html, attachments } = buildEmailBase({
+    title: 'Votre devis est en cours — Assist Renov',
+    preheader: `Suite à notre rendez-vous du ${dateFR}, nous travaillons sur votre devis.`,
+    accentColor: '#1a4a8a',
+    bodyHtml: body,
+  });
   const fromEmail = process.env.SMTP_USER || '';
   try {
     await transport.sendMail({
@@ -2693,6 +2842,102 @@ app.delete('/api/appointments/:id', requireAuth, requireModifier, (req, res) => 
 
 // ── Emails Devis ──────────────────────────────────────────────────
 
+function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0 } = {}) {
+  const firstName = esc(client.name).split(' ')[0];
+  const amountFR = quote.amount ? Number(quote.amount).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : null;
+
+  const ctaBtn = quote.file_url ? `
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0">
+      <tr>
+        <td style="background:#1a6b3c;border-radius:8px">
+          <a href="${esc(quote.file_url)}" style="display:inline-block;padding:14px 32px;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;letter-spacing:.02em">
+            📄 Consulter mon devis
+          </a>
+        </td>
+      </tr>
+    </table>` : '';
+
+  if (!isReminder) {
+    return `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis est disponible</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — proposition personnalisée</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br>
+      Nous avons le plaisir de vous transmettre votre devis personnalisé.
+    </p>
+
+    <!-- Devis card -->
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 8px">
+      <tr>
+        <td style="padding:20px 24px">
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td style="padding-bottom:${quote.description || amountFR ? '16px' : '0'}">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Référence</div>
+                <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${esc(quote.title)}</div>
+              </td>
+            </tr>
+            ${quote.description ? `<tr>
+              <td style="padding-bottom:${amountFR ? '16px' : '0'};padding-top:16px;border-top:1px solid #d0e8d8">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Description</div>
+                <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(quote.description)}</div>
+              </td>
+            </tr>` : ''}
+            ${amountFR ? `<tr>
+              <td style="padding-top:16px;border-top:1px solid #d0e8d8">
+                <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">Montant total TTC</div>
+                <div style="font-size:1.4rem;font-weight:800;color:#1a6b3c">${amountFR}</div>
+              </td>
+            </tr>` : ''}
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${ctaBtn}
+
+    <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
+      Ce devis est valable 30 jours. Pour toute question ou demande de modification,
+      contactez-nous directement — nous sommes à votre écoute.
+    </p>
+    <p style="margin:0;font-size:.9rem;color:#8899aa">
+      Cordialement,<br>
+      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    </p>`;
+  }
+
+  // Relance
+  return `
+    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Avez-vous consulté notre devis ?</h2>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Relance ${weekNum}/4 — ${esc(quote.title)}</p>
+
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Bonjour ${firstName},<br>
+      Nous revenons vers vous concernant le devis <strong>${esc(quote.title)}</strong> que nous vous avons fait parvenir.
+    </p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
+      Avez-vous eu l'occasion de le consulter ? Nous sommes disponibles pour répondre
+      à toutes vos questions ou apporter des ajustements si nécessaire.
+    </p>
+
+    ${amountFR ? `<table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f8f9fb;border-radius:10px;border:1.5px solid #e0e5ec;margin:0 0 8px">
+      <tr><td style="padding:16px 24px">
+        <span style="font-size:.8rem;color:#8899aa">Montant du devis</span><br>
+        <span style="font-size:1.2rem;font-weight:800;color:#1a2733">${amountFR}</span>
+      </td></tr>
+    </table>` : ''}
+
+    ${ctaBtn}
+
+    <p style="margin:0;font-size:.9rem;color:#8899aa">
+      Cordialement,<br>
+      <strong style="color:#1a2733">L'équipe Assist Renov</strong>
+    </p>`;
+}
+
 async function sendQuoteNotification(quote, client) {
   const transport = getMailTransport();
   if (!transport) return;
@@ -2700,59 +2945,20 @@ async function sendQuoteNotification(quote, client) {
   const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
   const fromEmail = process.env.SMTP_USER || '';
 
-  const link = quote.file_url
-    ? `<p style="margin:8px 0 20px"><a href="${esc(quote.file_url)}" style="display:inline-block;background:#3498db;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-weight:600">Consulter le devis</a></p>`
-    : '';
-
-  const body = `
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Nous avons le plaisir de vous faire parvenir votre devis.
-    </p>
-    <table width="100%" cellpadding="0" cellspacing="0"
-           style="background:#f8fafd;border-radius:8px;border:1px solid #dde3ec;margin-bottom:16px">
-      <tr><td style="padding:16px 20px">
-        <table width="100%" cellpadding="0" cellspacing="6">
-          <tr>
-            <td style="color:#7f8c8d;font-size:.85rem;width:130px;padding-bottom:8px">Référence</td>
-            <td style="font-size:1rem;font-weight:700;color:#2c3e50">${esc(quote.title)}</td>
-          </tr>
-          ${quote.description ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;vertical-align:top;padding-bottom:8px">Description</td>
-            <td style="color:#2c3e50;font-size:.9rem">${esc(quote.description)}</td>
-          </tr>` : ''}
-          ${quote.amount ? `<tr>
-            <td style="color:#7f8c8d;font-size:.85rem;padding-bottom:8px">Montant</td>
-            <td style="font-size:1rem;font-weight:700;color:#27ae60">${Number(quote.amount).toLocaleString('fr-FR', { style:'currency', currency:'EUR' })}</td>
-          </tr>` : ''}
-        </table>
-      </td></tr>
-    </table>
-    ${link}
-    <p style="margin:0 0 12px;font-size:.95rem;color:#2c3e50">
-      Pour toute question, n'hésitez pas à nous contacter. Nous restons à votre disposition.
-    </p>
-    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
-
-  const { html, attachments } = buildEmailWrapper('#27ae60', 'Votre devis Assist Renov', body);
-  const subject = `Votre devis — ${quote.title}`;
+  const body = buildQuoteEmailBody(quote, client);
+  const { html, attachments } = buildEmailBase({
+    title: `Votre devis — ${quote.title}`,
+    preheader: `Votre devis personnalisé Assist Renov est disponible.`,
+    accentColor: '#1a6b3c',
+    bodyHtml: body,
+  });
+  const subject = `📄 Votre devis — ${quote.title}`;
 
   try {
     if (clientEmails.length) {
-      await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
-        to: clientEmails.join(', '),
-        bcc: DEVIS_EMAIL,
-        subject,
-        html, attachments,
-      });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL, subject, html, attachments });
     } else {
-      await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
-        to: DEVIS_EMAIL,
-        subject: `[COPIE] ${subject} — ${client.name}`,
-        html, attachments,
-      });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     writeLog('EMAIL', `Devis envoyé à ${client.name} (${clientEmails.join(', ')})`);
   } catch(e) { writeLog('EMAIL-ERREUR', `Devis envoi échoué : ${e.message}`); }
@@ -2765,43 +2971,21 @@ async function sendQuoteReminder(quote, client, weekNum) {
   const DEVIS_EMAIL = process.env.REMINDER_CC || 'devis@assist-renov.com';
   const fromEmail = process.env.SMTP_USER || '';
 
-  const link = quote.file_url
-    ? `<p style="margin:8px 0 20px"><a href="${esc(quote.file_url)}" style="display:inline-block;background:#3498db;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-weight:600">Consulter le devis</a></p>`
-    : '';
-
-  const body = `
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour ${esc(client.name)},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Nous revenons vers vous concernant le devis <strong>${esc(quote.title)}</strong>
-      que nous vous avons fait parvenir.
-    </p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">
-      Avez-vous eu l'occasion de le consulter ? Nous restons disponibles pour répondre
-      à toutes vos questions ou apporter des modifications si nécessaire.
-    </p>
-    ${link}
-    <p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
-
-  const { html, attachments } = buildEmailWrapper('#e67e22', `Relance devis — ${quote.title}`, body);
-  const subject = `Relance devis — ${quote.title}`;
+  const body = buildQuoteEmailBody(quote, client, { isReminder: true, weekNum });
+  const { html, attachments } = buildEmailBase({
+    title: `Relance devis — ${quote.title}`,
+    preheader: `Avez-vous eu l'occasion de consulter notre devis ?`,
+    accentColor: '#c77c0a',
+    bodyHtml: body,
+  });
+  const subject = `🔔 Relance devis — ${quote.title}`;
   const weekCol = `reminder_w${weekNum}_sent`;
 
   try {
     if (clientEmails.length) {
-      await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
-        to: clientEmails.join(', '),
-        bcc: DEVIS_EMAIL,
-        subject,
-        html, attachments,
-      });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL, subject, html, attachments });
     } else {
-      await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
-        to: DEVIS_EMAIL,
-        subject: `[COPIE] ${subject} — ${client.name}`,
-        html, attachments,
-      });
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
     writeLog('EMAIL', `Devis relance S${weekNum} envoyée — ${client.name} "${quote.title}"`);
