@@ -87,6 +87,13 @@ nav a.active {
   font-weight: 600;
 }
 
+/* Dropdown wrappers desktop */
+.nav-dropdown-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 nav .nav-divider {
   width: 1px;
   height: 22px;
