@@ -473,7 +473,8 @@ td.today-col {
   /* Tous les liens + boutons nav sont cachés par défaut sur mobile */
   nav a,
   nav > button,
-  nav > span:not(.logo) {
+  nav > span:not(.logo),
+  nav > .nav-dropdown-wrapper {
     display: none !important;
   }
 
@@ -507,6 +508,39 @@ td.today-col {
     width: 100%;
     padding: 8px 12px;
     font-size: .85rem;
+  }
+
+  /* Dropdown wrappers (Interactions, Admin) — visibles quand menu ouvert */
+  nav.nav-open > .nav-dropdown-wrapper {
+    display: block !important;
+    width: 100%;
+    position: static;
+  }
+  nav.nav-open .nav-dropdown-toggle {
+    width: 100%;
+    margin: 2px 0;
+    justify-content: flex-start;
+    display: flex !important;
+  }
+  /* Sur mobile le sous-menu s'affiche en dessous, pleine largeur, sans popup */
+  nav.nav-open .nav-submenu {
+    position: static !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: rgba(0,0,0,.18) !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+  nav.nav-open .nav-submenu a {
+    color: rgba(255,255,255,.85) !important;
+    border-bottom: 1px solid rgba(255,255,255,.08) !important;
+    padding-left: 24px !important;
+  }
+  nav.nav-open .nav-submenu a:hover,
+  nav.nav-open .nav-submenu a:focus {
+    background: rgba(255,255,255,.1) !important;
+    color: #fff !important;
   }
   /* Masquer quand même le burger dans le menu ouvert (il doit rester en position fermeture) */
   nav.nav-open .nav-burger {

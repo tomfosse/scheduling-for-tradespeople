@@ -53,14 +53,15 @@
     // Dropdown Interactions
     const isInteractionsPage = location.pathname === '/interactions';
     const interactionsWrapper = document.createElement('div');
-    interactionsWrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center';
+    interactionsWrapper.className = 'nav-dropdown-wrapper';
 
     const interactionsToggle = document.createElement('button');
-    interactionsToggle.className = 'btn btn-ghost btn-sm';
+    interactionsToggle.className = 'nav-dropdown-toggle btn btn-ghost btn-sm';
     interactionsToggle.style.cssText = 'border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.85);padding:6px 10px;gap:4px;display:inline-flex;align-items:center' + (isInteractionsPage ? ';background:rgba(255,255,255,.15)' : '');
     interactionsToggle.innerHTML = `Interactions <span style="font-size:.7rem;opacity:.7">▾</span>`;
 
     const interactionsDropdown = document.createElement('div');
+    interactionsDropdown.className = 'nav-submenu';
     interactionsDropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:150px;z-index:999;overflow:hidden';
 
     [{ href: '/rdv', label: '📅 Rendez-vous' }, { href: '/devis', label: '📄 Devis' }].forEach(({ href, label }) => {
@@ -114,15 +115,16 @@
 
       // Dropdown wrapper
       const wrapper = document.createElement('div');
-      wrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center';
+      wrapper.className = 'nav-dropdown-wrapper';
 
       const toggle = document.createElement('button');
-      toggle.className = 'btn btn-ghost btn-sm';
+      toggle.className = 'nav-dropdown-toggle btn btn-ghost btn-sm';
       toggle.style.cssText = 'border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.85);padding:6px 10px;gap:4px;display:inline-flex;align-items:center';
       toggle.innerHTML = `Admin <span style="font-size:.7rem;opacity:.7">▾</span>`;
       if (isAdminPage) toggle.style.background = 'rgba(255,255,255,.15)';
 
       const dropdown = document.createElement('div');
+      dropdown.className = 'nav-submenu';
       dropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);right:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:160px;z-index:999;overflow:hidden';
 
       adminItems.forEach(({ href, label }) => {
