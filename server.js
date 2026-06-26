@@ -3213,11 +3213,9 @@ async function sendVisioLinkEmail(appt, client) {
   });
   const transporter = getMailTransport();
   if (!transporter) return;
-  const IS_PROD = process.env.NODE_ENV === 'production';
-  await transporter.transport.sendMail({
-    from: `"Assist Renov" <${process.env.SMTP_FROM || 'noreply@assist-renov.com'}>`,
+  await transporter.sendMail({
+    from: getMailFrom(),
     to: emails[0],
-    ...(IS_PROD ? { bcc: 'rdv@assist-renov.com' } : {}),
     subject: `Votre lien de visioconférence — RDV du ${formatDateTimeFR(appt.date, appt.time)}`,
     html,
     attachments,
