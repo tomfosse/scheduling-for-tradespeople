@@ -2560,11 +2560,12 @@ const ASSIST_RENOV_CONTACT = {
 function buildEmailBase({ title, preheader, accentColor = '#1a6b3c', bodyHtml }) {
   const faviconPath = path.join(__dirname, 'public', 'favicon.png');
   const hasFavicon  = fs.existsSync(faviconPath);
-  const logoHtml    = hasFavicon
-    ? `<img src="cid:favicon_int" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
-    : '';
+  const cid = `favicon_${Date.now()}`;
+  const logoHtml = hasFavicon
+    ? `<img src="cid:${cid}" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
+    : `<div style="width:44px;height:44px;border-radius:10px;background:#1a6b3c;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1">AR</div>`;
   const attachments = [];
-  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_int' });
+  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid });
 
   const c = ASSIST_RENOV_CONTACT;
 
