@@ -2814,23 +2814,17 @@ async function sendAppointmentConfirmation(appt, client) {
 
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
 
+  const infoRow = (icon, label, content, first = false) =>
+    `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
+      <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
+      <div style="font-size:.97rem;color:#1a2733;line-height:1.45">${content}</div>
+    </td></tr>`;
+
   const infoRows = [
-    `<tr><td style="padding-bottom:10px">
-      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
-      <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
-    </td></tr>`,
-    appt.address ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
-      <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
-    </td></tr>` : '',
-    appt.visio_link ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 VISIOCONFÉRENCE</div>
-      <a href="${visioUrl}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
-    </td></tr>` : '',
-    appt.notes ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
-      <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
-    </td></tr>` : '',
+    infoRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`, true),
+    appt.address ? infoRow('📍', 'ADRESSE', esc(appt.address)) : '',
+    appt.visio_link ? infoRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrl}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : '',
+    appt.notes ? infoRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : '',
   ].filter(Boolean).join('');
 
   const bodyHtml = `
@@ -2892,34 +2886,25 @@ async function sendRdvNotificationInternal(appt, client) {
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
 
-  const buildBody = (recipientLabel) => `
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
-      Un nouveau rendez-vous a été programmé.
-    </p>
+  const notifRow = (icon, label, content, first = false) =>
+    `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
+      <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
+      <div style="font-size:.97rem;color:#1a2733;line-height:1.45">${content}</div>
+    </td></tr>`;
+
+  const visioUrlN = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
+
+  const buildBody = () => `
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Un nouveau rendez-vous a été programmé.</p>
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
-      <tr><td style="padding:20px 24px">
+      <tr><td style="padding:4px 20px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          <tr><td style="padding-bottom:10px">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">👤 CLIENT</div>
-            <div style="font-size:1rem;font-weight:700;color:#1a2733">${esc(client.name)}</div>
-          </td></tr>
-          <tr><td style="padding-top:10px;border-top:1px solid #d0e8d8;padding-bottom:10px">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
-            <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
-          </td></tr>
-          ${appt.address ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
-            <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
-          </td></tr>` : ''}
-          ${appt.notes ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
-            <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
-          </td></tr>` : ''}
-          ${appt.visio_link ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 VISIOCONFÉRENCE</div>
-            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
-          </td></tr>` : ''}
+          ${notifRow('👤', 'CLIENT', `<strong>${esc(client.name)}</strong>`, true)}
+          ${notifRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`)}
+          ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
+          ${appt.notes ? notifRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : ''}
+          ${appt.visio_link ? notifRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrlN}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : ''}
         </table>
       </td></tr>
     </table>
@@ -2940,7 +2925,7 @@ async function sendRdvNotificationInternal(appt, client) {
       title: `Nouveau RDV — ${client.name}`,
       preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
       accentColor: '#1a6b3c',
-      bodyHtml: buildBody('coordinateur'),
+      bodyHtml: buildBody(),
     });
     try {
       await transport.sendMail({
@@ -2966,7 +2951,7 @@ async function sendRdvNotificationInternal(appt, client) {
         title: `Nouveau RDV — ${client.name}`,
         preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
         accentColor: '#1a6b3c',
-        bodyHtml: buildBody('artisan'),
+        bodyHtml: buildBody(),
       });
       try {
         await transport.sendMail({
@@ -2985,7 +2970,7 @@ async function sendRdvNotificationInternal(appt, client) {
       title: `Nouveau RDV — ${client.name}`,
       preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
       accentColor: '#1a6b3c',
-      bodyHtml: buildBody('entreprise'),
+      bodyHtml: buildBody(),
     });
     try {
       await transport.sendMail({
