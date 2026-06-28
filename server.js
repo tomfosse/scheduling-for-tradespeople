@@ -3534,9 +3534,9 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   if (!isReminder) {
     return `
     ${p(`${civTitle},`, 'font-size:1.05rem')}
-    ${p(`J'ai le plaisir de vous informer que vos devis sont prêts.`)}
-    ${p(`Chaque artisan a été sélectionné personnellement, selon les critères que nous avons définis ensemble lors de notre rencontre&nbsp;: qualité, sérieux, savoir-faire et adéquation avec votre projet.`)}
-    ${p(`Prenez le temps de les parcourir sans vous presser. Si quelque chose vous semble flou, si vous voulez qu'on en parle ensemble avant de décider, je suis là. C'est exactement pour ça que je suis votre interlocuteur.`)}
+    ${p(`Un nouveau devis vient d'être ajouté à votre porte-document. Vous pouvez le consulter à tout moment en cliquant sur le bouton ci-dessous.`)}
+    ${p(`L'artisan a été sélectionné personnellement, selon les critères que nous avons définis ensemble lors de notre rencontre&nbsp;: qualité, sérieux, savoir-faire et adéquation avec votre projet.`)}
+    ${p(`Prenez le temps de le parcourir sans vous presser. Si quelque chose vous semble flou, si vous voulez qu'on en parle ensemble avant de décider, je suis là. C'est exactement pour ça que je suis votre interlocuteur.`)}
     ${ctaBtn}
     ${p(`Au plaisir d'échanger avec vous prochainement.`)}
     ${sig}`;
