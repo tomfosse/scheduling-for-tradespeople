@@ -2558,14 +2558,11 @@ const ASSIST_RENOV_CONTACT = {
 };
 
 function buildEmailBase({ title, preheader, accentColor = '#1a6b3c', bodyHtml }) {
-  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
-  const hasFavicon  = fs.existsSync(faviconPath);
-  const cid = `favicon_${Date.now()}`;
-  const logoHtml = hasFavicon
-    ? `<img src="cid:${cid}" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const logoHtml = appUrl
+    ? `<img src="${appUrl}/favicon.png" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
     : `<div style="width:44px;height:44px;border-radius:10px;background:#1a6b3c;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1">AR</div>`;
   const attachments = [];
-  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid });
 
   const c = ASSIST_RENOV_CONTACT;
 
@@ -2663,13 +2660,11 @@ function buildEmailWrapper(bannerColor, bannerText, bodyHtml) {
 
 // Template "lettre personnelle" pour les emails clients (devis, relances, remerciement)
 function buildPersonalEmail({ title, preheader, bodyHtml }) {
-  const faviconPath = path.join(__dirname, 'public', 'favicon.png');
-  const hasFavicon  = fs.existsSync(faviconPath);
-  const logoHtml    = hasFavicon
-    ? `<img src="cid:favicon_int" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:8px;display:inline-block;vertical-align:middle;margin-right:10px;border:0">`
+  const appUrl   = (process.env.APP_URL || '').replace(/\/$/, '');
+  const logoHtml = appUrl
+    ? `<img src="${appUrl}/favicon.png" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:8px;display:inline-block;vertical-align:middle;margin-right:10px;border:0">`
     : '';
   const attachments = [];
-  if (hasFavicon) attachments.push({ filename: 'favicon.png', path: faviconPath, cid: 'favicon_int' });
 
   const c = ASSIST_RENOV_CONTACT;
 
@@ -2813,71 +2808,64 @@ async function sendAppointmentConfirmation(appt, client) {
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
 
-  const body = `
-    <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est confirmé</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
+  const p = (t, s = '') => `<p style="margin:0 0 18px;font-size:1rem;color:#3a3a3a;line-height:1.75;font-family:Georgia,serif${s ? ';' + s : ''}">${t}</p>`;
+  const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
 
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
-      Merci d'avoir pris rendez-vous avec nous. Je confirme notre rencontre et me réjouis d'ores et déjà d'échanger avec vous sur votre projet.
-    </p>
+  const infoRows = [
+    `<tr><td style="padding:14px 0;border-bottom:1px solid #e8e4dc">
+      <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8c7b5e">Date et heure</span><br>
+      <span style="font-size:1rem;font-weight:700;color:#1a2733;font-family:Georgia,serif">${dateFR}</span>
+    </td></tr>`,
+    appt.address ? `<tr><td style="padding:14px 0;border-bottom:1px solid #e8e4dc">
+      <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8c7b5e">Adresse</span><br>
+      <span style="font-size:.95rem;color:#1a2733;font-family:Georgia,serif">${esc(appt.address)}</span>
+    </td></tr>` : '',
+    appt.visio_link ? `<tr><td style="padding:14px 0;border-bottom:1px solid #e8e4dc">
+      <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8c7b5e">Lien visioconférence</span><br>
+      <a href="${visioUrl}" style="font-size:.92rem;color:#2c5f2e;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
+    </td></tr>` : '',
+    appt.notes ? `<tr><td style="padding:14px 0">
+      <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8c7b5e">Notes</span><br>
+      <span style="font-size:.92rem;color:#4a4a4a;font-family:Georgia,serif;line-height:1.6">${esc(appt.notes)}</span>
+    </td></tr>` : '',
+  ].filter(Boolean).join('');
+
+  const bodyHtml = `
+    ${p(`${firstName},`)}
+    ${p(`Je vous confirme notre rendez-vous et me réjouis d'échanger avec vous sur votre projet.`)}
 
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
-      <tr><td style="padding:20px 24px">
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes || appt.address) ? '14px' : '0'}">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
-            <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
-          </td></tr>
-          ${appt.address ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
-            <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
-          </td></tr>` : ''}
-          ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 VISIOCONFÉRENCE</div>
-            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
-          </td></tr>` : ''}
-          ${appt.notes ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
-            <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
-          </td></tr>` : ''}
-        </table>
-      </td></tr>
+           style="background:#fff;border:1.5px solid #ddd8ce;border-radius:8px;margin:0 0 28px">
+      <tr><td style="padding:0 20px">${infoRows}</td></tr>
     </table>
 
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
       <tr>
-        ${appt.visio_link ? `<td style="padding-right:8px">
-          <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+        ${appt.visio_link ? `<td style="padding-right:10px">
+          <a href="${visioUrl}" style="display:inline-block;background:#2c5f2e;border-radius:7px;padding:11px 20px;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif">
             Rejoindre la réunion →
           </a>
         </td>` : ''}
         <td style="padding-right:8px">
-          <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
-            📅 Google Agenda
+          <a href="${gcalUrl}" style="display:inline-block;background:#f7f5f1;border:1.5px solid #ddd8ce;border-radius:7px;padding:10px 18px;color:#2c5f2e;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
+            Ajouter à Google Agenda
           </a>
         </td>
         <td>
-          <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 20px;color:#1a6b3c;font-size:.9rem;font-weight:600;text-decoration:none">
-            📥 Outlook / Apple
+          <a href="${icsUrl}" style="display:inline-block;background:#f7f5f1;border:1.5px solid #ddd8ce;border-radius:7px;padding:10px 18px;color:#2c5f2e;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
+            Outlook / Apple
           </a>
         </td>
       </tr>
     </table>
 
-    <p style="margin:0 0 24px;font-size:.92rem;color:#556;line-height:1.6">
-      Si vous souhaitez modifier ce rendez-vous ou si vous avez des questions, n'hésitez pas à me contacter directement — je serai heureux de vous répondre.
-    </p>
-    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">
-      À très bientôt,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
-    </p>`;
+    ${p(`Si vous avez la moindre question ou souhaitez modifier ce rendez-vous, n'hésitez pas à me contacter directement.`)}
+    ${p(`À très bientôt,<br><strong style="color:#1a2733">Pascal</strong><br><span style="color:#8c7b5e">Assist Renov</span>`)}`;
 
-  const { html, attachments } = buildEmailBase({
+  const { html, attachments } = buildPersonalEmail({
     title: 'Confirmation de rendez-vous — Assist Renov',
     preheader: `Votre rendez-vous du ${dateFR} est confirmé.`,
-    accentColor: '#1a6b3c',
-    bodyHtml: body,
+    bodyHtml,
   });
   const fromEmail = process.env.SMTP_USER || '';
   try {
