@@ -2948,11 +2948,32 @@ async function sendRdvNotificationInternal(appt, client) {
     } catch(e) { writeLog('EMAIL-ERREUR', `RDV notif coordinateur échouée : ${e.message}`); }
   }
 
-  // Email aux entreprises assignées
+  // Email aux entreprises assignées + leurs artisans
   const companyIds = parseArr(appt.company_ids);
   for (const cid of companyIds) {
     const company = db.prepare('SELECT * FROM companies WHERE id=?').get(cid);
     if (!company) continue;
+
+    // Artisans liés à cette entreprise
+    const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
+    for (const artisan of artisans) {
+      const { html } = buildEmailBase({
+        title: `Nouveau RDV — ${client.name}`,
+        preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
+        accentColor: '#1a6b3c',
+        bodyHtml: buildBody('artisan'),
+      });
+      try {
+        await transport.sendMail({
+          from: `"Assist Renov" <${fromEmail}>`,
+          to: artisan.email,
+          subject: `📅 Nouveau RDV — ${client.name} le ${dateFR}`,
+          html,
+        });
+        writeLog('EMAIL', `RDV notif artisan envoyée à ${artisan.email}`);
+      } catch(e) { writeLog('EMAIL-ERREUR', `RDV notif artisan échouée : ${e.message}`); }
+    }
+
     const companyEmails = parseArr(company.emails);
     if (!companyEmails.length) continue;
     const { html } = buildEmailBase({
