@@ -2831,7 +2831,7 @@ async function sendAppointmentConfirmation(appt, client) {
 
   const bodyHtml = `
     <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${firstName},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous vous confirmons votre rendez-vous avec Assist Renov.</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous avons bien enregistré votre rendez-vous et nous sommes impatients de vous accueillir. Vous trouverez ci-dessous le récapitulatif de votre rendez-vous.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
@@ -2849,12 +2849,12 @@ async function sendAppointmentConfirmation(appt, client) {
         </td>` : ''}
         <td style="padding-right:8px">
           <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
-            Ajouter à Google Agenda
+            📅 Google Agenda
           </a>
         </td>
         <td>
           <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
-            Outlook / Apple
+            🗓 Outlook / Apple
           </a>
         </td>
       </tr>
