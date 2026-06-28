@@ -990,8 +990,7 @@ function getMailTransport() {
 
 // L'adresse expéditeur doit correspondre au compte SMTP authentifié
 function getMailFrom() {
-  const addr = process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || '';
-  return addr ? `"Assist Renov" <${addr}>` : '';
+  return process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || '';
 }
 
 // ── Formatage date française ──────────────────────────────────────
@@ -3244,7 +3243,7 @@ async function sendVisioLinkEmail(appt, client) {
   const transporter = getMailTransport();
   if (!transporter) return;
   await transporter.sendMail({
-    from: getMailFrom(),
+    from: `"Assist Renov" <${getMailFrom()}>`,
     to: emails[0],
     subject: `Votre lien de visioconférence — RDV du ${formatDateTimeFR(appt.date, appt.time)}`,
     html,
@@ -4298,7 +4297,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
         bodyHtml: sigBodyHtml,
       });
       await transport.sendMail({
-        from: getMailFrom(),
+        from: `"Assist Renov" <${getMailFrom()}>`,
         to: email,
         subject: `✍️ Signez votre devis — ${quote.title}`,
         html, attachments,
@@ -4638,7 +4637,7 @@ app.post('/api/sign/:token', async (req, res) => {
         bodyHtml: confirmBodyHtml,
       });
       await transport.sendMail({
-        from: getMailFrom(),
+        from: `"Assist Renov" <${getMailFrom()}>`,
         to: clientEmail,
         subject: `✅ Signature confirmée — ${quote.title}`,
         html: sigHtml,
@@ -4750,7 +4749,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   const transport = getMailTransport();
   if (!transport) return res.status(500).json({ error: 'SMTP non configuré' });
 
-  const from = getMailFrom();
+  const from = `"Assist Renov" <${getMailFrom()}>`;
   const results = [];
 
   async function send(subject, html, attachments) {
