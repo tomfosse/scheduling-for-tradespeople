@@ -402,7 +402,9 @@
           html += '<a href="' + esc(visioHref) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Ouvrir visio</a>';
         }
         html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
-        html += '<button class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')" title="Email de remerciement dans 15 min">Merci</button>';
+        if (!a.followup_72h_sent) {
+          html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
+        }
         html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
         html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
         html += '</div>';
@@ -509,11 +511,17 @@
   }
 
   async function sendFollowupMsg(id) {
-    if (!confirm('Envoyer un email de remerciement au client dans 15 minutes ?')) return;
+    if (!confirm('Envoyer un email de remerciement au client ?')) return;
+    const btn = document.getElementById('btn-followup-' + id);
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
     const r = await fetch('/api/appointments/' + id + '/send-followup', { method: 'POST' });
     const d = await r.json();
-    if (!r.ok) return showAlert(d.error || 'Erreur.', 'error');
-    showAlert(d.message || 'Email de remerciement programmé dans 15 minutes.');
+    if (!r.ok) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Merci'; }
+      return showAlert(d.error || 'Erreur.', 'error');
+    }
+    if (btn) btn.remove();
+    showAlert(d.message || 'Email de remerciement envoyé.');
   }
 
   init().then(function() {

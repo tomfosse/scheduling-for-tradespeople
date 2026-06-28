@@ -3424,6 +3424,7 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
 app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, async (req, res) => {
   const appt = db.prepare('SELECT a.*, c.name as client_name, c.emails as client_emails, c.civility as client_civility FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE a.id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'RDV introuvable.' });
+  if (appt.followup_72h_sent) return res.status(409).json({ error: 'Remerciement déjà envoyé.' });
   const emails = parseEmails(appt.client_emails);
   if (!emails.length) return res.status(400).json({ error: 'Aucun email pour ce client.' });
   const client = { name: appt.client_name, civility: appt.client_civility };
@@ -3441,15 +3442,17 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
     bodyHtml: body,
   });
   const fromEmail = getMailFrom();
-  setTimeout(async () => {
-    try {
-      const transport = getMailTransport();
-      if (!transport) return;
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
-      writeLog('RDV', `Email suivi envoyé à ${appt.client_name}`);
-    } catch(e) { writeLog('RDV-ERREUR', e.message); }
-  }, 15 * 60 * 1000);
-  res.json({ ok: true, message: 'Email de remerciement programmé dans 15 minutes.' });
+  const transport = getMailTransport();
+  if (!transport) return res.status(500).json({ error: 'SMTP non configuré.' });
+  try {
+    await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
+    db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
+    writeLog('RDV', `Email remerciement envoyé à ${appt.client_name}`);
+    res.json({ ok: true, message: 'Email de remerciement envoyé.' });
+  } catch(e) {
+    writeLog('RDV-ERREUR', e.message);
+    res.status(500).json({ error: `Échec envoi : ${e.message}` });
+  }
 });
 
 // ── Google OAuth ──────────────────────────────────────────────────
