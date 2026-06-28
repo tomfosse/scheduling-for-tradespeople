@@ -2727,7 +2727,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
 function civToTitle(civility) {
   const c = civility || 'M.';
   if (c === 'Mme') return 'Madame';
-  if (c === 'M. et Mme') return 'Monsieur et Madame';
+  if (c === 'M. et Mme') return 'Monsieur, Madame';
   return 'Monsieur';
 }
 
