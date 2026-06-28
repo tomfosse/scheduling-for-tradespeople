@@ -3917,9 +3917,9 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
       const nasUser       = process.env.NAS_USER      || 'tomfosse';
       const nasDevisBase  = process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS';
       const sshKey        = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
-      const safeClient    = client.name.replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+      const safeClient    = client.name.toUpperCase().replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
       const safeCompany   = (company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
-      const folderPath    = `${nasDevisBase}/${safeClient}/${safeCompany}`;
+      const folderPath    = `${nasDevisBase}/${safeClient}/DEVIS/${safeCompany}`;
       execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
       writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
 
@@ -4586,9 +4586,9 @@ app.post('/api/sign/:token', async (req, res) => {
                 const nasDevisBase = process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS';
                 const sshKey = process.env.NAS_SSH_KEY || `${process.env.HOME}/.ssh/nas_backup`;
                 const client2 = db.prepare('SELECT name FROM clients WHERE id=?').get(quote.client_id);
-                const safeClient = (client2 ? client2.name : 'CLIENT').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+                const safeClient = (client2 ? client2.name : 'CLIENT').toUpperCase().replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
                 const safeCompany = (quote.company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
-                const folderPath = `${nasDevisBase}/${safeClient}/${safeCompany}`;
+                const folderPath = `${nasDevisBase}/${safeClient}/DEVIS/${safeCompany}`;
                 execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
                 execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', filePath, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
                 writeLog('SIGNATURE', `PDF signé copié sur NAS → ${folderPath}/${filename}`);
