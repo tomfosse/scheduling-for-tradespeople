@@ -3012,6 +3012,80 @@ async function sendAppointmentReminder24h(appt, client) {
   } catch(e) { writeLog('EMAIL-ERREUR', `RDV rappel 24h échoué : ${e.message}`); }
 }
 
+async function sendRdvReminder24hInternal(appt) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const fromEmail = getMailFrom();
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
+  const clientName = appt.client_name || appt.name || '';
+  const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
+
+  const notifRow = (icon, label, content, first = false) =>
+    `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
+      <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
+      <div style="font-size:.97rem;color:#1a2733;line-height:1.45">${content}</div>
+    </td></tr>`;
+
+  const buildBody = () => `
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Rappel : vous avez un rendez-vous <strong>demain</strong>.</p>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr><td style="padding:4px 20px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          ${notifRow('👤', 'CLIENT', `<strong>${esc(clientName)}</strong>`, true)}
+          ${notifRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`)}
+          ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
+          ${appt.notes ? notifRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : ''}
+          ${appt.visio_link ? notifRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrl}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : ''}
+        </table>
+      </td></tr>
+    </table>
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
+      <tr><td>
+        <a href="${rdvUrl}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+          Voir le rendez-vous →
+        </a>
+      </td></tr>
+    </table>`;
+
+  const subject = `⏰ Rappel RDV demain — ${clientName} (${dateFR})`;
+
+  // Coordinateurs
+  const userIds = parseArr(appt.user_ids);
+  for (const uid of userIds) {
+    const user = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
+    if (!user || !user.email) continue;
+    const { html } = buildEmailBase({ title: `Rappel RDV demain — ${clientName}`, preheader: `RDV demain avec ${clientName} à ${appt.time || ''}`, accentColor: '#1a6b3c', bodyHtml: buildBody() });
+    try {
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: user.email, subject, html });
+      writeLog('EMAIL', `Rappel J-1 coordinateur envoyé à ${user.email}`);
+    } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 coordinateur échoué : ${e.message}`); }
+  }
+
+  // Entreprises + artisans
+  const companyIds = parseArr(appt.company_ids);
+  for (const cid of companyIds) {
+    const co = db.prepare('SELECT * FROM companies WHERE id=?').get(cid);
+    if (!co) continue;
+    const { html } = buildEmailBase({ title: `Rappel RDV demain — ${clientName}`, preheader: `RDV demain avec ${clientName} à ${appt.time || ''}`, accentColor: '#1a6b3c', bodyHtml: buildBody() });
+    const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
+    for (const a of artisans) {
+      try {
+        await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: a.email, subject, html });
+        writeLog('EMAIL', `Rappel J-1 artisan envoyé à ${a.email}`);
+      } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 artisan échoué : ${e.message}`); }
+    }
+    const coEmails = parseEmails(co.emails);
+    if (!coEmails.length) continue;
+    try {
+      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
+      writeLog('EMAIL', `Rappel J-1 entreprise "${co.name}" envoyé à ${coEmails.join(', ')}`);
+    } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 entreprise "${co.name}" échoué : ${e.message}`); }
+  }
+}
+
 async function processAppointmentEmails() {
   const today = getTodayParis();
   const [y, m, d] = today.split('-').map(Number);
@@ -3028,43 +3102,7 @@ async function processAppointmentEmails() {
   for (const appt of toRemind) {
     const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
     await sendAppointmentReminder24h(appt, client);
-
-    // Envoyer aussi aux entreprises associées
-    const companyIds = (() => { try { return JSON.parse(appt.company_ids || '[]'); } catch { return []; } })();
-    for (const coId of companyIds) {
-      const co = db.prepare('SELECT * FROM companies WHERE id=?').get(coId);
-      if (!co) continue;
-      const coEmails = parseEmails(co.emails);
-      if (!coEmails.length) continue;
-      const transport = getMailTransport();
-      if (!transport) { writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : SMTP non configuré`); continue; }
-      const fromEmail = process.env.SMTP_USER || '';
-      const subject = `Rappel intervention demain — ${appt.client_name || ''}`;
-      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background:#f0f2f5;font-family:'Segoe UI',Arial,sans-serif">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:32px 0">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
-        <tr><td style="background:#2c3e50;padding:20px 28px"><span style="color:#fff;font-size:1.1rem;font-weight:700">Assist Renov</span></td></tr>
-        <tr><td style="background:#3498db;padding:10px 28px"><span style="color:#fff;font-size:.9rem;font-weight:600">Rappel intervention demain</span></td></tr>
-        <tr><td style="padding:28px">
-          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour,</p>
-          <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Vous avez une intervention prévue demain <strong>${formatDateFR(tomorrowStr)}</strong> pour le client <strong>${esc(appt.client_name || '—')}</strong>.</p>
-          ${appt.notes ? `<p style="margin:0 0 16px;font-size:.9rem;color:#555">Notes : ${esc(appt.notes)}</p>` : ''}
-          <p style="margin:0 0 16px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
-        </td></tr>
-        <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">Ce message est envoyé automatiquement. Ne pas répondre.</td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`;
-      try {
-        await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
-        writeLog('EMAIL', `Rappel RDV J-1 envoyé à entreprise "${co.name}" (${coEmails.join(', ')})`);
-      } catch(e) {
-        writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : ${e.message}`);
-      }
-    }
+    await sendRdvReminder24hInternal(appt);
   }
 
 }
@@ -3386,11 +3424,10 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
 app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, async (req, res) => {
   const appt = db.prepare('SELECT a.*, c.name as client_name, c.emails as client_emails, c.civility as client_civility FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE a.id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'RDV introuvable.' });
-  const emails = (() => { try { return JSON.parse(appt.client_emails || '[]'); } catch { return []; } })();
+  const emails = parseEmails(appt.client_emails);
   if (!emails.length) return res.status(400).json({ error: 'Aucun email pour ce client.' });
   const client = { name: appt.client_name, civility: appt.client_civility };
-  // Récupérer le nom du premier coordinateur lié au RDV
-  const userIds = (() => { try { return JSON.parse(appt.user_ids || '[]'); } catch { return []; } })();
+  const userIds = parseArr(appt.user_ids);
   let coordinatorName = '';
   if (userIds.length) {
     const u = db.prepare('SELECT first_name, last_name, username FROM users WHERE id=?').get(userIds[0]);
@@ -3403,7 +3440,7 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
     preheader: 'Merci pour le temps que vous nous avez accordé aujourd\'hui.',
     bodyHtml: body,
   });
-  const fromEmail = process.env.SMTP_USER || '';
+  const fromEmail = getMailFrom();
   setTimeout(async () => {
     try {
       const transport = getMailTransport();
