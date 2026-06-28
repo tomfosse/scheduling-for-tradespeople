@@ -74,6 +74,11 @@ function parseArr(v) {
   try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch { return []; }
 }
 
+// Extrait les adresses email d'un champ JSON (strings ou objets {label,value})
+function parseEmails(v) {
+  return parseArr(v).map(e => typeof e === 'object' ? e.value : e).filter(Boolean);
+}
+
 function serializeCompany(row) {
   return {
     ...row,
@@ -689,7 +694,7 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
 
   const fromEmail  = process.env.SMTP_USER || '';
   const COPY_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
-  const emails     = [...new Set(parseArr(co?.emails || '[]'))];
+  const emails     = [...new Set(parseEmails(co?.emails || '[]'))];
   const toList     = emails.length ? emails.join(', ') : (COPY_EMAIL || fromEmail);
   const bcc        = emails.length ? COPY_EMAIL : undefined;
 
@@ -1011,7 +1016,7 @@ function buildReminderEmail(item, daysBefore) {
   const dateFR     = formatDateFR(item.start);
   const endDateFR  = item.end ? formatDateFR(item.end) : '';
   const clientPhones = parseArr(item.client_phones);
-  const clientEmails = parseArr(item.client_emails);
+  const clientEmails = parseEmails(item.client_emails);
   const companyPhones = parseArr(item.company_phones);
 
   let clientContact = '';
@@ -1181,7 +1186,7 @@ function buildChangeNotifHtml(item, action, opts = {}) {
   const endFR       = item.end   ? formatDateFR(item.end)   : '—';
 
   const clientPhones = parseArr(item.client_phones);
-  const clientEmails = parseArr(item.client_emails);
+  const clientEmails = parseEmails(item.client_emails);
   let clientContact = '';
   if (clientPhones.length) clientContact += clientPhones.map(p => `<a href="tel:${p}" style="color:#3498db">${p}</a>`).join(' &nbsp;·&nbsp; ');
   if (clientEmails.length) { if (clientContact) clientContact += '<br>'; clientContact += clientEmails.map(e => `<a href="mailto:${e}" style="color:#3498db">${e}</a>`).join(' &nbsp;·&nbsp; '); }
@@ -1322,7 +1327,7 @@ async function sendItemChangeNotification(item, action, opts = {}) {
 
   const COPY_EMAIL    = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail     = process.env.SMTP_USER || '';
-  const companyEmails = [...new Set(parseArr(co?.emails || '[]'))];
+  const companyEmails = [...new Set(parseEmails(co?.emails || '[]'))];
   await transport.sendMail({
     from: `"Assist Renov" <${fromEmail}>`,
     to:   companyEmails.length ? companyEmails.join(', ') : (COPY_EMAIL || fromEmail),
@@ -1356,7 +1361,7 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
   const from         = `"Assist Renov" <${fromEmail}>`;
 
   for (const item of items) {
-    const companyEmails = [...new Set(parseArr(item.company_emails))];
+    const companyEmails = [...new Set(parseEmails(item.company_emails))];
     if (companyEmails.length === 0 && IS_PROD) {
       console.log(`[relances] Aucun email société pour chantier ${item.id}, envoi uniquement à ${COPY_EMAIL}.`);
     }
@@ -2798,7 +2803,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
 async function sendAppointmentConfirmation(appt, client) {
   const transport = getMailTransport();
   if (!transport) return;
-  const emails = parseArr(client.emails);
+  const emails = parseEmails(client.emails);
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
@@ -2974,7 +2979,7 @@ async function sendRdvNotificationInternal(appt, client) {
       } catch(e) { writeLog('EMAIL-ERREUR', `RDV notif artisan échouée : ${e.message}`); }
     }
 
-    const companyEmails = parseArr(company.emails);
+    const companyEmails = parseEmails(company.emails);
     if (!companyEmails.length) continue;
     const { html } = buildEmailBase({
       title: `Nouveau RDV — ${client.name}`,
@@ -2997,7 +3002,7 @@ async function sendRdvNotificationInternal(appt, client) {
 async function sendAppointmentReminder24h(appt, client) {
   const transport = getMailTransport();
   if (!transport) return;
-  const emails = parseArr(client.emails);
+  const emails = parseEmails(client.emails);
   if (!emails.length) return;
 
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
@@ -3044,7 +3049,7 @@ async function processAppointmentEmails() {
     for (const coId of companyIds) {
       const co = db.prepare('SELECT * FROM companies WHERE id=?').get(coId);
       if (!co) continue;
-      const coEmails = parseArr(co.emails);
+      const coEmails = parseEmails(co.emails);
       if (!coEmails.length) continue;
       const transport = getMailTransport();
       if (!transport) { writeLog('EMAIL-ERREUR', `Rappel RDV entreprise "${co.name}" : SMTP non configuré`); continue; }
@@ -3540,7 +3545,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
 async function sendQuoteNotification(quote, client) {
   const transport = getMailTransport();
   if (!transport) return;
-  const clientEmails = parseArr(client.emails);
+  const clientEmails = parseEmails(client.emails);
   const DEVIS_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
@@ -3567,7 +3572,7 @@ async function sendQuoteNotification(quote, client) {
 async function sendQuoteReminder(quote, client, weekNum) {
   const transport = getMailTransport();
   if (!transport) return;
-  const clientEmails = parseArr(client.emails);
+  const clientEmails = parseEmails(client.emails);
   const DEVIS_EMAIL = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
