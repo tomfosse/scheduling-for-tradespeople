@@ -126,6 +126,10 @@
           <button type="button" id="rdvAddUserBtn" class="btn btn-ghost btn-sm" onclick="showAddUserRow()" style="align-self:flex-start">+ Ajouter un utilisateur</button>
         </div>
         <div class="field">
+          <label>Adresse du rendez-vous</label>
+          <input type="text" id="rdvAddress" placeholder="Adresse du lieu de rendez-vous">
+        </div>
+        <div class="field">
           <label>Notes</label>
           <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
         </div>
@@ -326,7 +330,13 @@
       fetch('/api/users/staff').then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; }),
     ]);
     const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
-    document.getElementById('rdvClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    const clientSel = document.getElementById('rdvClientId');
+    clientSel.innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    clientSel.addEventListener('change', function() {
+      const cl = _clients.find(function(c) { return c.id === clientSel.value; });
+      const addrField = document.getElementById('rdvAddress');
+      if (cl && cl.address && !addrField.value) addrField.value = cl.address;
+    });
     refreshCompanyDropdown();
     refreshUserDropdown();
     await loadAppointments();
@@ -446,6 +456,7 @@
       client_id: document.getElementById('rdvClientId').value,
       date: document.getElementById('rdvDate').value,
       time: document.getElementById('rdvTime').value,
+      address: document.getElementById('rdvAddress').value,
       notes: document.getElementById('rdvNotes').value,
       company_ids: _selectedCompanyIds,
       user_ids: _selectedUserIds,
@@ -480,6 +491,7 @@
     document.getElementById('rdvClientId').value = a.client_id;
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
+    document.getElementById('rdvAddress').value = a.address || '';
     document.getElementById('rdvNotes').value = a.notes || '';
     setCompanies(coIds);
     setUsers(uIds);

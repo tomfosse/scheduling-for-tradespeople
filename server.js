@@ -2724,13 +2724,20 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
   return { html, attachments };
 }
 
+function civToTitle(civility) {
+  const c = civility || 'M.';
+  if (c === 'Mme') return 'Madame';
+  if (c === 'M. et Mme') return 'Monsieur et Madame';
+  return 'Monsieur';
+}
+
 function formatDateTimeFR(date, time) {
   const dateFR = formatDateFR(date);
   return time ? `${dateFR} à ${time}` : dateFR;
 }
 
 function buildRdvReminderBody(appt, client, appUrl) {
-  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const firstName = civToTitle(client.civility);
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
@@ -2747,10 +2754,14 @@ function buildRdvReminderBody(appt, client, appUrl) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:20px 24px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes) ? '14px' : '0'}">
+          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes || appt.address) ? '14px' : '0'}">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
             <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
           </td></tr>
+          ${appt.address ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
+            <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
+          </td></tr>` : ''}
           ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 LIEN VISIOCONFÉRENCE</div>
             <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
@@ -2797,7 +2808,7 @@ async function sendAppointmentConfirmation(appt, client) {
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const firstName = civToTitle(client.civility);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
@@ -2815,10 +2826,14 @@ async function sendAppointmentConfirmation(appt, client) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:20px 24px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes) ? '14px' : '0'}">
+          <tr><td style="padding-bottom:${(appt.visio_link || appt.notes || appt.address) ? '14px' : '0'}">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
             <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
           </td></tr>
+          ${appt.address ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
+            <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
+          </td></tr>` : ''}
           ${appt.visio_link ? `<tr><td style="padding-top:14px;border-top:1px solid #d0e8d8">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">🖥 VISIOCONFÉRENCE</div>
             <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="color:#1a6b3c;font-size:.95rem;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>
@@ -2900,6 +2915,10 @@ async function sendRdvNotificationInternal(appt, client) {
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📅 DATE ET HEURE</div>
             <div style="font-size:1.1rem;font-weight:700;color:#1a2733">${dateFR}</div>
           </td></tr>
+          ${appt.address ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📍 ADRESSE</div>
+            <div style="font-size:.95rem;font-weight:600;color:#1a2733">${esc(appt.address)}</div>
+          </td></tr>` : ''}
           ${appt.notes ? `<tr><td style="padding-top:10px;border-top:1px solid #d0e8d8">
             <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:4px">📝 NOTES</div>
             <div style="font-size:.92rem;color:#344;line-height:1.5">${esc(appt.notes)}</div>
@@ -3253,7 +3272,7 @@ app.get('/api/appointments', requireAuth, (req, res) => {
 });
 
 app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids } = req.body;
+  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids, address } = req.body;
   if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
@@ -3262,10 +3281,11 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
   const created_at = new Date().toISOString();
   const userIdsJson = JSON.stringify(Array.isArray(user_ids) ? user_ids : []);
   const companyIdsJson = JSON.stringify(Array.isArray(company_ids) ? company_ids : []);
+  const rdvAddress = address || client.address || '';
   db.prepare(`
-    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?)
-  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson);
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids, address)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)
+  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson, rdvAddress);
 
   let appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
   writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
@@ -3287,17 +3307,17 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
 });
 
 app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
-  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids } = req.body;
+  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids, address } = req.body;
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
 
   const userIdsJson = Array.isArray(user_ids) ? JSON.stringify(user_ids) : appt.user_ids;
   const companyIdsJson = Array.isArray(company_ids) ? JSON.stringify(company_ids) : (appt.company_ids || '[]');
   db.prepare(`
-    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=? WHERE id=?
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=?, address=? WHERE id=?
   `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
          notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status,
-         userIdsJson, companyIdsJson, req.params.id);
+         userIdsJson, companyIdsJson, address ?? appt.address ?? '', req.params.id);
 
   const updated = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);
@@ -3343,7 +3363,7 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
 // ── Email de remerciement manuel ──────────────────────────────────
 
 function buildFollowupEmailBody(appt, client, coordinatorName) {
-  const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civTitle = civToTitle(client.civility);
   
   const coord = coordinatorName || 'notre équipe';
 
@@ -3449,7 +3469,7 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 // ── Emails Devis ──────────────────────────────────────────────────
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
-  const civTitle = (client.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civTitle = civToTitle(client.civility);
   
 
   const ctaBtn = dossierUrl ? `
@@ -4230,7 +4250,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
   db.prepare('UPDATE quotes SET signature_token=?, signature_requested_at=?, signature_audit=?, sig_x=?, sig_y=?, sig_file_url=? WHERE id=?')
     .run(token, now, JSON.stringify(audit), sig_x ?? null, sig_y ?? null, sig_file_url || null, quote.id);
 
-  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civility = civToTitle(quote.civility);
   const transport = getMailTransport();
   try {
     if (transport) {
@@ -4298,7 +4318,7 @@ app.get('/signer/:token', (req, res) => {
   const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
   const fileList = files.length ? files : (quote.file_url ? [{ url: quote.file_url, label: 'Devis PDF' }] : []);
   const previewPdfUrl = (fileList[0] && fileList[0].url) ? fileList[0].url : '';
-  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civility = civToTitle(quote.civility);
   const hasSigPos = quote.sig_x != null && quote.sig_y != null;
 
   res.send(`<!DOCTYPE html>
@@ -4567,7 +4587,7 @@ app.post('/api/sign/:token', async (req, res) => {
   // Emails de confirmation
   const clientEmails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
   const clientEmail = clientEmails[0];
-  const civility = (quote.civility || 'M.') === 'Mme' ? 'Madame' : 'Monsieur';
+  const civility = civToTitle(quote.civility);
   const transport = getMailTransport();
 
   try {

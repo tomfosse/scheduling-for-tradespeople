@@ -477,11 +477,13 @@ td.today-col {
   nav.nav-open { overflow: visible; }
   nav .logo { font-size: 1rem; }
 
-  /* Tous les liens + boutons nav sont cachés par défaut sur mobile */
+  /* Tous les éléments nav cachés par défaut sur mobile (sauf logo et burger) */
   nav a,
   nav > button,
   nav > span:not(.logo),
-  nav > .nav-dropdown-wrapper {
+  nav > div:not(.nav-burger-wrap),
+  nav > .nav-dropdown-wrapper,
+  nav > .nav-divider {
     display: none !important;
   }
 
@@ -490,70 +492,79 @@ td.today-col {
     height: auto;
     flex-wrap: wrap;
     align-items: flex-start;
-    padding: 12px 16px;
+    padding: 12px 16px 16px;
+    gap: 0;
   }
   nav.nav-open .logo {
     width: calc(100% - 48px);
-    margin-bottom: 8px;
-  }
-  nav.nav-open a,
-  nav.nav-open > button,
-  nav.nav-open > span {
-    display: flex !important;
-  }
-  nav.nav-open a {
-    width: 100%;
-    padding: 10px 12px;
-    font-size: .95rem;
-  }
-  nav.nav-open > button {
-    width: 100%;
-    margin: 2px 0;
-    justify-content: flex-start;
-  }
-  nav.nav-open > span {
-    width: 100%;
-    padding: 8px 12px;
-    font-size: .85rem;
+    margin-bottom: 12px;
   }
 
-  /* Dropdown wrappers (Interactions, Admin) — visibles quand menu ouvert */
+  /* Liens directs (Planning, Sociétés, Clients…) */
+  nav.nav-open > a {
+    display: flex !important;
+    width: 100%;
+    padding: 11px 4px;
+    font-size: .95rem;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    border-radius: 0;
+    background: none !important;
+  }
+
+  /* Dropdown wrappers (Interactions, Admin) */
   nav.nav-open > .nav-dropdown-wrapper {
     display: block !important;
     width: 100%;
     position: static;
+    border-bottom: 1px solid rgba(255,255,255,.08);
   }
   nav.nav-open .nav-dropdown-toggle {
-    width: 100%;
-    margin: 2px 0;
-    justify-content: flex-start;
     display: flex !important;
+    width: 100%;
+    padding: 11px 4px;
+    font-size: .95rem;
+    background: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: rgba(255,255,255,.85) !important;
+    justify-content: flex-start;
   }
-  /* Sur mobile le sous-menu s'affiche en dessous, pleine largeur, sans popup */
+  /* Sous-menu inline pleine largeur */
   nav.nav-open .nav-submenu {
     position: static !important;
     box-shadow: none !important;
     border-radius: 0 !important;
     border: none !important;
-    background: rgba(0,0,0,.18) !important;
+    background: rgba(0,0,0,.15) !important;
     min-width: 0 !important;
     width: 100%;
   }
   nav.nav-open .nav-submenu a {
-    color: rgba(255,255,255,.85) !important;
-    border-bottom: 1px solid rgba(255,255,255,.08) !important;
-    padding-left: 24px !important;
+    display: flex !important;
+    color: rgba(255,255,255,.75) !important;
+    border-bottom: 1px solid rgba(255,255,255,.06) !important;
+    padding: 10px 4px 10px 20px !important;
+    font-size: .9rem;
+    border-radius: 0 !important;
+    background: none !important;
   }
-  nav.nav-open .nav-submenu a:hover,
-  nav.nav-open .nav-submenu a:focus {
-    background: rgba(255,255,255,.1) !important;
-    color: #fff !important;
+  nav.nav-open .nav-submenu a:hover { background: rgba(255,255,255,.08) !important; color: #fff !important; }
+
+  /* Barre de recherche et chip utilisateur — cachés dans le menu burger, accessibles depuis la barre */
+  nav.nav-open .nav-search,
+  nav.nav-open > div:not(.nav-dropdown-wrapper) {
+    display: none !important;
   }
-  /* Masquer quand même le burger dans le menu ouvert (il doit rester en position fermeture) */
+
+  /* Masquer le burger dans le menu ouvert (il doit rester visible pour fermer) */
   nav.nav-open .nav-burger {
     display: flex !important;
     width: auto;
     margin-left: auto;
+    position: absolute;
+    top: 12px;
+    right: 16px;
   }
 
   /* Le bouton burger est TOUJOURS visible */
