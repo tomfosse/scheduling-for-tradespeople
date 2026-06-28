@@ -3657,6 +3657,7 @@ app.get('/mes-devis/:clientId', (req, res) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Mon dossier devis — ${appName}</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -4363,6 +4364,7 @@ app.get('/signer/:token', (req, res) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Signature du devis — ${esc(quote.title)}</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <style>
     body { background:#f0f2f5; }
