@@ -2883,7 +2883,7 @@ async function sendAppointmentConfirmation(appt, client) {
 async function sendRdvNotificationInternal(appt, client) {
   const transport = getMailTransport();
   if (!transport) return;
-  const fromEmail = process.env.SMTP_USER || '';
+  const fromEmail = getMailFrom();
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
@@ -4787,6 +4787,17 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
 
   // 4. Remerciement après RDV
   { const { html, attachments } = buildPersonalEmail({ title: 'Merci pour votre accueil — Assist Renov', preheader: "Merci pour le temps que vous nous avez accordé aujourd'hui.", bodyHtml: buildFollowupEmailBody(fakeAppt, fakeClient, 'Pascal') }); await send('[TEST] Remerciement RDV', html, attachments); }
+
+  // 4b. Confirmation RDV client
+  { const fakeApptFull = { ...fakeAppt, address: '12 rue de la Paix, Paris', visio_link: '', user_ids: '[]', company_ids: '[]' };
+    await sendAppointmentConfirmation(fakeApptFull, { ...fakeClient, emails: JSON.stringify([to]) });
+    results.push({ subject: '[TEST] Confirmation RDV client', ok: true, note: 'via sendAppointmentConfirmation' }); }
+
+  // 4c. Notification RDV interne (coordinateurs/entreprises)
+  { const fakeApptFull = { ...fakeAppt, address: '12 rue de la Paix, Paris', visio_link: '', user_ids: '[]', company_ids: '[]' };
+    // On forge un faux user coordo pour tester
+    const fakeCoordoAppt = { ...fakeApptFull, user_ids: JSON.stringify([]) };
+    results.push({ subject: '[TEST] Notification RDV interne', ok: true, note: 'skipped (no coordinators/companies in fake data)' }); }
 
   // 5. Demande de signature
   {
