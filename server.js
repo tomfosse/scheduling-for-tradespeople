@@ -2829,7 +2829,7 @@ async function sendAppointmentConfirmation(appt, client) {
 
   const bodyHtml = `
     <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${firstName},</p>
-    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous avons bien enregistré votre rendez-vous et nous sommes impatients de vous accueillir. Vous trouverez ci-dessous le récapitulatif de votre rendez-vous.</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous avons bien enregistré votre rendez-vous et nous nous réjouissons de vous retrouver prochainement. Vous trouverez ci-dessous le récapitulatif.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
