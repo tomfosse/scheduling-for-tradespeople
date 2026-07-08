@@ -26,6 +26,7 @@
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
+    <button class="btn btn-ghost btn-sm" id="toggleYearBtn">Vue par année</button>
     <button class="btn btn-ghost btn-sm" id="exportPdfBtn">Export PDF</button>
     <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
       <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
@@ -178,17 +179,21 @@
   let _companies = [], _clients = [], _items = [];
   let _viewByClient = false;
   let _filteredClientId = null; // filtre client actif
+  let _yearView = false;
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
+  function renderCurrentHeader() { if (_yearView) renderYearHeader(); else renderHeader(); }
+  function renderCurrentBody()   { if (_yearView) renderYearBody();   else renderBody(); }
+
   async function render() {
     [_companies, _clients, _items] = await Promise.all([
       DB.getCompanies(), DB.getClients(), DB.getItems()
     ]);
-    renderHeader();
-    renderBody();
+    renderCurrentHeader();
+    renderCurrentBody();
     renderLegend();
     // Populate nature chantier autocomplete
     const dl = document.getElementById('labelSuggestionsEdit');
@@ -402,6 +407,95 @@
 
     document.querySelectorAll('.plan-block').forEach(el => {
       el.addEventListener('click', e => { e.stopPropagation(); openDetail(el.dataset.id); });
+    });
+  }
+
+  function renderYearHeader() {
+    document.getElementById('monthLabel').textContent = String(currentYear);
+    let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
+    for (const m of MONTHS_FR) th += `<th style="text-align:center">${m}</th>`;
+    th += '</tr>';
+    document.getElementById('planHead').innerHTML = th;
+  }
+
+  function renderYearBody() {
+    let rows = _viewByClient ? _clients : _companies;
+
+    if (_filteredClientId) {
+      if (_viewByClient) {
+        rows = rows.filter(r => r.id === _filteredClientId);
+      } else {
+        const activeCompanyIds = new Set(
+          _items.filter(it => it.clientId === _filteredClientId).map(it => it.companyId)
+        );
+        rows = rows.filter(r => activeCompanyIds.has(r.id));
+      }
+    }
+
+    const isArtisan = window._userRole === 'artisan' && window._artisanCompanyId;
+    let artisanAllowedClientIds = null;
+    if (isArtisan) {
+      artisanAllowedClientIds = new Set(
+        _items.filter(it => it.companyId === window._artisanCompanyId).map(it => it.clientId)
+      );
+      if (_viewByClient) rows = rows.filter(r => artisanAllowedClientIds.has(r.id));
+    }
+
+    const yearStart = `${currentYear}-01-01`;
+    const yearEnd   = `${currentYear}-12-31`;
+    const yearItems = _items.filter(it => {
+      const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+      const matchArtisan = !isArtisan || !artisanAllowedClientIds || artisanAllowedClientIds.has(it.clientId);
+      return matchArtisan && it.start <= yearEnd && effEnd >= yearStart;
+    });
+
+    if (!_filteredClientId && !_viewByClient) {
+      const activeCompanyIds = new Set(yearItems.map(it => it.companyId));
+      if (activeCompanyIds.size > 0) rows = rows.filter(r => activeCompanyIds.has(r.id));
+    }
+
+    if (!rows.length) {
+      const noun = _viewByClient ? 'client' : 'société';
+      const href = _viewByClient ? '/clients' : '/societes';
+      document.getElementById('planBody').innerHTML =
+        `<tr><td colspan="99" class="empty">Aucun ${noun}. <a href="${href}">Ajouter un ${noun}</a>.</td></tr>`;
+      return;
+    }
+
+    let html = '';
+    for (const row of rows) {
+      html += '<tr>';
+      html += `<td class="col-company">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${row.color};margin-right:6px;vertical-align:middle"></span>
+        ${esc(row.name)}
+      </td>`;
+
+      for (let m = 0; m < 12; m++) {
+        const monthStart = `${currentYear}-${String(m+1).padStart(2,'0')}-01`;
+        const monthEnd   = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(new Date(currentYear, m+1, 0).getDate()).padStart(2,'0')}`;
+        const monthItems = yearItems.filter(it => {
+          const matchRow = _viewByClient ? it.clientId === row.id : it.companyId === row.id;
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          return matchRow && it.start <= monthEnd && effEnd >= monthStart;
+        });
+        const statuses = [...new Set(monthItems.map(it => it.status))];
+        const dots = statuses.map(s => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${STATUS_COLORS[s] || '#999'};margin-right:2px"></span>`).join('');
+        const cellContent = monthItems.length
+          ? `${dots}<span style="font-size:.72rem;color:var(--muted);margin-left:2px">${monthItems.length}</span>`
+          : '';
+        html += `<td class="year-cell" data-month="${m}" style="text-align:center;vertical-align:middle;cursor:${monthItems.length ? 'pointer' : 'default'};padding:8px 4px">${cellContent}</td>`;
+      }
+      html += '</tr>';
+    }
+    document.getElementById('planBody').innerHTML = html;
+
+    document.querySelectorAll('.year-cell[data-month]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (!el.textContent.trim()) return;
+        currentMonth = parseInt(el.dataset.month, 10);
+        _yearView = false;
+        render();
+      });
     });
   }
 
@@ -739,16 +833,16 @@
     if (!_viewByClient) {
       _viewByClient = true;
       document.getElementById('toggleViewBtn').textContent = 'Vue par société';
-      renderHeader();
+      renderCurrentHeader();
     }
-    renderBody();
+    renderCurrentBody();
     document.getElementById('ficheModal').classList.remove('open');
   });
 
   document.getElementById('clearClientFilter').addEventListener('click', () => {
     _filteredClientId = null;
     document.getElementById('clientFilterBadge').style.display = 'none';
-    renderBody();
+    renderCurrentBody();
   });
 
   document.getElementById('modalClose').addEventListener('click', () =>
@@ -766,11 +860,11 @@
   });
 
   document.getElementById('prevMonth').addEventListener('click', async () => {
-    if (--currentMonth < 0) { currentMonth = 11; currentYear--; }
+    if (_yearView) { currentYear--; } else if (--currentMonth < 0) { currentMonth = 11; currentYear--; }
     await render();
   });
   document.getElementById('nextMonth').addEventListener('click', async () => {
-    if (++currentMonth > 11) { currentMonth = 0; currentYear++; }
+    if (_yearView) { currentYear++; } else if (++currentMonth > 11) { currentMonth = 0; currentYear++; }
     await render();
   });
   document.getElementById('todayBtn').addEventListener('click', async () => {
@@ -784,8 +878,14 @@
   document.getElementById('toggleViewBtn').addEventListener('click', () => {
     _viewByClient = !_viewByClient;
     document.getElementById('toggleViewBtn').textContent = _viewByClient ? 'Vue par société' : 'Vue par client';
-    renderHeader();
-    renderBody();
+    renderCurrentHeader();
+    renderCurrentBody();
+  });
+
+  document.getElementById('toggleYearBtn').addEventListener('click', async () => {
+    _yearView = !_yearView;
+    document.getElementById('toggleYearBtn').textContent = _yearView ? 'Vue par mois' : 'Vue par année';
+    await render();
   });
 
   document.getElementById('exportPdfBtn').addEventListener('click', () => {
