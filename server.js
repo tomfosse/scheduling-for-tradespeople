@@ -3195,6 +3195,7 @@ async function syncCalendarEvent(appt, client, userIds) {
     start: { dateTime: startDt.toISOString(), timeZone: 'Europe/Paris' },
     end:   { dateTime: endDt.toISOString(),   timeZone: 'Europe/Paris' },
     ...(appt.address ? { location: appt.address } : (appt.visio_link ? { location: appt.visio_link } : {})),
+    ...(appt.color_id ? { colorId: String(appt.color_id) } : {}),
   };
 
   const cal = google.calendar({ version: 'v3', auth });
@@ -3335,9 +3336,12 @@ app.get('/api/appointments', requireAuth, (req, res) => {
   res.json(rows);
 });
 
+const GOOGLE_EVENT_COLOR_IDS = ['1','2','3','4','5','6','7','8','9','10','11'];
+
 app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids, address } = req.body;
+  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids, address, color_id } = req.body;
   if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
+  if (color_id && !GOOGLE_EVENT_COLOR_IDS.includes(String(color_id))) return res.status(400).json({ error: 'Couleur invalide.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
 
@@ -3347,9 +3351,9 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
   const companyIdsJson = JSON.stringify(Array.isArray(company_ids) ? company_ids : []);
   const rdvAddress = address || client.address || '';
   db.prepare(`
-    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids, address)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)
-  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson, rdvAddress);
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids, address, color_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?)
+  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson, rdvAddress, color_id || null);
 
   let appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
   writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
@@ -3371,17 +3375,18 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
 });
 
 app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
-  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids, address } = req.body;
+  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids, address, color_id } = req.body;
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+  if (color_id && !GOOGLE_EVENT_COLOR_IDS.includes(String(color_id))) return res.status(400).json({ error: 'Couleur invalide.' });
 
   const userIdsJson = Array.isArray(user_ids) ? JSON.stringify(user_ids) : appt.user_ids;
   const companyIdsJson = Array.isArray(company_ids) ? JSON.stringify(company_ids) : (appt.company_ids || '[]');
   db.prepare(`
-    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=?, address=? WHERE id=?
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=?, address=?, color_id=? WHERE id=?
   `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
          notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status,
-         userIdsJson, companyIdsJson, address ?? appt.address ?? '', req.params.id);
+         userIdsJson, companyIdsJson, address ?? appt.address ?? '', color_id !== undefined ? (color_id || null) : (appt.color_id ?? null), req.params.id);
 
   const updated = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);

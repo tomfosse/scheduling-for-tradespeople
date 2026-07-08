@@ -131,6 +131,7 @@ try { db.prepare("ALTER TABLE appointments ADD COLUMN user_ids TEXT NOT NULL DEF
 try { db.prepare("ALTER TABLE appointments ADD COLUMN google_event_id TEXT DEFAULT NULL").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN company_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN address TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE appointments ADD COLUMN color_id TEXT DEFAULT NULL").run(); } catch {}
 
 // ── Migrations clients ─────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 'M.'").run(); } catch {}

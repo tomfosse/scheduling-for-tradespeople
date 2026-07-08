@@ -133,6 +133,10 @@
           <label>Notes</label>
           <textarea id="rdvNotes" rows="3" placeholder="Objet du rendez-vous, préparation…"></textarea>
         </div>
+        <div class="field">
+          <label>Couleur Google Agenda</label>
+          <div id="rdvColorPicker" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        </div>
       </div>
       <div class="modal-actions">
         <button type="submit" class="btn btn-success" id="rdvSubmitBtn">Enregistrer</button>
@@ -189,7 +193,39 @@
   let _compteRenduClientId = null;
   let _selectedCompanyIds = [];
   let _selectedUserIds = [];
+  let _selectedColorId = '';
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
+
+  var GOOGLE_EVENT_COLORS = [
+    { id: '1',  name: 'Lavande',   hex: '#7986cb' },
+    { id: '2',  name: 'Sauge',     hex: '#33b679' },
+    { id: '3',  name: 'Raisin',    hex: '#8e24aa' },
+    { id: '4',  name: 'Flamant',   hex: '#e67c73' },
+    { id: '5',  name: 'Banane',    hex: '#f6bf26' },
+    { id: '6',  name: 'Mandarine', hex: '#f4511e' },
+    { id: '7',  name: 'Paon',      hex: '#039be5' },
+    { id: '8',  name: 'Graphite',  hex: '#616161' },
+    { id: '9',  name: 'Myrtille',  hex: '#3f51b5' },
+    { id: '10', name: 'Basilic',   hex: '#0b8043' },
+    { id: '11', name: 'Tomate',    hex: '#d50000' },
+  ];
+
+  function renderColorPicker() {
+    var html = '<div title="Couleur par défaut" style="width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid ' +
+      (_selectedColorId === '' ? '#333' : 'transparent') +
+      ';background:repeating-linear-gradient(45deg,#ddd,#ddd 4px,#fff 4px,#fff 8px)" onclick="selectColor(\'\')"></div>';
+    html += GOOGLE_EVENT_COLORS.map(function(c) {
+      var selected = _selectedColorId === c.id;
+      return '<div title="' + c.name + '" style="width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid ' +
+        (selected ? '#333' : 'transparent') + ';background:' + c.hex + '" onclick="selectColor(\'' + c.id + '\')"></div>';
+    }).join('');
+    document.getElementById('rdvColorPicker').innerHTML = html;
+  }
+
+  window.selectColor = function(colorId) {
+    _selectedColorId = colorId;
+    renderColorPicker();
+  };
 
   function esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -358,6 +394,7 @@
     });
     refreshCompanyDropdown();
     refreshUserDropdown();
+    renderColorPicker();
     await loadAppointments();
   }
 
@@ -516,6 +553,7 @@
       notes: document.getElementById('rdvNotes').value,
       company_ids: _selectedCompanyIds,
       user_ids: _selectedUserIds,
+      color_id: _selectedColorId || null,
     };
     if (!payload.client_id || !payload.date) return showModalAlert('Client et date requis.');
     const url = id ? '/api/appointments/' + id : '/api/appointments';
@@ -532,6 +570,8 @@
     document.getElementById('rdvForm').reset();
     setCompanies([]);
     setUsers([]);
+    _selectedColorId = '';
+    renderColorPicker();
     document.getElementById('rdvModalTitle').textContent = 'Nouveau rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Enregistrer';
   }
@@ -551,6 +591,8 @@
     document.getElementById('rdvNotes').value = a.notes || '';
     setCompanies(coIds);
     setUsers(uIds);
+    _selectedColorId = a.color_id || '';
+    renderColorPicker();
     document.getElementById('rdvModalTitle').textContent = 'Modifier le rendez-vous';
     document.getElementById('rdvSubmitBtn').textContent = 'Mettre à jour';
     openRdvModal(id);
