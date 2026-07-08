@@ -3616,7 +3616,11 @@ app.get('/api/google/auth', requireAuth, requireAdmin, (req, res) => {
   const client = getOAuthClient();
   const url = client.generateAuthUrl({
     access_type: 'offline',
-    scope: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/userinfo.email'],
+    scope: [
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/userinfo.email',
+    ],
     prompt: 'consent',
   });
   res.redirect(url);
