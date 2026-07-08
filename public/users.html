@@ -41,9 +41,15 @@
               <input type="text" id="lastName" placeholder="Nom" autocomplete="off">
             </div>
           </div>
-          <div class="field">
-            <label>Identifiant * <span style="font-weight:400;color:var(--muted)">(pour la connexion)</span></label>
-            <input type="text" id="username" placeholder="Ex : pierre.dupont" required autocomplete="off">
+          <div class="field" style="display:grid;grid-template-columns:1fr auto;gap:8px">
+            <div>
+              <label>Identifiant * <span style="font-weight:400;color:var(--muted)">(pour la connexion)</span></label>
+              <input type="text" id="username" placeholder="Ex : pierre.dupont" required autocomplete="off">
+            </div>
+            <div>
+              <label>Initiales <span style="font-weight:400;color:var(--muted)">(agenda Google)</span></label>
+              <input type="text" id="initials" placeholder="Ex : PD" maxlength="3" style="width:70px;text-transform:uppercase" autocomplete="off">
+            </div>
           </div>
           <div class="field">
             <label>Adresse email * <span id="emailHint" style="font-weight:400;color:var(--muted)">(le mot de passe temporaire y sera envoyé)</span></label>
@@ -147,7 +153,7 @@
       const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ');
       html += `<tr>
         <td>
-          <strong>${esc(fullName || u.username)}</strong>${isMe ? '<span style="color:var(--muted);font-size:.8rem"> (vous)</span>' : ''}
+          <strong>${esc(fullName || u.username)}</strong>${isMe ? '<span style="color:var(--muted);font-size:.8rem"> (vous)</span>' : ''}${u.initials ? ` <span style="font-size:.75rem;color:#7c3aed;font-weight:700">[${esc(u.initials)}]</span>` : ''}
           ${fullName ? `<br><span style="color:var(--muted);font-size:.8rem">@${esc(u.username)}</span>` : ''}
           ${u.email ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(u.email)}</span>` : ''}
           ${u.role === 'artisan' && u.company_id ? (() => { const co = _companies.find(c => c.id === u.company_id); return co ? `<br><span style="color:var(--muted);font-size:.8rem">🏢 ${esc(co.name)}</span>` : ''; })() : ''}
@@ -175,6 +181,7 @@
     document.getElementById('lastName').value  = u.last_name || '';
     document.getElementById('username').value  = u.username;
     document.getElementById('email').value     = u.email || '';
+    document.getElementById('initials').value  = u.initials || '';
     document.getElementById('password').value  = '';
     document.getElementById('role').value      = u.role || 'modifier';
     document.getElementById('companyField').style.display = u.role === 'artisan' ? '' : 'none';
@@ -203,6 +210,7 @@
     document.getElementById('editId').value    = '';
     document.getElementById('firstName').value = '';
     document.getElementById('lastName').value  = '';
+    document.getElementById('initials').value  = '';
     document.getElementById('role').value      = 'modifier';
     document.getElementById('companyField').style.display = 'none';
     document.getElementById('companyId').value = '';
@@ -222,16 +230,17 @@
     const lastName  = document.getElementById('lastName').value.trim();
     const username  = document.getElementById('username').value.trim();
     const email     = document.getElementById('email').value.trim();
+    const initials  = document.getElementById('initials').value.trim();
     const password  = document.getElementById('password').value;
     const role      = document.getElementById('role').value;
     const companyId = role === 'artisan' ? document.getElementById('companyId').value : '';
 
     try {
       if (id) {
-        await DB.updateUser(id, { username, first_name: firstName, last_name: lastName, email, password: password || undefined, role, company_id: companyId });
+        await DB.updateUser(id, { username, first_name: firstName, last_name: lastName, email, initials, password: password || undefined, role, company_id: companyId });
         showAlert('Utilisateur mis à jour.');
       } else {
-        await DB.createUser({ username, first_name: firstName, last_name: lastName, email, role, company_id: companyId });
+        await DB.createUser({ username, first_name: firstName, last_name: lastName, email, initials, role, company_id: companyId });
         showAlert(`Utilisateur créé. Un email avec les identifiants a été envoyé à ${email}.`);
       }
       resetForm();

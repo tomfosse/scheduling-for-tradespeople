@@ -178,7 +178,7 @@ app.get('/api/me', (req, res) => {
 // ── Users (admin only) ───────────────────────────────────────────
 
 app.get('/api/users', requireAuth, requireAdmin, (req, res) => {
-  res.json(db.prepare('SELECT id, username, first_name, last_name, email, is_admin, role, company_id FROM users ORDER BY username').all()
+  res.json(db.prepare('SELECT id, username, first_name, last_name, email, is_admin, role, company_id, initials FROM users ORDER BY username').all()
     .map(u => ({ ...u, role: u.role || (u.is_admin ? 'admin' : 'modifier'), isAdmin: u.role === 'admin' || !!u.is_admin })));
 });
 
@@ -274,7 +274,7 @@ async function sendWelcomeEmail(to, username, tempPassword) {
 }
 
 app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
-  const { username, first_name = '', last_name = '', email = '', role = 'modifier', company_id = null } = req.body;
+  const { username, first_name = '', last_name = '', email = '', role = 'modifier', company_id = null, initials = '' } = req.body;
   if (!username?.trim())
     return res.status(400).json({ error: 'Nom d\'utilisateur requis.' });
   if (!email?.trim())
@@ -289,16 +289,17 @@ app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
   const hash    = bcrypt.hashSync(tempPassword, 10);
   const isAdmin = role === 'admin' ? 1 : 0;
   const coId    = role === 'artisan' ? (company_id || null) : null;
-  db.prepare('INSERT INTO users (id, username, first_name, last_name, password_hash, is_admin, role, email, company_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, username.trim(), first_name.trim(), last_name.trim(), hash, isAdmin, role, email.trim(), coId);
+  const inits   = String(initials || '').trim().toUpperCase().slice(0, 3);
+  db.prepare('INSERT INTO users (id, username, first_name, last_name, password_hash, is_admin, role, email, company_id, initials) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, username.trim(), first_name.trim(), last_name.trim(), hash, isAdmin, role, email.trim(), coId, inits);
   writeLog('UTILISATEUR', `Créé : "${username.trim()}" (rôle : ${role}, email : ${email.trim()})`, req.session.username);
 
   await sendWelcomeEmail(email.trim(), username.trim(), tempPassword);
-  res.status(201).json({ id, username: username.trim(), first_name: first_name.trim(), last_name: last_name.trim(), email: email.trim(), role, company_id: coId, isAdmin: !!isAdmin });
+  res.status(201).json({ id, username: username.trim(), first_name: first_name.trim(), last_name: last_name.trim(), email: email.trim(), role, company_id: coId, initials: inits, isAdmin: !!isAdmin });
 });
 
 app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
-  const { username, first_name = '', last_name = '', email = '', password, role = 'modifier', company_id = null } = req.body;
+  const { username, first_name = '', last_name = '', email = '', password, role = 'modifier', company_id = null, initials = '' } = req.body;
   if (!username?.trim()) return res.status(400).json({ error: 'Le nom d\'utilisateur est requis.' });
   if (!['admin','modifier','viewer','planneur','artisan'].includes(role))
     return res.status(400).json({ error: 'Rôle invalide.' });
@@ -306,19 +307,20 @@ app.put('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (existing) return res.status(409).json({ error: 'Ce nom d\'utilisateur existe déjà.' });
   const isAdmin = role === 'admin' ? 1 : 0;
   const coId    = role === 'artisan' ? (company_id || null) : null;
+  const inits   = String(initials || '').trim().toUpperCase().slice(0, 3);
 
   if (password) {
     if (password.length < 6) return res.status(400).json({ error: 'Le mot de passe doit faire au moins 6 caractères.' });
     const hash = bcrypt.hashSync(password, 10);
-    db.prepare('UPDATE users SET username=?, first_name=?, last_name=?, email=?, password_hash=?, is_admin=?, role=?, company_id=? WHERE id=?')
-      .run(username.trim(), first_name.trim(), last_name.trim(), email.trim(), hash, isAdmin, role, coId, req.params.id);
+    db.prepare('UPDATE users SET username=?, first_name=?, last_name=?, email=?, password_hash=?, is_admin=?, role=?, company_id=?, initials=? WHERE id=?')
+      .run(username.trim(), first_name.trim(), last_name.trim(), email.trim(), hash, isAdmin, role, coId, inits, req.params.id);
     writeLog('UTILISATEUR', `Modifié (mdp inclus) : "${username.trim()}" (rôle : ${role})`, req.session.username);
   } else {
-    db.prepare('UPDATE users SET username=?, first_name=?, last_name=?, email=?, is_admin=?, role=?, company_id=? WHERE id=?')
-      .run(username.trim(), first_name.trim(), last_name.trim(), email.trim(), isAdmin, role, coId, req.params.id);
+    db.prepare('UPDATE users SET username=?, first_name=?, last_name=?, email=?, is_admin=?, role=?, company_id=?, initials=? WHERE id=?')
+      .run(username.trim(), first_name.trim(), last_name.trim(), email.trim(), isAdmin, role, coId, inits, req.params.id);
     writeLog('UTILISATEUR', `Modifié : "${username.trim()}" (rôle : ${role})`, req.session.username);
   }
-  res.json({ id: req.params.id, username: username.trim(), first_name: first_name.trim(), last_name: last_name.trim(), email: email.trim(), role, company_id: coId, isAdmin: !!isAdmin });
+  res.json({ id: req.params.id, username: username.trim(), first_name: first_name.trim(), last_name: last_name.trim(), email: email.trim(), role, company_id: coId, initials: inits, isAdmin: !!isAdmin });
 });
 
 app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
