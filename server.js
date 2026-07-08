@@ -2816,6 +2816,14 @@ async function sendAppointmentConfirmation(appt, client) {
 
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
 
+  let coordinatorIds = [];
+  try { coordinatorIds = JSON.parse(appt.user_ids || '[]'); } catch {}
+  const coordinatorNames = coordinatorIds.length
+    ? db.prepare(`SELECT first_name, last_name, username FROM users WHERE id IN (${coordinatorIds.map(() => '?').join(',')})`)
+        .all(...coordinatorIds)
+        .map(u => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username)
+    : [];
+
   const infoRow = (icon, label, content, first = false) =>
     `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
       <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
@@ -2825,6 +2833,7 @@ async function sendAppointmentConfirmation(appt, client) {
   const infoRows = [
     infoRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`, true),
     appt.address ? infoRow('📍', 'ADRESSE', esc(appt.address)) : '',
+    coordinatorNames.length ? infoRow('👤', coordinatorNames.length > 1 ? 'COORDINATEURS' : 'COORDINATEUR', esc(coordinatorNames.join(', '))) : '',
     appt.visio_link ? infoRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrl}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : '',
     appt.notes ? infoRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : '',
   ].filter(Boolean).join('');
