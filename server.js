@@ -3176,10 +3176,14 @@ async function syncCalendarEvent(appt, client, userIds) {
 
   const event = {
     summary: title,
-    description: [appt.notes || '', appt.visio_link ? `Lien visio : ${appt.visio_link}` : ''].filter(Boolean).join('\n'),
+    description: [
+      appt.notes || '',
+      appt.address ? `Adresse : ${appt.address}` : '',
+      appt.visio_link ? `Lien visio : ${appt.visio_link}` : '',
+    ].filter(Boolean).join('\n'),
     start: { dateTime: startDt.toISOString(), timeZone: 'Europe/Paris' },
     end:   { dateTime: endDt.toISOString(),   timeZone: 'Europe/Paris' },
-    ...(appt.visio_link ? { location: appt.visio_link } : {}),
+    ...(appt.address ? { location: appt.address } : (appt.visio_link ? { location: appt.visio_link } : {})),
   };
 
   const cal = google.calendar({ version: 'v3', auth });
