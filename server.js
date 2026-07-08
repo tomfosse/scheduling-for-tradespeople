@@ -944,19 +944,25 @@ app.delete('/api/items/:id', requirePlannerOrAbove, (req, res) => {
 // ── History ───────────────────────────────────────────────────────
 
 app.get('/api/history/:clientId', requireAuth, (req, res) => {
-  const entries = db.prepare('SELECT * FROM history WHERE client_id=? ORDER BY created_at DESC').all(req.params.clientId);
+  const entries = db.prepare(`
+    SELECT h.*, a.date AS appointment_date
+    FROM history h LEFT JOIN appointments a ON a.id = h.appointment_id
+    WHERE h.client_id=? ORDER BY h.created_at DESC
+  `).all(req.params.clientId);
   res.json(entries);
 });
 
 app.post('/api/history', requireModifier, (req, res) => {
-  const { clientId, text } = req.body;
+  const { clientId, text, type = 'note', appointmentId = null } = req.body;
   if (!clientId || !text?.trim()) return res.status(400).json({ error: 'clientId et text sont requis.' });
+  if (!['note', 'compte_rendu'].includes(type)) return res.status(400).json({ error: 'Type invalide.' });
   const id = uid();
   const created_at = new Date().toISOString();
-  db.prepare('INSERT INTO history (id, client_id, text, created_at) VALUES (?, ?, ?, ?)').run(id, clientId, text.trim(), created_at);
+  db.prepare('INSERT INTO history (id, client_id, text, created_at, type, appointment_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, clientId, text.trim(), created_at, type, appointmentId || null);
   const clName = db.prepare('SELECT name FROM clients WHERE id=?').get(clientId)?.name || clientId;
-  writeLog('HISTORIQUE', `Note ajoutée pour "${clName}" : "${text.trim().slice(0, 80)}"`, req.session.username);
-  res.status(201).json({ id, client_id: clientId, text: text.trim(), created_at });
+  writeLog('HISTORIQUE', `${type === 'compte_rendu' ? 'Compte rendu ajouté' : 'Note ajoutée'} pour "${clName}" : "${text.trim().slice(0, 80)}"`, req.session.username);
+  res.status(201).json({ id, client_id: clientId, text: text.trim(), created_at, type, appointment_id: appointmentId || null });
 });
 
 app.delete('/api/history/:id', requireModifier, (req, res) => {

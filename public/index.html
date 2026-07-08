@@ -621,13 +621,21 @@
 
     function renderHistPanel(entries) {
       const list = entries.length
-        ? entries.map(e => `<div class="history-entry" style="border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:8px;background:#fafbfc">
+        ? entries.map(e => {
+            const isCr = e.type === 'compte_rendu';
+            const rdvDate = e.appointment_date ? e.appointment_date.split('-').reverse().join('/') : '';
+            const badge = isCr
+              ? `<a href="/rdv?open=${e.appointment_id || ''}" style="display:inline-block;font-size:.72rem;font-weight:700;color:#7c3aed;background:#f3e8ff;border-radius:10px;padding:1px 9px;text-decoration:none;margin-bottom:5px">📋 Compte rendu${rdvDate ? ` — RDV du ${rdvDate}` : ''}</a>`
+              : `<span style="display:inline-block;font-size:.72rem;font-weight:700;color:#6b7280;background:#f1f5f9;border-radius:10px;padding:1px 9px;margin-bottom:5px">📝 Note interne</span>`;
+            return `<div class="history-entry" style="border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:8px;background:#fafbfc">
+            <div>${badge}</div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
               <span style="font-size:.9rem;color:var(--text);white-space:pre-wrap;flex:1">${esc(e.text)}</span>
               ${!['viewer','artisan'].includes(window._userRole) ? `<button class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:.8rem;color:var(--danger);flex-shrink:0" onclick="deleteHistEntry('${e.id}','${clientId}')">×</button>` : ''}
             </div>
             <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${e.created_at ? e.created_at.replace('T',' ').slice(0,16) : ''}</div>
-          </div>`).join('')
+          </div>`;
+          }).join('')
         : `<p style="color:var(--muted);font-size:.9rem">Aucune entrée d'historique.</p>`;
 
       return `${!['viewer','artisan'].includes(window._userRole) ? `<div style="margin-bottom:12px">

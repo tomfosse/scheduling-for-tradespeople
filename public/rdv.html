@@ -163,11 +163,30 @@
   </div>
 </div>
 
+<!-- Compte rendu modal -->
+<div class="modal-overlay" id="compteRenduModal">
+  <div class="modal" style="max-width:480px">
+    <h3>Compte rendu de rendez-vous</h3>
+    <div class="alert" id="compteRenduAlert"></div>
+    <div class="field" style="margin-top:12px">
+      <label>Ce qui a été dit / décidé</label>
+      <textarea id="compteRenduText" rows="6" placeholder="Ex. : Devis validé, RDV chantier fixé au…" style="width:100%;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:.9rem;resize:vertical"></textarea>
+    </div>
+    <p style="font-size:.82rem;color:var(--muted);margin-top:8px">Ce compte rendu sera ajouté à l'historique du client.</p>
+    <div class="modal-actions">
+      <button class="btn btn-success" id="compteRenduSaveBtn">Enregistrer</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('compteRenduModal').classList.remove('open')">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
   let _clients = [], _appointments = [], _companies = [], _users = [];
   let _visioRdvId = null;
+  let _compteRenduRdvId = null;
+  let _compteRenduClientId = null;
   let _selectedCompanyIds = [];
   let _selectedUserIds = [];
   const canEdit = () => !window._userRole || !['viewer','planneur'].includes(window._userRole);
@@ -405,6 +424,7 @@
         if (!a.followup_72h_sent) {
           html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
         }
+        html += '<button class="btn btn-ghost btn-sm" onclick="openCompteRenduModal(\'' + a.id + '\',\'' + a.client_id + '\')">Compte rendu</button>';
         html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
         html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
         html += '</div>';
@@ -447,6 +467,40 @@
       document.getElementById('visioModal').classList.remove('open');
       showAlert('Lien visio envoyé au client par email.');
       await loadAppointments();
+    }
+  };
+
+  // ── Compte rendu modal ───────────────────────────────────────────
+  function openCompteRenduModal(rdvId, clientId) {
+    _compteRenduRdvId = rdvId;
+    _compteRenduClientId = clientId;
+    document.getElementById('compteRenduText').value = '';
+    document.getElementById('compteRenduAlert').className = 'alert';
+    document.getElementById('compteRenduModal').classList.add('open');
+  }
+  document.getElementById('compteRenduModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('compteRenduSaveBtn').onclick = async function() {
+    const text = document.getElementById('compteRenduText').value.trim();
+    if (!text) {
+      document.getElementById('compteRenduAlert').textContent = 'Veuillez saisir un compte rendu.';
+      document.getElementById('compteRenduAlert').className = 'alert alert-error show';
+      return;
+    }
+    document.getElementById('compteRenduSaveBtn').disabled = true;
+    const r = await fetch('/api/history', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: _compteRenduClientId, appointmentId: _compteRenduRdvId, type: 'compte_rendu', text: text }),
+    });
+    document.getElementById('compteRenduSaveBtn').disabled = false;
+    if (!r.ok) {
+      const d = await r.json();
+      document.getElementById('compteRenduAlert').textContent = d.error || 'Erreur.';
+      document.getElementById('compteRenduAlert').className = 'alert alert-error show';
+    } else {
+      document.getElementById('compteRenduModal').classList.remove('open');
+      showAlert('Compte rendu ajouté à l\'historique du client.');
     }
   };
 

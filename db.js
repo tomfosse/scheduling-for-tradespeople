@@ -142,6 +142,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS history (
   text TEXT NOT NULL,
   created_at TEXT NOT NULL
 )`);
+try { db.prepare("ALTER TABLE history ADD COLUMN type TEXT NOT NULL DEFAULT 'note'").run(); } catch {}
+try { db.prepare("ALTER TABLE history ADD COLUMN appointment_id TEXT DEFAULT NULL").run(); } catch {}
 
 // ── Appointments table ────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS appointments (
