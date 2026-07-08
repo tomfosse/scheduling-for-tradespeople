@@ -2560,6 +2560,102 @@ app.post('/api/recap/run', requireAuth, requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Export PDF du planning (mois affiché) ─────────────────────────
+
+function generatePlanningMonthPDF(items, companies, clients, year, month, clientId) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const chunks = [];
+    doc.on('data', c => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+    const firstDay = `${year}-${String(month).padStart(2,'0')}-01`;
+    const lastDayNum = new Date(year, month, 0).getDate();
+    const lastDay = `${year}-${String(month).padStart(2,'0')}-${String(lastDayNum).padStart(2,'0')}`;
+
+    let monthItems = items
+      .filter(it => it.start <= lastDay && (it.extension_end || it.end) >= firstDay)
+      .sort((a, b) => a.start.localeCompare(b.start));
+    if (clientId) monthItems = monthItems.filter(it => it.client_id === clientId);
+
+    const clientLabel = clientId ? (clients.find(c => c.id === clientId)?.name || '') : '';
+
+    doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Planning', { align: 'center' });
+    doc.fontSize(10).fillColor('#666').text(
+      `${MONTHS_FR[month - 1]} ${year}${clientLabel ? ' — ' + clientLabel : ''} — ${monthItems.length} chantier(s)`,
+      { align: 'center' }
+    );
+    doc.moveDown(1.5);
+
+    if (!monthItems.length) {
+      doc.fontSize(12).fillColor('#444').text('Aucun chantier sur cette période.');
+      doc.end(); return;
+    }
+
+    const colX = [40, 170, 290, 370, 450];
+    const colW = [125, 115, 75,  75,  90];
+    const rowH = 22;
+
+    function drawHeader(y) {
+      doc.rect(40, y, 515, rowH).fill('#3c6289');
+      doc.fontSize(9).fillColor('#fff');
+      ['Société', 'Client', 'Début', 'Fin', 'État'].forEach((h, i) => {
+        doc.text(h, colX[i] + 4, y + 6, { width: colW[i], lineBreak: false });
+      });
+    }
+
+    const STATUS_FR = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé', en_attente: 'En attente' };
+
+    let y = doc.y;
+    drawHeader(y);
+    y += rowH;
+
+    monthItems.forEach((it, idx) => {
+      if (y > 760) { doc.addPage(); y = 40; drawHeader(y); y += rowH; }
+      const co = companies.find(c => c.id === it.company_id);
+      const cl = clients.find(c => c.id === it.client_id);
+      const bg = idx % 2 === 0 ? '#f7f9fc' : '#ffffff';
+      doc.rect(40, y, 515, rowH).fill(bg);
+      doc.fontSize(8).fillColor('#222');
+      const cells = [
+        co?.name || '—',
+        cl?.name || '—',
+        formatDateFR(it.start),
+        formatDateFR(it.extension_end || it.end),
+        STATUS_FR[it.status] || it.status,
+      ];
+      cells.forEach((val, i) => {
+        doc.text(String(val), colX[i] + 4, y + 7, { width: colW[i] - 6, lineBreak: false, ellipsis: true });
+      });
+      doc.moveTo(40, y + rowH).lineTo(555, y + rowH).strokeColor('#dde3ec').lineWidth(0.5).stroke();
+      y += rowH;
+    });
+
+    doc.end();
+  });
+}
+
+app.get('/api/planning/export-pdf', requireAuth, async (req, res) => {
+  const year = parseInt(req.query.year, 10);
+  const month = parseInt(req.query.month, 10); // 1-12
+  if (!year || !month || month < 1 || month > 12) return res.status(400).json({ error: 'year et month (1-12) requis.' });
+
+  const items     = db.prepare('SELECT * FROM items ORDER BY start').all();
+  const companies = db.prepare('SELECT * FROM companies').all();
+  const clients   = db.prepare('SELECT * FROM clients').all();
+
+  try {
+    const pdfBuffer = await generatePlanningMonthPDF(items, companies, clients, year, month, req.query.clientId || null);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="planning-${year}-${String(month).padStart(2,'0')}.pdf"`);
+    res.send(pdfBuffer);
+  } catch (e) {
+    res.status(500).json({ error: `Échec génération PDF : ${e.message}` });
+  }
+});
+
 // ── Interactions : Rendez-vous ─────────────────────────────────────
 
 const ASSIST_RENOV_CONTACT = {

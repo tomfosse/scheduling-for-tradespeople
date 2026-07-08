@@ -26,6 +26,7 @@
     </div>
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
+    <button class="btn btn-ghost btn-sm" id="exportPdfBtn">Export PDF</button>
     <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
       <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
       <button id="clearClientFilter" title="Supprimer le filtre" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:1rem;padding:0;line-height:1">×</button>
@@ -785,6 +786,12 @@
     document.getElementById('toggleViewBtn').textContent = _viewByClient ? 'Vue par société' : 'Vue par client';
     renderHeader();
     renderBody();
+  });
+
+  document.getElementById('exportPdfBtn').addEventListener('click', () => {
+    const params = new URLSearchParams({ year: currentYear, month: currentMonth + 1 });
+    if (_filteredClientId) params.set('clientId', _filteredClientId);
+    window.open('/api/planning/export-pdf?' + params.toString(), '_blank');
   });
 
   // ── Extension modal ───────────────────────────────────────────────
