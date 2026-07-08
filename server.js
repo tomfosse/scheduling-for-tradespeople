@@ -3145,6 +3145,11 @@ function getStoredGoogleTokens() {
   return row ? JSON.parse(row.value) : null;
 }
 
+function getGoogleCalendarId() {
+  const row = db.prepare("SELECT value FROM settings WHERE key='google_calendar_id'").get();
+  return row?.value || 'primary';
+}
+
 function getAuthenticatedGoogleClient() {
   const tokens = getStoredGoogleTokens();
   if (!tokens || !process.env.GOOGLE_CLIENT_ID) return null;
@@ -3193,12 +3198,13 @@ async function syncCalendarEvent(appt, client, userIds) {
   };
 
   const cal = google.calendar({ version: 'v3', auth });
+  const calendarId = getGoogleCalendarId();
   try {
     if (appt.google_event_id) {
-      const r = await cal.events.update({ calendarId: 'primary', eventId: appt.google_event_id, requestBody: event });
+      const r = await cal.events.update({ calendarId, eventId: appt.google_event_id, requestBody: event });
       return r.data.id;
     } else {
-      const r = await cal.events.insert({ calendarId: 'primary', requestBody: event });
+      const r = await cal.events.insert({ calendarId, requestBody: event });
       return r.data.id;
     }
   } catch(e) {
@@ -3212,7 +3218,7 @@ async function deleteCalendarEvent(eventId) {
   const auth = getAuthenticatedGoogleClient();
   if (!auth) return;
   const cal = google.calendar({ version: 'v3', auth });
-  try { await cal.events.delete({ calendarId: 'primary', eventId }); } catch(e) {
+  try { await cal.events.delete({ calendarId: getGoogleCalendarId(), eventId }); } catch(e) {
     console.error('Google Calendar delete error:', e.message);
   }
 }
@@ -3480,7 +3486,28 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
 app.get('/api/google/status', requireAuth, requireAdmin, (req, res) => {
   if (!process.env.GOOGLE_CLIENT_ID) return res.json({ connected: false, configured: false });
   const tokens = getStoredGoogleTokens();
-  res.json({ connected: !!tokens, configured: true, email: tokens?.email || null });
+  res.json({ connected: !!tokens, configured: true, email: tokens?.email || null, calendarId: getGoogleCalendarId() });
+});
+
+app.get('/api/google/calendars', requireAuth, requireAdmin, async (req, res) => {
+  const auth = getAuthenticatedGoogleClient();
+  if (!auth) return res.status(400).json({ error: 'Compte Google non connecté.' });
+  try {
+    const cal = google.calendar({ version: 'v3', auth });
+    const r = await cal.calendarList.list();
+    const calendars = (r.data.items || []).map(c => ({ id: c.id, summary: c.summary, primary: !!c.primary }));
+    res.json(calendars);
+  } catch (e) {
+    res.status(500).json({ error: `Impossible de récupérer les agendas : ${e.message}` });
+  }
+});
+
+app.post('/api/google/calendar', requireAuth, requireAdmin, (req, res) => {
+  const { calendarId } = req.body;
+  if (!calendarId?.trim()) return res.status(400).json({ error: 'calendarId requis.' });
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('google_calendar_id', ?)").run(calendarId.trim());
+  writeLog('GOOGLE', `Agenda cible changé : ${calendarId.trim()}`, req.session.username);
+  res.json({ ok: true, calendarId: calendarId.trim() });
 });
 
 app.get('/api/google/auth', requireAuth, requireAdmin, (req, res) => {

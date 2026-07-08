@@ -77,7 +77,15 @@ GOOGLE_REDIRECT_URI=https://votre-domaine.com/api/google/callback</pre>
             <div style="font-size:.85rem;color:var(--muted)">${s.email || 'Compte Google'}</div>
           </div>
         </div>
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:6px">Agenda cible pour les RDV</label>
+          <select id="calendarSelect" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:.9rem">
+            <option value="${s.calendarId}">Chargement des agendas…</option>
+          </select>
+          <div id="calendarAlert" class="alert" style="margin-top:8px"></div>
+        </div>
         <button class="btn btn-danger btn-sm" onclick="disconnect()">Déconnecter</button>`;
+      loadCalendars(s.calendarId);
     } else {
       card.innerHTML += `
         <div style="display:flex;align-items:center;gap:12px;padding:14px;background:#fafafa;border-radius:8px;border:1px solid var(--border);margin-bottom:16px">
@@ -98,6 +106,39 @@ GOOGLE_REDIRECT_URI=https://votre-domaine.com/api/google/callback</pre>
     if (!confirm('Déconnecter le compte Google ? Les prochains RDV ne seront plus synchronisés.')) return;
     await fetch('/api/google/disconnect', { method: 'POST' });
     location.href = '/google-settings';
+  }
+
+  async function loadCalendars(currentId) {
+    const sel = document.getElementById('calendarSelect');
+    const alertEl = document.getElementById('calendarAlert');
+    const r = await fetch('/api/google/calendars');
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      alertEl.textContent = d.error || 'Impossible de charger la liste des agendas.';
+      alertEl.className = 'alert alert-error show';
+      return;
+    }
+    const calendars = await r.json();
+    sel.innerHTML = calendars.map(c =>
+      `<option value="${c.id}" ${c.id === currentId ? 'selected' : ''}>${c.summary}${c.primary ? ' (agenda principal)' : ''}</option>`
+    ).join('');
+    if (!calendars.some(c => c.id === currentId)) {
+      sel.insertAdjacentHTML('afterbegin', `<option value="${currentId}" selected>${currentId}</option>`);
+    }
+    sel.onchange = async () => {
+      const r2 = await fetch('/api/google/calendar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendarId: sel.value }),
+      });
+      if (!r2.ok) {
+        const d = await r2.json().catch(() => ({}));
+        alertEl.textContent = d.error || 'Erreur lors de la sauvegarde.';
+        alertEl.className = 'alert alert-error show';
+      } else {
+        alertEl.textContent = 'Agenda cible mis à jour.';
+        alertEl.className = 'alert alert-success show';
+      }
+    };
   }
 
   loadStatus();
