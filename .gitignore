@@ -3,4 +3,5 @@ node_modules/
 *.db-shm
 *.db-wal
 backups/
+uploads/
 .env
