@@ -45,6 +45,12 @@
     .rdv-notes { font-size: .82rem; color: #555; margin-top: 5px; font-style: italic; white-space: pre-wrap; }
     .rdv-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 0 20px 14px 88px; }
 
+    .rdv-section-divider {
+      margin: 24px 0 12px; padding-top: 16px; border-top: 2px solid var(--border);
+      font-size: .8rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+
     @media(max-width:600px) {
       .rdv-actions { padding-left: 20px; }
       .rdv-date-block { min-width: 44px; }
@@ -413,6 +419,51 @@
     }).filter(Boolean).join(', ');
   }
 
+  function renderCardHtml(a) {
+    var d = fmtDate(a.date);
+    var companies = getCompanyLabels(a);
+    var uIds2 = []; try { uIds2 = JSON.parse(a.user_ids || '[]'); } catch(e) {}
+    var userLabels = uIds2.map(function(id) {
+      var u = _users.find(function(x) { return x.id === id; });
+      return u ? ([u.first_name, u.last_name].filter(Boolean).join(' ') || u.username) : null;
+    }).filter(Boolean).join(', ');
+    var visioLink = a.visio_link || '';
+    var visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
+
+    var html = '<div class="rdv-card" data-rdv-id="' + a.id + '">';
+    html += '<div class="rdv-card-top">';
+    html += '<div class="rdv-date-block">';
+    html += '<div class="day">' + esc(d.day) + '</div>';
+    html += '<div class="month">' + esc(d.month) + '</div>';
+    if (a.time) html += '<div class="time">' + esc(a.time) + '</div>';
+    html += '</div>';
+    html += '<div class="rdv-meta">';
+    html += '<div class="rdv-client">' + esc(a.client_name || '—') + '</div>';
+    if (companies) html += '<div class="rdv-companies">🏢 ' + esc(companies) + '</div>';
+    if (userLabels) html += '<div class="rdv-companies" style="color:#7c3aed">👤 ' + esc(userLabels) + '</div>';
+    if (a.notes) html += '<div class="rdv-notes">' + esc(a.notes) + '</div>';
+    html += '</div>';
+    html += '<span class="status-badge ' + (RDV_CLASS[a.status] || '') + '">' + (RDV_STATUS[a.status] || esc(a.status)) + '</span>';
+    html += '</div>';
+
+    if (canEdit()) {
+      html += '<div class="rdv-actions">';
+      if (visioHref) {
+        html += '<a href="' + esc(visioHref) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Ouvrir visio</a>';
+      }
+      html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
+      if (!a.followup_72h_sent) {
+        html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
+      }
+      html += '<button class="btn btn-ghost btn-sm" onclick="openCompteRenduModal(\'' + a.id + '\',\'' + a.client_id + '\')">Compte rendu</button>';
+      html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
+      html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderAppointments() {
     const filter = document.getElementById('rdvFilterStatus').value;
     const list = filter ? _appointments.filter(function(a) { return a.status === filter; }) : _appointments;
@@ -423,50 +474,15 @@
       return;
     }
 
+    const today = toYMD(new Date());
+    const upcoming = list.filter(function(a) { return a.date >= today; });
+    const past = list.filter(function(a) { return a.date < today; });
+
     var html = '';
-    for (var i = 0; i < list.length; i++) {
-      var a = list[i];
-      var d = fmtDate(a.date);
-      var companies = getCompanyLabels(a);
-      var uIds2 = []; try { uIds2 = JSON.parse(a.user_ids || '[]'); } catch(e) {}
-      var userLabels = uIds2.map(function(id) {
-        var u = _users.find(function(x) { return x.id === id; });
-        return u ? ([u.first_name, u.last_name].filter(Boolean).join(' ') || u.username) : null;
-      }).filter(Boolean).join(', ');
-      var visioLink = a.visio_link || '';
-      var visioHref = visioLink && !/^https?:\/\//i.test(visioLink) ? 'https://' + visioLink : visioLink;
-
-      html += '<div class="rdv-card" data-rdv-id="' + a.id + '">';
-      html += '<div class="rdv-card-top">';
-      html += '<div class="rdv-date-block">';
-      html += '<div class="day">' + esc(d.day) + '</div>';
-      html += '<div class="month">' + esc(d.month) + '</div>';
-      if (a.time) html += '<div class="time">' + esc(a.time) + '</div>';
-      html += '</div>';
-      html += '<div class="rdv-meta">';
-      html += '<div class="rdv-client">' + esc(a.client_name || '—') + '</div>';
-      if (companies) html += '<div class="rdv-companies">🏢 ' + esc(companies) + '</div>';
-      if (userLabels) html += '<div class="rdv-companies" style="color:#7c3aed">👤 ' + esc(userLabels) + '</div>';
-      if (a.notes) html += '<div class="rdv-notes">' + esc(a.notes) + '</div>';
-      html += '</div>';
-      html += '<span class="status-badge ' + (RDV_CLASS[a.status] || '') + '">' + (RDV_STATUS[a.status] || esc(a.status)) + '</span>';
-      html += '</div>';
-
-      if (canEdit()) {
-        html += '<div class="rdv-actions">';
-        if (visioHref) {
-          html += '<a href="' + esc(visioHref) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Ouvrir visio</a>';
-        }
-        html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
-        if (!a.followup_72h_sent) {
-          html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
-        }
-        html += '<button class="btn btn-ghost btn-sm" onclick="openCompteRenduModal(\'' + a.id + '\',\'' + a.client_id + '\')">Compte rendu</button>';
-        html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
-        html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
-        html += '</div>';
-      }
-      html += '</div>';
+    for (var i = 0; i < upcoming.length; i++) html += renderCardHtml(upcoming[i]);
+    if (past.length) {
+      html += '<div class="rdv-section-divider">Anciens RDV</div>';
+      for (var j = 0; j < past.length; j++) html += renderCardHtml(past[j]);
     }
     el.innerHTML = html;
   }
