@@ -2560,96 +2560,151 @@ app.post('/api/recap/run', requireAuth, requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Export PDF du planning (mois affiché) ─────────────────────────
+// ── Export PDF du planning (Gantt paysage, mois ou année) ─────────
 
-function generatePlanningMonthPDF(items, companies, clients, year, month, clientId) {
+function computeGanttLanes(items) {
+  const sorted = [...items].sort((a, b) => a.s - b.s);
+  const lanes = [];
+  for (const item of sorted) {
+    let placed = false;
+    for (const lane of lanes) {
+      if (lane.every(it => it.e < item.s || it.s > item.e)) { lane.push(item); placed = true; break; }
+    }
+    if (!placed) lanes.push([item]);
+  }
+  return lanes;
+}
+
+function generateGanttPDF({ mode, year, month, entityType, entityIds, items, companies, clients }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const doc = new PDFDocument({ margin: 30, size: 'A4', layout: 'landscape' });
     const chunks = [];
     doc.on('data', c => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
     const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
-    const firstDay = `${year}-${String(month).padStart(2,'0')}-01`;
-    const lastDayNum = new Date(year, month, 0).getDate();
-    const lastDay = `${year}-${String(month).padStart(2,'0')}-${String(lastDayNum).padStart(2,'0')}`;
+    const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c', en_attente: '#95a5a6' };
+    const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'Chantier en cours', chantier_termine: 'Chantier terminé', en_attente: 'En attente' };
+    const pool = entityType === 'company' ? companies : clients;
+    const entities = entityIds.map(id => pool.find(e => e.id === id)).filter(Boolean);
 
-    let monthItems = items
-      .filter(it => it.start <= lastDay && (it.extension_end || it.end) >= firstDay)
-      .sort((a, b) => a.start.localeCompare(b.start));
-    if (clientId) monthItems = monthItems.filter(it => it.client_id === clientId);
+    const pageW = doc.page.width, pageH = doc.page.height;
+    const marginX = 30, marginY = 30, labelW = 150, headerH = 20;
+    const colCount = mode === 'year' ? 12 : new Date(year, month, 0).getDate();
+    const colLabel = i => mode === 'year' ? MONTHS_FR[i].slice(0, 3) : String(i + 1);
+    const periodLabel = mode === 'year' ? String(year) : `${MONTHS_FR[month - 1]} ${year}`;
+    const timelineW = pageW - marginX * 2 - labelW;
+    const colW = timelineW / colCount;
 
-    const clientLabel = clientId ? (clients.find(c => c.id === clientId)?.name || '') : '';
+    doc.fontSize(18).fillColor('#3c6289').text(`Assist Renov — Planning (${entityType === 'company' ? 'Sociétés' : 'Clients'})`, marginX, marginY, { width: pageW - marginX * 2, align: 'center' });
+    doc.fontSize(10).fillColor('#666').text(periodLabel, { align: 'center' });
+    let y = doc.y + 12;
 
-    doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Planning', { align: 'center' });
-    doc.fontSize(10).fillColor('#666').text(
-      `${MONTHS_FR[month - 1]} ${year}${clientLabel ? ' — ' + clientLabel : ''} — ${monthItems.length} chantier(s)`,
-      { align: 'center' }
-    );
-    doc.moveDown(1.5);
+    function drawTimelineHeader(yy) {
+      doc.rect(marginX, yy, labelW, headerH).fill('#2c4f70');
+      doc.fontSize(8).fillColor('#fff').text(entityType === 'company' ? 'Société' : 'Client', marginX + 5, yy + 6);
+      doc.rect(marginX + labelW, yy, timelineW, headerH).fill('#3c6289');
+      doc.fontSize(7).fillColor('#fff');
+      for (let i = 0; i < colCount; i++) {
+        doc.text(colLabel(i), marginX + labelW + i * colW, yy + 6, { width: colW, align: 'center', lineBreak: false });
+      }
+    }
 
-    if (!monthItems.length) {
-      doc.fontSize(12).fillColor('#444').text('Aucun chantier sur cette période.');
+    if (!entities.length) {
+      doc.fontSize(12).fillColor('#444').text('Aucun client/société sélectionné.', marginX, y);
       doc.end(); return;
     }
 
-    const colX = [40, 170, 290, 370, 450];
-    const colW = [125, 115, 75,  75,  90];
-    const rowH = 22;
+    drawTimelineHeader(y);
+    y += headerH;
 
-    function drawHeader(y) {
-      doc.rect(40, y, 515, rowH).fill('#3c6289');
-      doc.fontSize(9).fillColor('#fff');
-      ['Société', 'Client', 'Début', 'Fin', 'État'].forEach((h, i) => {
-        doc.text(h, colX[i] + 4, y + 6, { width: colW[i], lineBreak: false });
+    for (const entity of entities) {
+      let entityItems;
+      if (mode === 'year') {
+        const yearStart = `${year}-01-01`, yearEnd = `${year}-12-31`;
+        entityItems = items.filter(it => {
+          const matchEntity = entityType === 'company' ? it.company_id === entity.id : it.client_id === entity.id;
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          return matchEntity && it.start <= yearEnd && effEnd >= yearStart;
+        }).map(it => {
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          const s = it.start < yearStart ? 1 : parseInt(it.start.slice(5, 7), 10);
+          const e = effEnd > yearEnd ? 12 : parseInt(effEnd.slice(5, 7), 10);
+          return { ...it, s, e };
+        });
+      } else {
+        const mm = String(month).padStart(2, '0');
+        const firstDay = `${year}-${mm}-01`;
+        const lastDay = `${year}-${mm}-${String(colCount).padStart(2, '0')}`;
+        entityItems = items.filter(it => {
+          const matchEntity = entityType === 'company' ? it.company_id === entity.id : it.client_id === entity.id;
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          return matchEntity && it.start <= lastDay && effEnd >= firstDay;
+        }).map(it => {
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          const s = it.start < firstDay ? 1 : parseInt(it.start.slice(8, 10), 10);
+          const e = effEnd > lastDay ? colCount : parseInt(effEnd.slice(8, 10), 10);
+          return { ...it, s, e };
+        });
+      }
+
+      const lanes = computeGanttLanes(entityItems);
+      if (!lanes.length) lanes.push([]);
+      const rowH = 16;
+      const groupH = lanes.length * rowH;
+
+      if (y + groupH > pageH - marginY) { doc.addPage(); y = marginY; drawTimelineHeader(y); y += headerH; }
+
+      doc.rect(marginX, y, labelW, groupH).fillAndStroke('#f7f9fc', '#dde3ec');
+      doc.fontSize(8).fillColor('#222').text(entity.name, marginX + 5, y + 4, { width: labelW - 10, ellipsis: true });
+
+      lanes.forEach((lane, li) => {
+        const rowY = y + li * rowH;
+        doc.rect(marginX + labelW, rowY, timelineW, rowH).strokeColor('#eee').lineWidth(0.5).stroke();
+        for (const item of lane) {
+          const x = marginX + labelW + (item.s - 1) * colW;
+          const w = (item.e - item.s + 1) * colW;
+          doc.rect(x + 0.5, rowY + 2, Math.max(w - 1, 1), rowH - 4).fill(STATUS_COLORS[item.status] || '#999');
+        }
       });
+      y += groupH;
     }
 
-    const STATUS_FR = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé', en_attente: 'En attente' };
-
-    let y = doc.y;
-    drawHeader(y);
-    y += rowH;
-
-    monthItems.forEach((it, idx) => {
-      if (y > 760) { doc.addPage(); y = 40; drawHeader(y); y += rowH; }
-      const co = companies.find(c => c.id === it.company_id);
-      const cl = clients.find(c => c.id === it.client_id);
-      const bg = idx % 2 === 0 ? '#f7f9fc' : '#ffffff';
-      doc.rect(40, y, 515, rowH).fill(bg);
-      doc.fontSize(8).fillColor('#222');
-      const cells = [
-        co?.name || '—',
-        cl?.name || '—',
-        formatDateFR(it.start),
-        formatDateFR(it.extension_end || it.end),
-        STATUS_FR[it.status] || it.status,
-      ];
-      cells.forEach((val, i) => {
-        doc.text(String(val), colX[i] + 4, y + 7, { width: colW[i] - 6, lineBreak: false, ellipsis: true });
-      });
-      doc.moveTo(40, y + rowH).lineTo(555, y + rowH).strokeColor('#dde3ec').lineWidth(0.5).stroke();
-      y += rowH;
-    });
+    y += 14;
+    if (y > pageH - marginY - 20) { doc.addPage(); y = marginY; }
+    doc.fontSize(8).fillColor('#444');
+    let lx = marginX;
+    for (const [key, label] of Object.entries(STATUS_LABELS)) {
+      doc.rect(lx, y, 8, 8).fill(STATUS_COLORS[key]);
+      doc.fillColor('#444').text(label, lx + 12, y - 1, { lineBreak: false });
+      lx += 12 + doc.widthOfString(label) + 16;
+    }
 
     doc.end();
   });
 }
 
 app.get('/api/planning/export-pdf', requireAuth, async (req, res) => {
+  const mode = req.query.mode === 'year' ? 'year' : 'month';
   const year = parseInt(req.query.year, 10);
-  const month = parseInt(req.query.month, 10); // 1-12
-  if (!year || !month || month < 1 || month > 12) return res.status(400).json({ error: 'year et month (1-12) requis.' });
+  const month = parseInt(req.query.month, 10); // 1-12, requis en mode 'month'
+  const entityType = req.query.entityType === 'company' ? 'company' : 'client';
+  const entityIds = String(req.query.entityIds || '').split(',').filter(Boolean);
+  if (!year || (mode === 'month' && (!month || month < 1 || month > 12)))
+    return res.status(400).json({ error: 'Paramètres invalides.' });
+  if (!entityIds.length)
+    return res.status(400).json({ error: 'Sélectionnez au moins un client ou une société.' });
 
-  const items     = db.prepare('SELECT * FROM items ORDER BY start').all();
+  const items     = db.prepare('SELECT * FROM items').all();
   const companies = db.prepare('SELECT * FROM companies').all();
   const clients   = db.prepare('SELECT * FROM clients').all();
 
   try {
-    const pdfBuffer = await generatePlanningMonthPDF(items, companies, clients, year, month, req.query.clientId || null);
+    const pdfBuffer = await generateGanttPDF({ mode, year, month, entityType, entityIds, items, companies, clients });
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="planning-${year}-${String(month).padStart(2,'0')}.pdf"`);
+    const stamp = mode === 'year' ? String(year) : `${year}-${String(month).padStart(2, '0')}`;
+    res.setHeader('Content-Disposition', `attachment; filename="planning-gantt-${stamp}.pdf"`);
     res.send(pdfBuffer);
   } catch (e) {
     res.status(500).json({ error: `Échec génération PDF : ${e.message}` });

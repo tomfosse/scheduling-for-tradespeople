@@ -27,6 +27,7 @@
     <button class="btn btn-ghost btn-sm" id="todayBtn">Aujourd'hui</button>
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
     <button class="btn btn-ghost btn-sm" id="toggleYearBtn">Vue par année</button>
+    <button class="btn btn-ghost btn-sm" id="editGanttSelectionBtn" style="display:none">Modifier la sélection</button>
     <button class="btn btn-ghost btn-sm" id="exportPdfBtn">Export PDF</button>
     <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
       <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
@@ -150,6 +151,27 @@
   </div>
 </div>
 
+<!-- Sélecteur client(s) / société(s) : vue annuelle + export PDF -->
+<div class="modal-overlay" id="ganttSelectorModal" style="z-index:1200">
+  <div class="modal" style="max-width:420px">
+    <h3 id="ganttSelectorTitle">Sélectionner</h3>
+    <div class="tabs" style="margin-bottom:12px">
+      <button type="button" class="tab-btn active" id="ganttTypeCompanyBtn">Sociétés</button>
+      <button type="button" class="tab-btn" id="ganttTypeClientBtn">Clients</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;font-size:.82rem">
+      <a href="#" id="ganttSelectAll">Tout sélectionner</a>
+      <span style="color:var(--muted)">·</span>
+      <a href="#" id="ganttSelectNone">Tout désélectionner</a>
+    </div>
+    <div id="ganttEntityList" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:8px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-success btn-sm" id="ganttSelectorConfirm">Afficher</button>
+      <button class="btn btn-ghost btn-sm" id="ganttSelectorCancel">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -180,6 +202,9 @@
   let _viewByClient = false;
   let _filteredClientId = null; // filtre client actif
   let _yearView = false;
+  let _ganttType = 'company'; // 'company' | 'client'
+  let _ganttIds = [];
+  let _ganttModalPurpose = 'year'; // 'year' | 'pdf'
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -412,55 +437,25 @@
 
   function renderYearHeader() {
     document.getElementById('monthLabel').textContent = String(currentYear);
-    let th = `<tr><th class="col-company">${_viewByClient ? 'Client' : 'Société'}</th>`;
+    let th = `<tr><th class="col-company">${_ganttType === 'client' ? 'Client' : 'Société'}</th>`;
     for (const m of MONTHS_FR) th += `<th style="text-align:center">${m}</th>`;
     th += '</tr>';
     document.getElementById('planHead').innerHTML = th;
   }
 
   function renderYearBody() {
-    let rows = _viewByClient ? _clients : _companies;
-
-    if (_filteredClientId) {
-      if (_viewByClient) {
-        rows = rows.filter(r => r.id === _filteredClientId);
-      } else {
-        const activeCompanyIds = new Set(
-          _items.filter(it => it.clientId === _filteredClientId).map(it => it.companyId)
-        );
-        rows = rows.filter(r => activeCompanyIds.has(r.id));
-      }
+    if (!_ganttIds.length) {
+      document.getElementById('planBody').innerHTML =
+        `<tr><td colspan="13" class="empty">Sélectionnez au moins un client ou une société via le bouton « Vue par année ».</td></tr>`;
+      return;
     }
 
-    const isArtisan = window._userRole === 'artisan' && window._artisanCompanyId;
-    let artisanAllowedClientIds = null;
-    if (isArtisan) {
-      artisanAllowedClientIds = new Set(
-        _items.filter(it => it.companyId === window._artisanCompanyId).map(it => it.clientId)
-      );
-      if (_viewByClient) rows = rows.filter(r => artisanAllowedClientIds.has(r.id));
-    }
+    const pool = _ganttType === 'client' ? _clients : _companies;
+    const rows = _ganttIds.map(id => pool.find(r => r.id === id)).filter(Boolean);
 
     const yearStart = `${currentYear}-01-01`;
     const yearEnd   = `${currentYear}-12-31`;
-    const yearItems = _items.filter(it => {
-      const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
-      const matchArtisan = !isArtisan || !artisanAllowedClientIds || artisanAllowedClientIds.has(it.clientId);
-      return matchArtisan && it.start <= yearEnd && effEnd >= yearStart;
-    });
-
-    if (!_filteredClientId && !_viewByClient) {
-      const activeCompanyIds = new Set(yearItems.map(it => it.companyId));
-      if (activeCompanyIds.size > 0) rows = rows.filter(r => activeCompanyIds.has(r.id));
-    }
-
-    if (!rows.length) {
-      const noun = _viewByClient ? 'client' : 'société';
-      const href = _viewByClient ? '/clients' : '/societes';
-      document.getElementById('planBody').innerHTML =
-        `<tr><td colspan="99" class="empty">Aucun ${noun}. <a href="${href}">Ajouter un ${noun}</a>.</td></tr>`;
-      return;
-    }
+    const yearItems = _items.filter(it => it.start <= yearEnd && (it.extension_end && it.extension_end > it.end ? it.extension_end : it.end) >= yearStart);
 
     let html = '';
     for (const row of rows) {
@@ -474,7 +469,7 @@
         const monthStart = `${currentYear}-${String(m+1).padStart(2,'0')}-01`;
         const monthEnd   = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(new Date(currentYear, m+1, 0).getDate()).padStart(2,'0')}`;
         const monthItems = yearItems.filter(it => {
-          const matchRow = _viewByClient ? it.clientId === row.id : it.companyId === row.id;
+          const matchRow = _ganttType === 'client' ? it.clientId === row.id : it.companyId === row.id;
           const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
           return matchRow && it.start <= monthEnd && effEnd >= monthStart;
         });
@@ -883,15 +878,116 @@
   });
 
   document.getElementById('toggleYearBtn').addEventListener('click', async () => {
-    _yearView = !_yearView;
-    document.getElementById('toggleYearBtn').textContent = _yearView ? 'Vue par mois' : 'Vue par année';
-    await render();
+    if (_yearView) {
+      _yearView = false;
+      document.getElementById('toggleYearBtn').textContent = 'Vue par année';
+      document.getElementById('editGanttSelectionBtn').style.display = 'none';
+      await render();
+    } else {
+      openGanttSelector('year');
+    }
+  });
+
+  document.getElementById('editGanttSelectionBtn').addEventListener('click', () => {
+    openGanttSelector('year');
   });
 
   document.getElementById('exportPdfBtn').addEventListener('click', () => {
-    const params = new URLSearchParams({ year: currentYear, month: currentMonth + 1 });
-    if (_filteredClientId) params.set('clientId', _filteredClientId);
-    window.open('/api/planning/export-pdf?' + params.toString(), '_blank');
+    openGanttSelector('pdf');
+  });
+
+  // ── Sélecteur client(s) / société(s) (vue annuelle + export PDF) ──
+
+  function isArtisanUser() {
+    return window._userRole === 'artisan' && window._artisanCompanyId;
+  }
+
+  function ganttAllowedIds(type) {
+    if (!isArtisanUser()) return (type === 'client' ? _clients : _companies).map(e => e.id);
+    if (type === 'company') return [window._artisanCompanyId];
+    const allowed = new Set(_items.filter(it => it.companyId === window._artisanCompanyId).map(it => it.clientId));
+    return _clients.filter(c => allowed.has(c.id)).map(c => c.id);
+  }
+
+  function renderGanttEntityList() {
+    const pool = (_ganttType === 'client' ? _clients : _companies);
+    const allowed = new Set(ganttAllowedIds(_ganttType));
+    const entities = pool.filter(e => allowed.has(e.id));
+    const selected = new Set(_ganttIds);
+    document.getElementById('ganttEntityList').innerHTML = entities.length
+      ? entities.map(e => `
+        <label style="display:flex;align-items:center;gap:8px;padding:5px 2px;cursor:pointer;font-size:.9rem">
+          <input type="checkbox" value="${e.id}" ${selected.has(e.id) ? 'checked' : ''}>
+          <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${e.color}"></span>
+          ${esc(e.name)}
+        </label>`).join('')
+      : `<p style="color:var(--muted);font-size:.85rem;margin:0">Aucun élément disponible.</p>`;
+  }
+
+  function openGanttSelector(purpose) {
+    _ganttModalPurpose = purpose;
+    document.getElementById('ganttSelectorTitle').textContent =
+      purpose === 'pdf' ? 'Export PDF — sélectionner' : 'Vue par année — sélectionner';
+    document.getElementById('ganttSelectorConfirm').textContent = purpose === 'pdf' ? 'Exporter' : 'Afficher';
+    if (isArtisanUser()) {
+      document.getElementById('ganttTypeCompanyBtn').style.display = 'none';
+      _ganttType = 'client';
+    } else {
+      document.getElementById('ganttTypeCompanyBtn').style.display = '';
+    }
+    document.getElementById('ganttTypeCompanyBtn').classList.toggle('active', _ganttType === 'company');
+    document.getElementById('ganttTypeClientBtn').classList.toggle('active', _ganttType === 'client');
+    renderGanttEntityList();
+    document.getElementById('ganttSelectorModal').classList.add('open');
+  }
+
+  function switchGanttType(type) {
+    _ganttType = type;
+    _ganttIds = [];
+    document.getElementById('ganttTypeCompanyBtn').classList.toggle('active', type === 'company');
+    document.getElementById('ganttTypeClientBtn').classList.toggle('active', type === 'client');
+    renderGanttEntityList();
+  }
+
+  document.getElementById('ganttTypeCompanyBtn').addEventListener('click', () => switchGanttType('company'));
+  document.getElementById('ganttTypeClientBtn').addEventListener('click', () => switchGanttType('client'));
+
+  document.getElementById('ganttSelectAll').addEventListener('click', (e) => {
+    e.preventDefault();
+    document.querySelectorAll('#ganttEntityList input[type=checkbox]').forEach(cb => cb.checked = true);
+  });
+  document.getElementById('ganttSelectNone').addEventListener('click', (e) => {
+    e.preventDefault();
+    document.querySelectorAll('#ganttEntityList input[type=checkbox]').forEach(cb => cb.checked = false);
+  });
+
+  document.getElementById('ganttSelectorCancel').addEventListener('click', () =>
+    document.getElementById('ganttSelectorModal').classList.remove('open'));
+  document.getElementById('ganttSelectorModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
+  document.getElementById('ganttSelectorConfirm').addEventListener('click', async () => {
+    const ids = Array.from(document.querySelectorAll('#ganttEntityList input[type=checkbox]:checked')).map(cb => cb.value);
+    if (!ids.length) { alert('Sélectionnez au moins un élément.'); return; }
+    _ganttIds = ids;
+    document.getElementById('ganttSelectorModal').classList.remove('open');
+
+    if (_ganttModalPurpose === 'pdf') {
+      const params = new URLSearchParams({
+        mode: _yearView ? 'year' : 'month',
+        year: currentYear,
+        month: currentMonth + 1,
+        entityType: _ganttType,
+        entityIds: _ganttIds.join(','),
+      });
+      window.open('/api/planning/export-pdf?' + params.toString(), '_blank');
+    } else {
+      _yearView = true;
+      document.getElementById('toggleYearBtn').textContent = 'Vue par mois';
+      document.getElementById('editGanttSelectionBtn').style.display = '';
+      await render();
+    }
   });
 
   // ── Extension modal ───────────────────────────────────────────────
