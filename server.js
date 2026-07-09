@@ -3152,6 +3152,201 @@ async function sendRdvNotificationInternal(appt, client) {
   }
 }
 
+async function sendAppointmentModificationConfirmation(appt, client, oldDate, oldTime) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const emails = parseEmails(client.emails);
+  if (!emails.length) { writeLog('EMAIL', `RDV modification ignorée — client ${client.name} sans email`); return; }
+
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const oldDateFR = formatDateTimeFR(oldDate, oldTime);
+  const firstName = civToTitle(client.civility);
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
+  const gcalUrl = buildGoogleCalendarLink(appt);
+
+  const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
+
+  let coordinatorIds = [];
+  try { coordinatorIds = JSON.parse(appt.user_ids || '[]'); } catch {}
+  const coordinatorNames = coordinatorIds.length
+    ? db.prepare(`SELECT first_name, last_name, username FROM users WHERE id IN (${coordinatorIds.map(() => '?').join(',')})`)
+        .all(...coordinatorIds)
+        .map(u => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username)
+    : [];
+
+  const infoRow = (icon, label, content, first = false) =>
+    `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
+      <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
+      <div style="font-size:.97rem;color:#1a2733;line-height:1.45">${content}</div>
+    </td></tr>`;
+
+  const infoRows = [
+    infoRow('📅', 'NOUVELLE DATE ET HEURE', `<strong>${dateFR}</strong>`, true),
+    appt.address ? infoRow('📍', 'ADRESSE', esc(appt.address)) : '',
+    coordinatorNames.length ? infoRow('👤', coordinatorNames.length > 1 ? 'COORDINATEURS' : 'COORDINATEUR', esc(coordinatorNames.join(', '))) : '',
+    appt.visio_link ? infoRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrl}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : '',
+    appt.notes ? infoRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : '',
+  ].filter(Boolean).join('');
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${firstName},</p>
+    <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">La date de votre rendez-vous a été modifiée. Il était prévu le <strong>${oldDateFR}</strong> et se tiendra désormais aux coordonnées ci-dessous.</p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr><td style="padding:20px 24px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">${infoRows}</table>
+      </td></tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px">
+      <tr>
+        ${appt.visio_link ? `<td style="padding-right:10px">
+          <a href="${visioUrl}" style="display:inline-block;background:#1a6b3c;border-radius:7px;padding:11px 20px;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif">
+            Rejoindre la réunion →
+          </a>
+        </td>` : ''}
+        <td style="padding-right:8px">
+          <a href="${gcalUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
+            📅 Google Agenda
+          </a>
+        </td>
+        <td>
+          <a href="${icsUrl}" style="display:inline-block;background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif">
+            🗓 Outlook / Apple
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Si vous avez la moindre question, n'hésitez pas à nous contacter.</p>
+    <p style="margin:0;font-size:1rem;color:#344;line-height:1.6">À très bientôt,<br><strong>Pascal</strong><br>Assist Renov</p>`;
+
+  const { html, attachments } = buildEmailBase({
+    title: 'Modification de rendez-vous — Assist Renov',
+    preheader: `Votre rendez-vous a été déplacé au ${dateFR}.`,
+    bodyHtml,
+  });
+  const fromEmail = getMailFrom();
+  try {
+    await transport.sendMail({
+      from: `"Assist Renov" <${fromEmail}>`,
+      to: emails.join(', '),
+      subject: `🔄 Rendez-vous modifié — ${dateFR}`,
+      html, attachments,
+    });
+    writeLog('EMAIL', `RDV modification envoyée à ${client.name} (${emails.join(', ')})`);
+  } catch(e) { writeLog('EMAIL-ERREUR', `RDV modification échouée : ${e.message}`); }
+}
+
+async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const fromEmail = getMailFrom();
+  const dateFR = formatDateTimeFR(appt.date, appt.time);
+  const oldDateFR = formatDateTimeFR(oldDate, oldTime);
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
+
+  const notifRow = (icon, label, content, first = false) =>
+    `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
+      <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#1a6b3c;margin-bottom:5px">${icon} ${label}</div>
+      <div style="font-size:.97rem;color:#1a2733;line-height:1.45">${content}</div>
+    </td></tr>`;
+
+  const visioUrlN = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
+
+  const buildBody = () => `
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Un rendez-vous a été modifié.</p>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
+           style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
+      <tr><td style="padding:4px 20px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+          ${notifRow('👤', 'CLIENT', `<strong>${esc(client.name)}</strong>`, true)}
+          ${notifRow('🕓', 'ANCIENNE DATE', `<span style="text-decoration:line-through;color:#888">${oldDateFR}</span>`)}
+          ${notifRow('📅', 'NOUVELLE DATE ET HEURE', `<strong>${dateFR}</strong>`)}
+          ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
+          ${appt.notes ? notifRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : ''}
+          ${appt.visio_link ? notifRow('🖥', 'VISIOCONFÉRENCE', `<a href="${visioUrlN}" style="color:#1a6b3c;font-weight:600;word-break:break-all">${esc(appt.visio_link)}</a>`) : ''}
+        </table>
+      </td></tr>
+    </table>
+    <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
+      <tr><td>
+        <a href="${rdvUrl}" style="display:inline-block;background:#1a6b3c;border-radius:8px;padding:11px 22px;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none">
+          Voir le rendez-vous →
+        </a>
+      </td></tr>
+    </table>`;
+
+  // Email aux coordinateurs assignés
+  const userIds = parseArr(appt.user_ids);
+  for (const uid of userIds) {
+    const user = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
+    if (!user || !user.email) continue;
+    const { html } = buildEmailBase({
+      title: `RDV modifié — ${client.name}`,
+      preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+      accentColor: '#1a6b3c',
+      bodyHtml: buildBody(),
+    });
+    try {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: user.email,
+        subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+        html,
+      });
+      writeLog('EMAIL', `RDV modification coordinateur envoyée à ${user.email}`);
+    } catch(e) { writeLog('EMAIL-ERREUR', `RDV modification coordinateur échouée : ${e.message}`); }
+  }
+
+  // Email aux entreprises assignées + leurs artisans
+  const companyIds = parseArr(appt.company_ids);
+  for (const cid of companyIds) {
+    const company = db.prepare('SELECT * FROM companies WHERE id=?').get(cid);
+    if (!company) continue;
+
+    const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
+    for (const artisan of artisans) {
+      const { html } = buildEmailBase({
+        title: `RDV modifié — ${client.name}`,
+        preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+        accentColor: '#1a6b3c',
+        bodyHtml: buildBody(),
+      });
+      try {
+        await transport.sendMail({
+          from: `"Assist Renov" <${fromEmail}>`,
+          to: artisan.email,
+          subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+          html,
+        });
+        writeLog('EMAIL', `RDV modification artisan envoyée à ${artisan.email}`);
+      } catch(e) { writeLog('EMAIL-ERREUR', `RDV modification artisan échouée : ${e.message}`); }
+    }
+
+    const companyEmails = parseEmails(company.emails);
+    if (!companyEmails.length) continue;
+    const { html } = buildEmailBase({
+      title: `RDV modifié — ${client.name}`,
+      preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+      accentColor: '#1a6b3c',
+      bodyHtml: buildBody(),
+    });
+    try {
+      await transport.sendMail({
+        from: `"Assist Renov" <${fromEmail}>`,
+        to: companyEmails.join(', '),
+        subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+        html,
+      });
+      writeLog('EMAIL', `RDV modification entreprise ${company.name} envoyée à ${companyEmails.join(', ')}`);
+    } catch(e) { writeLog('EMAIL-ERREUR', `RDV modification entreprise ${company.name} échouée : ${e.message}`); }
+  }
+}
+
 async function sendAppointmentReminder24h(appt, client) {
   const transport = getMailTransport();
   if (!transport) return;
@@ -3549,6 +3744,12 @@ app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) 
     try { userIdsArr = JSON.parse(userIdsJson || '[]'); } catch { userIdsArr = []; }
     const gId = await syncCalendarEvent(updated, client, userIdsArr).catch(() => null);
     if (gId && !updated.google_event_id) db.prepare('UPDATE appointments SET google_event_id=? WHERE id=?').run(gId, req.params.id);
+  }
+
+  // Notifier du changement de date/heure
+  if (client && (updated.date !== appt.date || updated.time !== appt.time)) {
+    await sendAppointmentModificationConfirmation(updated, client, appt.date, appt.time);
+    await sendRdvModificationInternal(updated, client, appt.date, appt.time);
   }
 
   res.json(db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id));
