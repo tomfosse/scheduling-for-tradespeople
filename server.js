@@ -2664,8 +2664,15 @@ function generateGanttPDF({ mode, year, month, entityType, entityIds, items, com
         doc.rect(marginX + labelW, rowY, timelineW, rowH).strokeColor('#eee').lineWidth(0.5).stroke();
         for (const item of lane) {
           const x = marginX + labelW + (item.s - 1) * colW;
-          const w = (item.e - item.s + 1) * colW;
-          doc.rect(x + 0.5, rowY + 2, Math.max(w - 1, 1), rowH - 4).fill(STATUS_COLORS[item.status] || '#999');
+          const w = Math.max((item.e - item.s + 1) * colW - 1, 1);
+          doc.rect(x + 0.5, rowY + 2, w, rowH - 4).fill(STATUS_COLORS[item.status] || '#999');
+          const counterpart = entityType === 'company'
+            ? clients.find(c => c.id === item.client_id)
+            : companies.find(c => c.id === item.company_id);
+          if (counterpart && w > 14) {
+            doc.fontSize(6.5).fillColor('#fff')
+              .text(counterpart.name, x + 3, rowY + 3.5, { width: w - 6, height: rowH - 6, ellipsis: true, lineBreak: false });
+          }
         }
       });
       y += groupH;
