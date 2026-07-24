@@ -25,6 +25,7 @@
     .status-cancelled { background:#fdf2f2; color:#e74c3c; }
     .status-devis_envoye { background:#fff3cd; color:#856404; }
     .status-devis_signe  { background:#d1f0e0; color:#1a7a45; }
+    .status-standby       { background:#e6e6f7; color:#5b4fc4; }
     .interactions-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
     @media(max-width:800px){ .interactions-grid { grid-template-columns:1fr; } }
     .quote-amount { font-size:1.05rem; font-weight:700; color:var(--success); }
@@ -158,12 +159,18 @@
             </div>
             <input type="hidden" id="devisFileUrl">
           </div>
+          <div id="devisStandbyWrap" style="margin-top:16px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--text);cursor:pointer">
+              <input type="checkbox" id="devisStandby" style="width:16px;height:16px;margin:0">
+              Mettre en stand-by (ne pas envoyer au client tout de suite)
+            </label>
+          </div>
           <div class="form-actions">
             <button type="submit" class="btn btn-success" id="devisSubmitBtn">Envoyer le devis</button>
             <button type="button" class="btn btn-ghost" id="devisCancelBtn" style="display:none">Annuler</button>
           </div>
         </form>
-        <p style="margin-top:12px;font-size:.82rem;color:var(--muted)">
+        <p style="margin-top:12px;font-size:.82rem;color:var(--muted)" id="devisFormHint">
           Le client recevra le devis par email (copie à devis@assist-renov.com).<br>
           Des relances seront envoyées chaque semaine pendant 3 semaines si le devis n'est pas signé.
         </p>
@@ -175,6 +182,7 @@
           <h2>Devis</h2>
           <select id="devisFilterStatus" class="btn btn-ghost btn-sm" style="font-size:.85rem">
             <option value="">Tous les statuts</option>
+            <option value="standby">Stand-by</option>
             <option value="devis_envoye">Envoyé</option>
             <option value="devis_signe">Signé</option>
           </select>
@@ -345,7 +353,9 @@
 
   function renderQuotes() {
     const filter = document.getElementById('devisFilterStatus').value;
-    const list = filter ? _quotes.filter(q => q.status === filter) : _quotes;
+    let list = _quotes;
+    if (filter === 'standby') list = _quotes.filter(q => q.on_hold);
+    else if (filter) list = _quotes.filter(q => q.status === filter && !q.on_hold);
     const el = document.getElementById('devisList');
 
     if (!list.length) {
@@ -386,7 +396,7 @@
       for (const q of group.quotes) {
         const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
         const w1 = q.reminder_w1_sent, w2 = q.reminder_w2_sent, w3 = q.reminder_w3_sent;
-        const noRelances = q.status === 'devis_signe';
+        const noRelances = q.status === 'devis_signe' || q.on_hold;
         const dots = noRelances ? '' : `
           <div class="reminder-dots" title="Relances hebdomadaires (S+1 à S+3)">
             <span class="reminder-dot ${w1?'sent':''}" title="S+1"></span>
@@ -397,10 +407,15 @@
         const linkBtn = filesList.map((f, i) =>
           `<a href="${esc(f.url)}" target="_blank" class="btn btn-ghost btn-sm" title="${esc(f.name||'PDF')}">📄${filesList.length > 1 ? ` ${i+1}` : ''}</a>`
         ).join('');
-        const statusToggle = canEdit() ? (q.status === 'devis_envoye'
-          ? `<button class="btn btn-success btn-sm" onclick="signQuote('${q.id}')">Signé</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="unsignQuote('${q.id}')">Réouvrir</button>`)
+        const statusToggle = canEdit() ? (q.on_hold
+          ? `<button class="btn btn-primary btn-sm" onclick="sendDevis('${q.id}')">Envoyer au client</button>`
+          : (q.status === 'devis_envoye'
+            ? `<button class="btn btn-success btn-sm" onclick="signQuote('${q.id}')">Signé</button>`
+            : `<button class="btn btn-ghost btn-sm" onclick="unsignQuote('${q.id}')">Réouvrir</button>`))
           : '';
+        const badgeHtml = q.on_hold
+          ? `<span class="status-badge status-standby">Stand-by</span>`
+          : `<span class="status-badge ${DEVIS_CLASS[q.status]||''}">${DEVIS_STATUS[q.status]||q.status}</span>`;
 
         const firstUrl = filesList.length ? filesList[0].url : null;
         html += `<tr>
@@ -408,11 +423,13 @@
             ${firstUrl
               ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
               : `<strong>${esc(q.title)}</strong>`}
-            ${q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : ''}
+            ${q.on_hold
+              ? `<br><span style="color:#5b4fc4;font-size:.75rem">En stand-by — non envoyé, non compté au porte-document</span>`
+              : (q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : '')}
             ${dots}
           </td>
           <td class="quote-amount">${amount}</td>
-          <td><span class="status-badge ${DEVIS_CLASS[q.status]||''}">${DEVIS_STATUS[q.status]||q.status}</span></td>
+          <td>${badgeHtml}</td>
           <td style="white-space:nowrap">
             ${linkBtn}
             ${canEdit() ? `<button class="btn btn-ghost btn-sm" onclick="editDevis('${q.id}')">Modifier</button>
@@ -435,6 +452,8 @@
     document.getElementById('devisFileUrlField').style.display = 'none';
     document.getElementById('devisPdfStatus').textContent = '';
     document.getElementById('devisEditId').value = '';
+    document.getElementById('devisStandby').checked = false;
+    document.getElementById('devisStandbyWrap').style.display = '';
     document.getElementById('devisFormTitle').textContent = 'Ajouter un devis';
     document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
     document.getElementById('devisCancelBtn').style.display = 'none';
@@ -489,10 +508,16 @@
     }
   });
 
+  document.getElementById('devisStandby').addEventListener('change', function() {
+    if (document.getElementById('devisEditId').value) return;
+    document.getElementById('devisSubmitBtn').textContent = this.checked ? 'Enregistrer en stand-by' : 'Envoyer le devis';
+  });
+
   document.getElementById('devisForm').addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('devisEditId').value;
     const clientId = document.getElementById('devisClientId').value;
+    const standby = !id && document.getElementById('devisStandby').checked;
     const payload = {
       client_id: clientId,
       company_name: document.getElementById('devisCompanyName').value,
@@ -501,6 +526,7 @@
       amount: parseFloat(document.getElementById('devisAmount').value) || 0,
       files: _pendingFiles,
       file_url: _pendingFiles.length ? _pendingFiles[0].url : '',
+      on_hold: standby,
     };
     if (!payload.client_id || !payload.title || !payload.company_name) return showAlert('devisAlert','Client, entreprise et titre requis.','error');
 
@@ -510,7 +536,7 @@
     if (!r.ok) { const d=await r.json(); return showAlert('devisAlert',d.error||'Erreur','error'); }
 
     if (!id) {
-      showAlert('devisAlert', 'Devis créé et envoyé au client. Vous pouvez en ajouter un autre pour ce client.');
+      showAlert('devisAlert', standby ? 'Devis enregistré en stand-by. Il n\'a pas été envoyé au client.' : 'Devis créé et envoyé au client. Vous pouvez en ajouter un autre pour ce client.');
       resetDevisForm(clientId);
     } else {
       showAlert('devisAlert', 'Devis mis à jour.');
@@ -529,6 +555,8 @@
     document.getElementById('devisFileUrl').value = '';
     document.getElementById('devisPdfStatus').textContent = '';
     document.getElementById('devisPdfFile').value = '';
+    document.getElementById('devisStandby').checked = false;
+    document.getElementById('devisStandbyWrap').style.display = '';
     document.getElementById('devisFormTitle').textContent = 'Ajouter un devis';
     document.getElementById('devisSubmitBtn').textContent = 'Envoyer le devis';
     document.getElementById('devisCancelBtn').style.display = 'none';
@@ -549,6 +577,7 @@
     document.getElementById('devisAmount').value = q.amount || '';
     document.getElementById('devisFileUrl').value = q.file_url || '';
     document.getElementById('devisPdfStatus').textContent = '';
+    document.getElementById('devisStandbyWrap').style.display = 'none';
     document.getElementById('devisFormTitle').textContent = 'Modifier le devis';
     document.getElementById('devisSubmitBtn').textContent = 'Mettre à jour';
     document.getElementById('devisCancelBtn').style.display = '';
@@ -565,6 +594,14 @@
     });
     if (!r.ok) return showAlert('devisAlert','Erreur.','error');
     showAlert('devisAlert','Devis marqué comme signé. Plus de relances automatiques.');
+    await loadQuotes();
+  }
+
+  async function sendDevis(id) {
+    if (!confirm('Envoyer ce devis au client maintenant ? Il sera ajouté à son porte-document et les relances automatiques démarreront.')) return;
+    const r = await fetch(`/api/quotes/${id}/send`, { method:'POST' });
+    if (!r.ok) { const d = await r.json(); return showAlert('devisAlert', d.error || 'Erreur.', 'error'); }
+    showAlert('devisAlert', 'Devis envoyé au client.');
     await loadQuotes();
   }
 

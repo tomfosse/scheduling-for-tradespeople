@@ -379,7 +379,7 @@ app.get('/api/public/quotes/:clientId', (req, res) => {
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
   const rawQuotes = db.prepare(`
     SELECT id, title, description, file_url, files, status, sent_at, signed_at
-    FROM quotes WHERE client_id = ? ORDER BY created_at DESC
+    FROM quotes WHERE client_id = ? AND on_hold = 0 ORDER BY created_at DESC
   `).all(req.params.clientId);
   const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
   res.json({ client, quotes });
@@ -4306,25 +4306,26 @@ function syncClientRevenue(clientId) {
 }
 
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, company_name = '', title, description, amount, file_url, files = [] } = req.body;
+  const { client_id, company_name = '', title, description, amount, file_url, files = [], on_hold = false } = req.body;
   if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
 
+  const standby = !!on_hold;
   const id = uid();
   const now = new Date().toISOString();
   const today = getTodayParis();
   const filesJson = JSON.stringify(Array.isArray(files) ? files : []);
   db.prepare(`
-    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?)
-  `).run(id, client_id, company_name, title, description || '', amount || 0, file_url || '', filesJson, now, today);
+    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at, on_hold)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'devis_envoye', ?, ?, ?)
+  `).run(id, client_id, company_name, title, description || '', amount || 0, file_url || '', filesJson, now, standby ? '' : today, standby ? 1 : 0);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
   syncClientRevenue(client_id);
-  writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}`, req.session.username);
+  writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}${standby ? ' (stand-by)' : ''}`, req.session.username);
 
-  await sendQuoteNotification(quote, client);
+  if (!standby) await sendQuoteNotification(quote, client);
 
   // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async)
   setImmediate(() => {
@@ -4393,6 +4394,23 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   syncClientRevenue(quote.client_id);
   writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);
   const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
+});
+
+app.post('/api/quotes/:id/send', requireAuth, requireModifier, async (req, res) => {
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
+  if (!quote.on_hold) return res.status(400).json({ error: 'Ce devis a déjà été envoyé.' });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(quote.client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  const today = getTodayParis();
+  db.prepare('UPDATE quotes SET on_hold=0, sent_at=? WHERE id=?').run(today, req.params.id);
+  const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  writeLog('DEVIS', `Devis "${quote.title}" envoyé depuis le stand-by à ${client.name}`, req.session.username);
+
+  await sendQuoteNotification(updated, client);
+
   res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
 });
 

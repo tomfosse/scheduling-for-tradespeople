@@ -261,9 +261,9 @@
         <thead><tr><th>Référence</th><th>Montant</th><th>Envoyé le</th><th>Statut</th></tr></thead><tbody>`;
       for (const q of quotes) {
         const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
-        const sc = QCOLOR[q.status]||'#666';
-        const bg = QBG[q.status]||'#eee';
-        const sl = QSTATUS[q.status]||q.status;
+        const sc = q.on_hold ? '#5b4fc4' : (QCOLOR[q.status]||'#666');
+        const bg = q.on_hold ? '#eeecfb' : (QBG[q.status]||'#eee');
+        const sl = q.on_hold ? 'Stand-by' : (QSTATUS[q.status]||q.status);
         const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const firstUrl = fileList.length ? fileList[0].url : null;
         const extraLinks = fileList.slice(1).map((f, i) =>
