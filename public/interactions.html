@@ -417,11 +417,10 @@
           ? `<span class="status-badge status-standby">Stand-by</span>`
           : `<span class="status-badge ${DEVIS_CLASS[q.status]||''}">${DEVIS_STATUS[q.status]||q.status}</span>`;
 
-        const firstUrl = filesList.length ? filesList[0].url : null;
         html += `<tr>
           <td>
-            ${firstUrl
-              ? `<a href="${esc(firstUrl)}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
+            ${dossierUrl
+              ? `<a href="${dossierUrl}" target="_blank" style="color:#3498db;text-decoration:underline"><strong>${esc(q.title)}</strong></a>`
               : `<strong>${esc(q.title)}</strong>`}
             ${q.on_hold
               ? `<br><span style="color:#5b4fc4;font-size:.75rem">En stand-by — non envoyé, non compté au porte-document</span>`
