@@ -14,7 +14,8 @@ db.exec(`
     name    TEXT NOT NULL,
     address TEXT NOT NULL DEFAULT '',
     color   TEXT NOT NULL DEFAULT '#3498db',
-    notes   TEXT NOT NULL DEFAULT ''
+    notes   TEXT NOT NULL DEFAULT '',
+    siret   TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE IF NOT EXISTS clients (
@@ -91,6 +92,7 @@ try {
 try { db.prepare("ALTER TABLE companies ADD COLUMN website TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE companies ADD COLUMN phones TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE companies ADD COLUMN emails TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+try { db.prepare("ALTER TABLE companies ADD COLUMN siret TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Migrations items (custom_color) ───────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN custom_color TEXT DEFAULT NULL").run(); } catch {}
@@ -134,6 +136,8 @@ try { db.prepare("ALTER TABLE appointments ADD COLUMN google_event_id TEXT DEFAU
 try { db.prepare("ALTER TABLE appointments ADD COLUMN company_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN address TEXT NOT NULL DEFAULT ''").run(); } catch {}
 try { db.prepare("ALTER TABLE appointments ADD COLUMN color_id TEXT DEFAULT NULL").run(); } catch {}
+try { db.prepare("ALTER TABLE appointments ADD COLUMN is_internal INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE appointments ADD COLUMN title TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Migrations clients ─────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 'M.'").run(); } catch {}
@@ -149,9 +153,10 @@ try { db.prepare("ALTER TABLE history ADD COLUMN type TEXT NOT NULL DEFAULT 'not
 try { db.prepare("ALTER TABLE history ADD COLUMN appointment_id TEXT DEFAULT NULL").run(); } catch {}
 
 // ── Appointments table ────────────────────────────────────────────
+// client_id est nullable : un rendez-vous "interne" (is_internal=1) n'a pas de client.
 db.exec(`CREATE TABLE IF NOT EXISTS appointments (
   id TEXT PRIMARY KEY,
-  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  client_id TEXT REFERENCES clients(id) ON DELETE CASCADE,
   date TEXT NOT NULL,
   time TEXT NOT NULL DEFAULT '',
   duration_minutes INTEGER NOT NULL DEFAULT 60,
@@ -160,8 +165,49 @@ db.exec(`CREATE TABLE IF NOT EXISTS appointments (
   status TEXT NOT NULL DEFAULT 'scheduled',
   created_at TEXT NOT NULL,
   reminder_24h_sent INTEGER NOT NULL DEFAULT 0,
-  followup_72h_sent INTEGER NOT NULL DEFAULT 0
+  followup_72h_sent INTEGER NOT NULL DEFAULT 0,
+  is_internal INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT ''
 )`);
+
+// Migration : sur une base existante, client_id était NOT NULL — on reconstruit la table pour le rendre nullable
+// (nécessaire pour permettre les rendez-vous internes sans client).
+try {
+  const clientIdCol = db.prepare("PRAGMA table_info(appointments)").all().find(c => c.name === 'client_id');
+  if (clientIdCol && clientIdCol.notnull) {
+    db.pragma('foreign_keys = OFF');
+    db.exec(`
+      ALTER TABLE appointments RENAME TO appointments_pre_internal_migration;
+      CREATE TABLE appointments (
+        id TEXT PRIMARY KEY,
+        client_id TEXT REFERENCES clients(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        time TEXT NOT NULL DEFAULT '',
+        duration_minutes INTEGER NOT NULL DEFAULT 60,
+        notes TEXT NOT NULL DEFAULT '',
+        visio_link TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'scheduled',
+        created_at TEXT NOT NULL,
+        reminder_24h_sent INTEGER NOT NULL DEFAULT 0,
+        followup_72h_sent INTEGER NOT NULL DEFAULT 0,
+        user_ids TEXT NOT NULL DEFAULT '[]',
+        google_event_id TEXT DEFAULT NULL,
+        company_ids TEXT NOT NULL DEFAULT '[]',
+        address TEXT NOT NULL DEFAULT '',
+        color_id TEXT DEFAULT NULL,
+        is_internal INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, reminder_24h_sent, followup_72h_sent, user_ids, google_event_id, company_ids, address, color_id, is_internal, title)
+      SELECT id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, reminder_24h_sent, followup_72h_sent, user_ids, google_event_id, company_ids, address, color_id, is_internal, title
+      FROM appointments_pre_internal_migration;
+      DROP TABLE appointments_pre_internal_migration;
+    `);
+    db.pragma('foreign_keys = ON');
+  }
+} catch (e) {
+  console.error('Migration appointments (client_id nullable) échouée :', e.message);
+}
 
 // ── Quotes table ──────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS quotes (

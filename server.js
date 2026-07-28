@@ -417,20 +417,20 @@ app.get('/api/companies/:id/clients-revenue', requireAuth, (req, res) => {
 });
 
 app.post('/api/companies', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', website = '', phones = [], emails = [] } = req.body;
+  const { name, address = '', notes = '', website = '', phones = [], emails = [], siret = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO companies (id, name, address, color, notes, website, phones, emails) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name.trim(), address.trim(), randomColor(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)));
+  db.prepare('INSERT INTO companies (id, name, address, color, notes, website, phones, emails, siret) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), address.trim(), randomColor(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), (siret || '').trim());
   writeLog('SOCIÉTÉ', `Créée : "${name.trim()}"`, req.session.username);
   res.status(201).json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(id)));
 });
 
 app.put('/api/companies/:id', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', website = '', phones = [], emails = [] } = req.body;
+  const { name, address = '', notes = '', website = '', phones = [], emails = [], siret = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE companies SET name=?, address=?, notes=?, website=?, phones=?, emails=? WHERE id=?')
-    .run(name.trim(), address.trim(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), req.params.id);
+  const info = db.prepare('UPDATE companies SET name=?, address=?, notes=?, website=?, phones=?, emails=?, siret=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), website.trim(), JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), (siret || '').trim(), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Société introuvable.' });
   writeLog('SOCIÉTÉ', `Modifiée : "${name.trim()}"`, req.session.username);
   res.json(serializeCompany(db.prepare('SELECT * FROM companies WHERE id = ?').get(req.params.id)));
@@ -461,8 +461,8 @@ app.get('/api/search', requireAuth, (req, res) => {
   db.prepare(`SELECT q.id, q.title, q.status, c.name as client_name FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.title LIKE ? OR c.name LIKE ? ORDER BY q.created_at DESC LIMIT 8`).all(like, like)
     .forEach(r => results.push({ type: 'quote', id: r.id, label: r.title, sub: 'Devis · ' + r.client_name, url: '/devis?open=' + r.id }));
 
-  db.prepare(`SELECT a.id, a.date, a.notes, c.name as client_name FROM appointments a JOIN clients c ON c.id = a.client_id WHERE c.name LIKE ? OR a.notes LIKE ? ORDER BY a.date DESC LIMIT 8`).all(like, like)
-    .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + r.client_name, sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv?open=' + r.id }));
+  db.prepare(`SELECT a.id, a.date, a.notes, a.title, c.name as client_name FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE c.name LIKE ? OR a.notes LIKE ? OR a.title LIKE ? ORDER BY a.date DESC LIMIT 8`).all(like, like, like)
+    .forEach(r => results.push({ type: 'rdv', id: r.id, label: 'RDV — ' + (r.client_name || r.title || 'Interne'), sub: 'Rendez-vous · ' + (r.date ? r.date.slice(0,10) : '') + (r.notes ? ' · ' + r.notes.slice(0,40) : ''), url: '/rdv?open=' + r.id }));
 
   db.prepare(`SELECT i.id, i.label, i.description, i.notes, i.start, c.name as client_name, co.name as company_name FROM items i LEFT JOIN clients c ON c.id = i.client_id LEFT JOIN companies co ON co.id = i.company_id WHERE i.label LIKE ? OR i.description LIKE ? OR i.notes LIKE ? OR c.name LIKE ? ORDER BY i.start DESC LIMIT 8`).all(like, like, like, like)
     .forEach(r => results.push({ type: 'chantier', id: r.id, label: r.label || 'Chantier', sub: 'Chantier · ' + (r.client_name || '') + (r.company_name ? ' · ' + r.company_name : '') + (r.start ? ' · ' + r.start.slice(0,10) : ''), url: '/?open=' + r.id }));
@@ -483,6 +483,7 @@ app.post('/api/clients', requireModifier, (req, res) => {
   db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.');
   writeLog('CLIENT', `Créé : "${name.trim()}"`, req.session.username);
+  setImmediate(() => createClientNasFolder(name.trim()));
   res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
@@ -3060,6 +3061,7 @@ async function sendRdvNotificationInternal(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
+  const subjectLabel = client ? client.name : (appt.title || 'Rendez-vous interne');
 
   const notifRow = (icon, label, content, first = false) =>
     `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
@@ -3075,7 +3077,7 @@ async function sendRdvNotificationInternal(appt, client) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:4px 20px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          ${notifRow('👤', 'CLIENT', `<strong>${esc(client.name)}</strong>`, true)}
+          ${notifRow('👤', client ? 'CLIENT' : 'RDV INTERNE', `<strong>${esc(subjectLabel)}</strong>`, true)}
           ${notifRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`)}
           ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
           ${appt.notes ? notifRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : ''}
@@ -3097,8 +3099,8 @@ async function sendRdvNotificationInternal(appt, client) {
     const user = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
     if (!user || !user.email) continue;
     const { html } = buildEmailBase({
-      title: `Nouveau RDV — ${client.name}`,
-      preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
+      title: `Nouveau RDV — ${subjectLabel}`,
+      preheader: `RDV programmé avec ${subjectLabel} le ${dateFR}`,
       accentColor: '#1a6b3c',
       bodyHtml: buildBody(),
     });
@@ -3106,7 +3108,7 @@ async function sendRdvNotificationInternal(appt, client) {
       await transport.sendMail({
         from: `"Assist Renov" <${fromEmail}>`,
         to: user.email,
-        subject: `📅 Nouveau RDV — ${client.name} le ${dateFR}`,
+        subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
         html,
       });
       writeLog('EMAIL', `RDV notif coordinateur envoyée à ${user.email}`);
@@ -3123,8 +3125,8 @@ async function sendRdvNotificationInternal(appt, client) {
     const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
     for (const artisan of artisans) {
       const { html } = buildEmailBase({
-        title: `Nouveau RDV — ${client.name}`,
-        preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
+        title: `Nouveau RDV — ${subjectLabel}`,
+        preheader: `RDV programmé avec ${subjectLabel} le ${dateFR}`,
         accentColor: '#1a6b3c',
         bodyHtml: buildBody(),
       });
@@ -3132,7 +3134,7 @@ async function sendRdvNotificationInternal(appt, client) {
         await transport.sendMail({
           from: `"Assist Renov" <${fromEmail}>`,
           to: artisan.email,
-          subject: `📅 Nouveau RDV — ${client.name} le ${dateFR}`,
+          subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
           html,
         });
         writeLog('EMAIL', `RDV notif artisan envoyée à ${artisan.email}`);
@@ -3142,8 +3144,8 @@ async function sendRdvNotificationInternal(appt, client) {
     const companyEmails = parseEmails(company.emails);
     if (!companyEmails.length) continue;
     const { html } = buildEmailBase({
-      title: `Nouveau RDV — ${client.name}`,
-      preheader: `RDV programmé avec ${client.name} le ${dateFR}`,
+      title: `Nouveau RDV — ${subjectLabel}`,
+      preheader: `RDV programmé avec ${subjectLabel} le ${dateFR}`,
       accentColor: '#1a6b3c',
       bodyHtml: buildBody(),
     });
@@ -3151,7 +3153,7 @@ async function sendRdvNotificationInternal(appt, client) {
       await transport.sendMail({
         from: `"Assist Renov" <${fromEmail}>`,
         to: companyEmails.join(', '),
-        subject: `📅 Nouveau RDV — ${client.name} le ${dateFR}`,
+        subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
         html,
       });
       writeLog('EMAIL', `RDV notif entreprise ${company.name} envoyée à ${companyEmails.join(', ')}`);
@@ -3255,6 +3257,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
   const oldDateFR = formatDateTimeFR(oldDate, oldTime);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
+  const subjectLabel = client ? client.name : (appt.title || 'Rendez-vous interne');
 
   const notifRow = (icon, label, content, first = false) =>
     `<tr><td style="padding:12px 0${first ? '' : ';border-top:1px solid #d0e8d8'}">
@@ -3270,7 +3273,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:4px 20px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          ${notifRow('👤', 'CLIENT', `<strong>${esc(client.name)}</strong>`, true)}
+          ${notifRow('👤', client ? 'CLIENT' : 'RDV INTERNE', `<strong>${esc(subjectLabel)}</strong>`, true)}
           ${notifRow('🕓', 'ANCIENNE DATE', `<span style="text-decoration:line-through;color:#888">${oldDateFR}</span>`)}
           ${notifRow('📅', 'NOUVELLE DATE ET HEURE', `<strong>${dateFR}</strong>`)}
           ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
@@ -3293,8 +3296,8 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     const user = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
     if (!user || !user.email) continue;
     const { html } = buildEmailBase({
-      title: `RDV modifié — ${client.name}`,
-      preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+      title: `RDV modifié — ${subjectLabel}`,
+      preheader: `RDV avec ${subjectLabel} déplacé au ${dateFR}`,
       accentColor: '#1a6b3c',
       bodyHtml: buildBody(),
     });
@@ -3302,7 +3305,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
       await transport.sendMail({
         from: `"Assist Renov" <${fromEmail}>`,
         to: user.email,
-        subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+        subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
         html,
       });
       writeLog('EMAIL', `RDV modification coordinateur envoyée à ${user.email}`);
@@ -3318,8 +3321,8 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
     for (const artisan of artisans) {
       const { html } = buildEmailBase({
-        title: `RDV modifié — ${client.name}`,
-        preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+        title: `RDV modifié — ${subjectLabel}`,
+        preheader: `RDV avec ${subjectLabel} déplacé au ${dateFR}`,
         accentColor: '#1a6b3c',
         bodyHtml: buildBody(),
       });
@@ -3327,7 +3330,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
         await transport.sendMail({
           from: `"Assist Renov" <${fromEmail}>`,
           to: artisan.email,
-          subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+          subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
           html,
         });
         writeLog('EMAIL', `RDV modification artisan envoyée à ${artisan.email}`);
@@ -3337,8 +3340,8 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     const companyEmails = parseEmails(company.emails);
     if (!companyEmails.length) continue;
     const { html } = buildEmailBase({
-      title: `RDV modifié — ${client.name}`,
-      preheader: `RDV avec ${client.name} déplacé au ${dateFR}`,
+      title: `RDV modifié — ${subjectLabel}`,
+      preheader: `RDV avec ${subjectLabel} déplacé au ${dateFR}`,
       accentColor: '#1a6b3c',
       bodyHtml: buildBody(),
     });
@@ -3346,7 +3349,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
       await transport.sendMail({
         from: `"Assist Renov" <${fromEmail}>`,
         to: companyEmails.join(', '),
-        subject: `🔄 RDV modifié — ${client.name} le ${dateFR}`,
+        subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
         html,
       });
       writeLog('EMAIL', `RDV modification entreprise ${company.name} envoyée à ${companyEmails.join(', ')}`);
@@ -3389,7 +3392,7 @@ async function sendRdvReminder24hInternal(appt) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const rdvUrl = `${appUrl}/rdv?open=${appt.id}`;
-  const clientName = appt.client_name || appt.name || '';
+  const clientName = appt.client_name || appt.title || 'Rendez-vous interne';
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
 
   const notifRow = (icon, label, content, first = false) =>
@@ -3404,7 +3407,7 @@ async function sendRdvReminder24hInternal(appt) {
            style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
       <tr><td style="padding:4px 20px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-          ${notifRow('👤', 'CLIENT', `<strong>${esc(clientName)}</strong>`, true)}
+          ${notifRow('👤', appt.client_name ? 'CLIENT' : 'RDV INTERNE', `<strong>${esc(clientName)}</strong>`, true)}
           ${notifRow('📅', 'DATE ET HEURE', `<strong>${dateFR}</strong>`)}
           ${appt.address ? notifRow('📍', 'ADRESSE', esc(appt.address)) : ''}
           ${appt.notes ? notifRow('📝', 'NOTES', `<span style="color:#445">${esc(appt.notes)}</span>`) : ''}
@@ -3531,7 +3534,8 @@ async function syncCalendarEvent(appt, client, userIds) {
         .all(...userIds)
     : [];
   const initials = users.map(u => getUserInitials(u.username, u.initials)).join(' / ');
-  const title = initials ? `${initials} - ${client.name}` : `RDV Assist Renov — ${client.name}`;
+  const label = client ? client.name : (appt.title || 'RDV interne');
+  const title = initials ? `${initials} - ${label}` : `RDV Assist Renov — ${label}`;
 
   const [y, m, d] = appt.date.split('-').map(Number);
   const [hh = 9, mm = 0] = (appt.time || '09:00').split(':').map(Number);
@@ -3692,24 +3696,33 @@ app.get('/api/appointments', requireAuth, (req, res) => {
 const GOOGLE_EVENT_COLOR_IDS = ['1','2','3','4','5','6','7','8','9','10','11'];
 
 app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids, address, color_id } = req.body;
-  if (!client_id || !date) return res.status(400).json({ error: 'client_id et date requis.' });
+  const { client_id, date, time, duration_minutes, notes, visio_link, user_ids, company_ids, address, color_id, is_internal, title } = req.body;
+  const isInternal = !!is_internal;
+  if (!date) return res.status(400).json({ error: 'La date est requise.' });
+  if (!isInternal && !client_id) return res.status(400).json({ error: 'client_id requis (ou cocher "Rendez-vous interne").' });
+  if (isInternal && !title?.trim()) return res.status(400).json({ error: 'Un titre est requis pour un rendez-vous interne.' });
   if (color_id && !GOOGLE_EVENT_COLOR_IDS.includes(String(color_id))) return res.status(400).json({ error: 'Couleur invalide.' });
-  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
-  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  let client = null;
+  if (!isInternal) {
+    client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
+    if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+  }
 
   const id = uid();
   const created_at = new Date().toISOString();
   const userIdsJson = JSON.stringify(Array.isArray(user_ids) ? user_ids : []);
   const companyIdsJson = JSON.stringify(Array.isArray(company_ids) ? company_ids : []);
-  const rdvAddress = address || client.address || '';
+  const rdvAddress = address || (client && client.address) || '';
   db.prepare(`
-    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids, address, color_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?)
-  `).run(id, client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson, rdvAddress, color_id || null);
+    INSERT INTO appointments (id, client_id, date, time, duration_minutes, notes, visio_link, status, created_at, user_ids, company_ids, address, color_id, is_internal, title)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, isInternal ? null : client_id, date, time || '', duration_minutes || 60, notes || '', visio_link || '', created_at, userIdsJson, companyIdsJson, rdvAddress, color_id || null, isInternal ? 1 : 0, (title || '').trim());
 
   let appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
-  writeLog('RDV', `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
+  writeLog('RDV', isInternal
+    ? `Rendez-vous interne créé : "${appt.title}" le ${date}`
+    : `Rendez-vous créé pour ${client.name} le ${date}`, req.session.username);
 
   // Sync Google Calendar
   const userIdsArr = Array.isArray(user_ids) ? user_ids : [];
@@ -3719,43 +3732,43 @@ app.post('/api/appointments', requireAuth, requireModifier, async (req, res) => 
     appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(id);
   }
 
-  // Envoyer confirmation au client
-  await sendAppointmentConfirmation(appt, client);
-  // Notifier coordinateurs et entreprises
+  // Envoyer confirmation au client (uniquement s'il y a un client)
+  if (client) await sendAppointmentConfirmation(appt, client);
+  // Notifier coordinateurs et entreprises (toujours, client ou non)
   await sendRdvNotificationInternal(appt, client);
 
   res.json(appt);
 });
 
 app.put('/api/appointments/:id', requireAuth, requireModifier, async (req, res) => {
-  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids, address, color_id } = req.body;
+  const { date, time, duration_minutes, notes, visio_link, status, user_ids, company_ids, address, color_id, title } = req.body;
   const appt = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
   if (color_id && !GOOGLE_EVENT_COLOR_IDS.includes(String(color_id))) return res.status(400).json({ error: 'Couleur invalide.' });
+  if (appt.is_internal && title !== undefined && !title.trim()) return res.status(400).json({ error: 'Un titre est requis pour un rendez-vous interne.' });
 
   const userIdsJson = Array.isArray(user_ids) ? JSON.stringify(user_ids) : appt.user_ids;
   const companyIdsJson = Array.isArray(company_ids) ? JSON.stringify(company_ids) : (appt.company_ids || '[]');
   db.prepare(`
-    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=?, address=?, color_id=? WHERE id=?
+    UPDATE appointments SET date=?, time=?, duration_minutes=?, notes=?, visio_link=?, status=?, user_ids=?, company_ids=?, address=?, color_id=?, title=? WHERE id=?
   `).run(date ?? appt.date, time ?? appt.time, duration_minutes ?? appt.duration_minutes,
          notes ?? appt.notes, visio_link ?? appt.visio_link, status ?? appt.status,
-         userIdsJson, companyIdsJson, address ?? appt.address ?? '', color_id !== undefined ? (color_id || null) : (appt.color_id ?? null), req.params.id);
+         userIdsJson, companyIdsJson, address ?? appt.address ?? '', color_id !== undefined ? (color_id || null) : (appt.color_id ?? null),
+         title !== undefined ? title.trim() : (appt.title || ''), req.params.id);
 
   const updated = db.prepare('SELECT * FROM appointments WHERE id=?').get(req.params.id);
   writeLog('RDV', `Rendez-vous ${req.params.id} modifié`, req.session.username);
 
-  // Sync Google Calendar
-  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(updated.client_id);
-  if (client) {
-    let userIdsArr;
-    try { userIdsArr = JSON.parse(userIdsJson || '[]'); } catch { userIdsArr = []; }
-    const gId = await syncCalendarEvent(updated, client, userIdsArr).catch(() => null);
-    if (gId && !updated.google_event_id) db.prepare('UPDATE appointments SET google_event_id=? WHERE id=?').run(gId, req.params.id);
-  }
+  // Sync Google Calendar (fonctionne aussi pour un RDV interne, sans client)
+  const client = updated.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(updated.client_id) : null;
+  let userIdsArr;
+  try { userIdsArr = JSON.parse(userIdsJson || '[]'); } catch { userIdsArr = []; }
+  const gId = await syncCalendarEvent(updated, client, userIdsArr).catch(() => null);
+  if (gId && !updated.google_event_id) db.prepare('UPDATE appointments SET google_event_id=? WHERE id=?').run(gId, req.params.id);
 
   // Notifier du changement de date/heure
-  if (client && (updated.date !== appt.date || updated.time !== appt.time)) {
-    await sendAppointmentModificationConfirmation(updated, client, appt.date, appt.time);
+  if (updated.date !== appt.date || updated.time !== appt.time) {
+    if (client) await sendAppointmentModificationConfirmation(updated, client, appt.date, appt.time);
     await sendRdvModificationInternal(updated, client, appt.date, appt.time);
   }
 
@@ -4305,6 +4318,58 @@ function syncClientRevenue(clientId) {
   db.prepare('UPDATE clients SET revenue=? WHERE id=?').run(row.total, clientId);
 }
 
+// ── NAS Synology (dossiers clients & devis) ───────────────────────
+
+function nasConfig() {
+  return {
+    nasHost:      process.env.NAS_HOST      || '80.13.167.101',
+    nasUser:      process.env.NAS_USER      || 'tomfosse',
+    nasDevisBase: process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS',
+    sshKey:       process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`,
+  };
+}
+
+function sanitizeNasName(name) {
+  return String(name || '').toUpperCase().replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
+}
+
+// Crée (si besoin) le dossier DOSSIERS CLIENTS/{Client}/DEVIS/{Entreprise} sur le NAS et y copie les PDFs.
+function syncQuoteFilesToNas(clientName, companyName, files, fileUrl) {
+  try {
+    const { nasHost, nasUser, nasDevisBase, sshKey } = nasConfig();
+    const safeClient  = sanitizeNasName(clientName);
+    const safeCompany = sanitizeNasName(companyName || 'DIVERS');
+    const folderPath  = `${nasDevisBase}/${safeClient}/DEVIS/${safeCompany}`;
+    execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
+    writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
+
+    const allFiles = Array.isArray(files) ? files.slice() : [];
+    if (!allFiles.length && fileUrl) allFiles.push({ url: fileUrl });
+    for (const f of allFiles) {
+      const match = f.url && f.url.match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
+      if (!match) continue;
+      const localFile = path.join(DEVIS_PDF_DIR, match[1]);
+      if (!fs.existsSync(localFile)) continue;
+      execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localFile, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
+      writeLog('DEVIS', `PDF ${match[1]} copié sur NAS → ${folderPath}`);
+    }
+  } catch(e) {
+    writeLog('DEVIS-ERREUR', `NAS sync échoué : ${e.message}`);
+  }
+}
+
+// Crée le dossier racine DOSSIERS CLIENTS/{Client} sur le NAS (à la création de la fiche client).
+function createClientNasFolder(clientName) {
+  try {
+    const { nasHost, nasUser, nasDevisBase, sshKey } = nasConfig();
+    const folderPath = `${nasDevisBase}/${sanitizeNasName(clientName)}`;
+    execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
+    writeLog('CLIENT', `Dossier NAS créé : ${folderPath}`);
+  } catch(e) {
+    writeLog('CLIENT-ERREUR', `Dossier NAS échoué : ${e.message}`);
+  }
+}
+
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   const { client_id, company_name = '', title, description, amount, file_url, files = [], on_hold = false } = req.body;
   if (!client_id || !title) return res.status(400).json({ error: 'client_id et title requis.' });
@@ -4327,33 +4392,10 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
 
   if (!standby) await sendQuoteNotification(quote, client);
 
-  // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async)
+  // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async, y compris en stand-by)
   setImmediate(() => {
-    try {
-      const nasHost       = process.env.NAS_HOST      || '80.13.167.101';
-      const nasUser       = process.env.NAS_USER      || 'tomfosse';
-      const nasDevisBase  = process.env.NAS_DEVIS_PATH || process.env.NAS_PATH || '/volume1/DEVIS';
-      const sshKey        = process.env.NAS_SSH_KEY   || `${process.env.HOME}/.ssh/nas_backup`;
-      const safeClient    = client.name.toUpperCase().replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
-      const safeCompany   = (company_name || 'DIVERS').replace(/[^a-zA-Z0-9À-ɏ _\-]/g, '_').trim();
-      const folderPath    = `${nasDevisBase}/${safeClient}/DEVIS/${safeCompany}`;
-      execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
-      writeLog('DEVIS', `Dossier NAS créé : ${folderPath}`);
-
-      // Copier chaque PDF local vers le dossier client sur le NAS
-      const allFiles = (() => { try { return JSON.parse(filesJson || '[]'); } catch { return []; } })();
-      if (!allFiles.length && file_url) allFiles.push({ url: file_url });
-      for (const f of allFiles) {
-        const match = f.url && f.url.match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
-        if (!match) continue;
-        const localFile = path.join(DEVIS_PDF_DIR, match[1]);
-        if (!fs.existsSync(localFile)) continue;
-        execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localFile, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
-        writeLog('DEVIS', `PDF ${match[1]} copié sur NAS → ${folderPath}`);
-      }
-    } catch(e) {
-      writeLog('DEVIS-ERREUR', `NAS sync échoué : ${e.message}`);
-    }
+    const allFiles = (() => { try { return JSON.parse(filesJson || '[]'); } catch { return []; } })();
+    syncQuoteFilesToNas(client.name, company_name, allFiles, file_url);
   });
 
   res.json(quote);
@@ -4394,6 +4436,15 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
   syncClientRevenue(quote.client_id);
   writeLog('DEVIS', `Devis ${req.params.id} modifié (statut: ${status ?? quote.status})`, req.session.username);
   const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+
+  // Si des fichiers ont été (re)fournis, synchroniser le dossier NAS (y compris pour un devis en stand-by)
+  if (parsedFiles !== null) {
+    const client = db.prepare('SELECT name FROM clients WHERE id=?').get(updated.client_id);
+    if (client) {
+      setImmediate(() => syncQuoteFilesToNas(client.name, updated.company_name, parsedFiles, updated.file_url));
+    }
+  }
+
   res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
 });
 
@@ -4408,6 +4459,12 @@ app.post('/api/quotes/:id/send', requireAuth, requireModifier, async (req, res) 
   db.prepare('UPDATE quotes SET on_hold=0, sent_at=? WHERE id=?').run(today, req.params.id);
   const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
   writeLog('DEVIS', `Devis "${quote.title}" envoyé depuis le stand-by à ${client.name}`, req.session.username);
+
+  // Filet de sécurité : s'assurer que les PDF sont bien sur le NAS avant l'envoi
+  setImmediate(() => {
+    const files = (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })();
+    syncQuoteFilesToNas(client.name, updated.company_name, files, updated.file_url);
+  });
 
   await sendQuoteNotification(updated, client);
 

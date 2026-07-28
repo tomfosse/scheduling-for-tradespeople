@@ -94,10 +94,20 @@
       <input type="hidden" id="rdvEditId">
       <div class="form-grid single" style="margin-top:12px">
         <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-weight:400;font-size:.9rem;cursor:pointer">
+            <input type="checkbox" id="rdvIsInternal" style="width:16px;height:16px;margin:0">
+            Rendez-vous interne (sans client)
+          </label>
+        </div>
+        <div class="field" id="rdvClientField">
           <label>Client *</label>
           <select id="rdvClientId" required>
             <option value="">— Choisir un client —</option>
           </select>
+        </div>
+        <div class="field" id="rdvTitleField" style="display:none">
+          <label>Titre *</label>
+          <input type="text" id="rdvTitle" placeholder="Ex : Réunion équipe, formation…">
         </div>
         <div class="field">
           <label>Date *</label>
@@ -258,6 +268,16 @@
     const parts = dateStr.split('-');
     return { day: parts[2], month: MONTHS[parseInt(parts[1], 10) - 1] || '' };
   }
+
+  // ── Rendez-vous interne (sans client) ────────────────────────────
+  function applyInternalToggle() {
+    const isInternal = document.getElementById('rdvIsInternal').checked;
+    document.getElementById('rdvClientField').style.display = isInternal ? 'none' : '';
+    document.getElementById('rdvTitleField').style.display = isInternal ? '' : 'none';
+    document.getElementById('rdvClientId').required = !isInternal;
+    document.getElementById('rdvTitle').required = isInternal;
+  }
+  document.getElementById('rdvIsInternal').addEventListener('change', applyInternalToggle);
 
   // ── Modal RDV ─────────────────────────────────────────────────────
   function openRdvModal(editId) {
@@ -438,7 +458,7 @@
     if (a.time) html += '<div class="time">' + esc(a.time) + '</div>';
     html += '</div>';
     html += '<div class="rdv-meta">';
-    html += '<div class="rdv-client">' + esc(a.client_name || '—') + '</div>';
+    html += '<div class="rdv-client">' + (a.is_internal ? '🏠 ' : '') + esc(a.client_name || a.title || '—') + '</div>';
     if (companies) html += '<div class="rdv-companies">🏢 ' + esc(companies) + '</div>';
     if (userLabels) html += '<div class="rdv-companies" style="color:#7c3aed">👤 ' + esc(userLabels) + '</div>';
     if (a.notes) html += '<div class="rdv-notes">' + esc(a.notes) + '</div>';
@@ -451,11 +471,15 @@
       if (visioHref) {
         html += '<a href="' + esc(visioHref) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Ouvrir visio</a>';
       }
-      html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
-      if (!a.followup_72h_sent) {
-        html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
+      if (!a.is_internal) {
+        html += '<button class="btn btn-ghost btn-sm" onclick="openVisioModal(\'' + a.id + '\',\'' + esc(visioLink) + '\')">Envoyer visio</button>';
+        if (!a.followup_72h_sent) {
+          html += '<button id="btn-followup-' + a.id + '" class="btn btn-success btn-sm" onclick="sendFollowupMsg(\'' + a.id + '\')">Merci</button>';
+        }
       }
-      html += '<button class="btn btn-ghost btn-sm" onclick="openCompteRenduModal(\'' + a.id + '\',\'' + a.client_id + '\')">Compte rendu</button>';
+      if (!a.is_internal) {
+        html += '<button class="btn btn-ghost btn-sm" onclick="openCompteRenduModal(\'' + a.id + '\',\'' + a.client_id + '\')">Compte rendu</button>';
+      }
       html += '<button class="btn btn-ghost btn-sm" onclick="editRdv(\'' + a.id + '\')">Modifier</button>';
       html += '<button class="btn btn-danger btn-sm" onclick="deleteRdv(\'' + a.id + '\')">Supprimer</button>';
       html += '</div>';
@@ -561,8 +585,11 @@
   document.getElementById('rdvForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const id = document.getElementById('rdvEditId').value;
+    const isInternal = document.getElementById('rdvIsInternal').checked;
     const payload = {
-      client_id: document.getElementById('rdvClientId').value,
+      client_id: isInternal ? '' : document.getElementById('rdvClientId').value,
+      is_internal: isInternal,
+      title: document.getElementById('rdvTitle').value.trim(),
       date: document.getElementById('rdvDate').value,
       time: document.getElementById('rdvTime').value,
       address: document.getElementById('rdvAddress').value,
@@ -571,19 +598,23 @@
       user_ids: _selectedUserIds,
       color_id: _selectedColorId || null,
     };
-    if (!payload.client_id || !payload.date) return showModalAlert('Client et date requis.');
+    if (!payload.date) return showModalAlert('La date est requise.');
+    if (!isInternal && !payload.client_id) return showModalAlert('Client et date requis.');
+    if (isInternal && !payload.title) return showModalAlert('Un titre est requis pour un rendez-vous interne.');
     const url = id ? '/api/appointments/' + id : '/api/appointments';
     const method = id ? 'PUT' : 'POST';
     const r = await fetch(url, { method: method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     if (!r.ok) { const d = await r.json(); return showModalAlert(d.error || 'Erreur'); }
     closeRdvModal();
-    showAlert(id ? 'Rendez-vous mis à jour.' : 'Rendez-vous créé et confirmation envoyée au client.');
+    showAlert(id ? 'Rendez-vous mis à jour.' : (isInternal ? 'Rendez-vous interne créé.' : 'Rendez-vous créé et confirmation envoyée au client.'));
     await loadAppointments();
   });
 
   function resetRdvForm() {
     document.getElementById('rdvEditId').value = '';
     document.getElementById('rdvForm').reset();
+    document.getElementById('rdvIsInternal').disabled = false;
+    applyInternalToggle();
     setCompanies([]);
     setUsers([]);
     _selectedColorId = '';
@@ -600,7 +631,11 @@
     var uIds = [];
     try { uIds = JSON.parse(a.user_ids || '[]'); } catch(e) {}
     document.getElementById('rdvEditId').value = id;
-    document.getElementById('rdvClientId').value = a.client_id;
+    document.getElementById('rdvIsInternal').checked = !!a.is_internal;
+    document.getElementById('rdvIsInternal').disabled = true; // non modifiable après création
+    document.getElementById('rdvTitle').value = a.title || '';
+    document.getElementById('rdvClientId').value = a.client_id || '';
+    applyInternalToggle();
     document.getElementById('rdvDate').value = a.date;
     document.getElementById('rdvTime').value = a.time || '';
     document.getElementById('rdvAddress').value = a.address || '';
