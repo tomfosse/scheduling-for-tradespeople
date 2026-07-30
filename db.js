@@ -21,7 +21,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS clients (
     id    TEXT PRIMARY KEY,
     name  TEXT NOT NULL,
-    color TEXT NOT NULL DEFAULT '#3498db'
+    color TEXT NOT NULL DEFAULT '#3498db',
+    siret TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE IF NOT EXISTS items (
@@ -143,6 +144,7 @@ try { db.prepare("ALTER TABLE appointments ADD COLUMN title TEXT NOT NULL DEFAUL
 
 // ── Migrations clients ─────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 'M.'").run(); } catch {}
+try { db.prepare("ALTER TABLE clients ADD COLUMN siret TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (

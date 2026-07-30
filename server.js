@@ -477,21 +477,21 @@ app.get('/api/clients', (req, res) => {
 });
 
 app.post('/api/clients', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.' } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.');
+  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility, siret) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim());
   writeLog('CLIENT', `Créé : "${name.trim()}"`, req.session.username);
   setImmediate(() => createClientNasFolder(name.trim()));
   res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
 app.put('/api/clients/:id', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.' } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=?, civility=? WHERE id=?')
-    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', req.params.id);
+  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=?, civility=?, siret=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim(), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   writeLog('CLIENT', `Modifié : "${name.trim()}"`, req.session.username);
   res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
@@ -2894,7 +2894,8 @@ function civToTitle(civility) {
   const c = civility || 'M.';
   if (c === 'Mme') return 'Madame';
   if (c === 'M. et Mme') return 'Monsieur, Madame';
-  return 'Monsieur';
+  if (c === 'M.') return 'Monsieur';
+  return c; // civilité libre (agence, entreprise, société…) : utilisée telle quelle
 }
 
 function formatDateTimeFR(date, time) {

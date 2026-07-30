@@ -36,11 +36,17 @@
               <option value="M.">M.</option>
               <option value="Mme">Mme</option>
               <option value="M. et Mme">M. et Mme</option>
+              <option value="__autre__">— Agence / Entreprise / Société… —</option>
             </select>
+            <input type="text" id="civilityCustom" placeholder="Ex : Agence Dupont, Société XYZ…" style="display:none;margin-top:8px">
           </div>
           <div class="field">
             <label>Prénom / Nom *</label>
             <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
+          </div>
+          <div class="field">
+            <label>Numéro de SIRET</label>
+            <input type="text" id="siret" placeholder="Ex : 123 456 789 00012">
           </div>
           <div class="field">
             <label>Téléphones</label>
@@ -111,6 +117,29 @@
   buildPhonesField('phonesContainer');
   buildContactsField('emailsContainer', 'un email', 'email');
 
+  // Civilité : bascule vers un champ libre pour agence / entreprise / société
+  const CIVILITY_KNOWN = ['M.', 'Mme', 'M. et Mme'];
+  function applyCivilityToggle() {
+    const isCustom = document.getElementById('civility').value === '__autre__';
+    document.getElementById('civilityCustom').style.display = isCustom ? '' : 'none';
+    if (!isCustom) document.getElementById('civilityCustom').value = '';
+  }
+  document.getElementById('civility').addEventListener('change', applyCivilityToggle);
+  function setCivilityValue(civility) {
+    if (civility && !CIVILITY_KNOWN.includes(civility)) {
+      document.getElementById('civility').value = '__autre__';
+      document.getElementById('civilityCustom').value = civility;
+    } else {
+      document.getElementById('civility').value = civility || 'M.';
+      document.getElementById('civilityCustom').value = '';
+    }
+    applyCivilityToggle();
+  }
+  function getCivilityValue() {
+    const select = document.getElementById('civility').value;
+    return select === '__autre__' ? document.getElementById('civilityCustom').value.trim() : select;
+  }
+
   async function renderList() {
     [_clients, _items] = await Promise.all([DB.getClients(), DB.getItems()]);
 
@@ -155,6 +184,7 @@
 
     let rows = '';
     if (cl.civility) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Civilité</td><td>${esc(cl.civility)}</td></tr>`;
+    if (cl.siret) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">SIRET</td><td>${esc(cl.siret)}</td></tr>`;
     if (cl.phones && cl.phones.length) {
       cl.phones.forEach((p, i) => {
         const num  = typeof p === 'object' ? p.value : p;
@@ -338,8 +368,9 @@
     const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     document.getElementById('editId').value   = cl.id;
-    document.getElementById('civility').value = cl.civility || 'M.';
+    setCivilityValue(cl.civility);
     document.getElementById('name').value     = cl.name;
+    document.getElementById('siret').value    = cl.siret || '';
     document.getElementById('address').value  = cl.address || '';
     document.getElementById('notes').value    = cl.notes || '';
     document.getElementById('phonesContainer')._setValues(cl.phones || []);
@@ -364,7 +395,7 @@
   function resetForm() {
     document.getElementById('clientForm').reset();
     document.getElementById('editId').value = '';
-    document.getElementById('civility').value = 'M.';
+    setCivilityValue('M.');
     document.getElementById('phonesContainer')._setValues([]);
     document.getElementById('emailsContainer')._setValues([]);
     document.getElementById('formTitle').textContent = 'Ajouter un client';
@@ -377,10 +408,15 @@
   document.getElementById('clientForm').addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('editId').value;
+    const civility = getCivilityValue();
+    if (document.getElementById('civility').value === '__autre__' && !civility) {
+      return showAlert('Précisez le nom de l\'agence, de l\'entreprise ou de la société.', 'error');
+    }
     const cl = {
       id:       id || undefined,
-      civility: document.getElementById('civility').value,
+      civility: civility,
       name:     document.getElementById('name').value.trim(),
+      siret:    document.getElementById('siret').value.trim(),
       address:  document.getElementById('address').value.trim(),
       notes:    document.getElementById('notes').value.trim(),
       phones:   document.getElementById('phonesContainer')._getValues(),
