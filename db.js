@@ -117,6 +117,8 @@ try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_y REAL DEFAULT NULL").run();
 try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_page INTEGER DEFAULT NULL").run(); } catch {}
 // ── Migrations quotes (stand-by, non envoyé au client) ─────────────
 try { db.prepare("ALTER TABLE quotes ADD COLUMN on_hold INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+// ── Migrations quotes (statut refusé) ──────────────────────────────
+try { db.prepare("ALTER TABLE quotes ADD COLUMN refused_at TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
@@ -225,7 +227,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS quotes (
   reminder_w2_sent INTEGER NOT NULL DEFAULT 0,
   reminder_w3_sent INTEGER NOT NULL DEFAULT 0,
   reminder_w4_sent INTEGER NOT NULL DEFAULT 0,
-  on_hold INTEGER NOT NULL DEFAULT 0
+  on_hold INTEGER NOT NULL DEFAULT 0,
+  refused_at TEXT NOT NULL DEFAULT ''
 )`);
 
 // ── Seed default admin ────────────────────────────────────────────

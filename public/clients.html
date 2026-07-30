@@ -252,9 +252,9 @@
 
     // Charger les devis du client
     const quotes = await fetch(`/api/quotes?clientId=${id}`).then(r=>r.json()).catch(()=>[]);
-    const QSTATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
-    const QCOLOR  = { devis_envoye:'#856404', devis_signe:'#1a7a45' };
-    const QBG     = { devis_envoye:'#fff3cd', devis_signe:'#d1f0e0' };
+    const QSTATUS = { devis_envoye:'Envoyé', devis_signe:'Signé', devis_refuse:'Refusé' };
+    const QCOLOR  = { devis_envoye:'#856404', devis_signe:'#1a7a45', devis_refuse:'#c0392b' };
+    const QBG     = { devis_envoye:'#fff3cd', devis_signe:'#d1f0e0', devis_refuse:'#fdecea' };
     let devisPanel = '';
     if (quotes.length) {
       devisPanel = `<table class="list-table">

@@ -15,6 +15,7 @@
     .badge-dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0; }
     .status-devis_envoye { background:#fff8e1; color:#b45309; }
     .status-devis_signe  { background:#e8f5ee; color:#1a7a45; }
+    .status-devis_refuse  { background:#fdecea; color:#c0392b; }
     .status-standby       { background:#eeecfb; color:#5b4fc4; }
 
     .devis-toolbar {
@@ -95,6 +96,7 @@
         <option value="standby">Stand-by</option>
         <option value="devis_envoye">Envoyé</option>
         <option value="devis_signe">Signé</option>
+        <option value="devis_refuse">Refusé</option>
       </select>
       <button class="btn btn-success" onclick="openDevisModal()" id="btnNewDevis">+ Nouveau devis</button>
     </div>
@@ -181,8 +183,8 @@
     el.textContent = msg; el.className = 'alert alert-' + type + ' show';
   }
 
-  const DEVIS_STATUS = { devis_envoye:'Envoyé', devis_signe:'Signé' };
-  const DEVIS_CLASS  = { devis_envoye:'status-devis_envoye', devis_signe:'status-devis_signe' };
+  const DEVIS_STATUS = { devis_envoye:'Envoyé', devis_signe:'Signé', devis_refuse:'Refusé' };
+  const DEVIS_CLASS  = { devis_envoye:'status-devis_envoye', devis_signe:'status-devis_signe', devis_refuse:'status-devis_refuse' };
 
   // ── Modal ─────────────────────────────────────────────────────────
   function openDevisModal(clientId) {
@@ -279,9 +281,9 @@
           filesHtml += '</div>';
         }
 
-        // Reminder dots (only if not signed and not on hold)
+        // Reminder dots (only if not signed, not refused and not on hold)
         let dotsHtml = '';
-        if (!isSigned && !q.on_hold) {
+        if (!isSigned && q.status !== 'devis_refuse' && !q.on_hold) {
           dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+3">'
             + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="S+1"></span>'
             + '<span class="reminder-dot ' + (q.reminder_w2_sent ? 'sent' : '') + '" title="S+2"></span>'
@@ -297,6 +299,7 @@
         if (q.on_hold) meta += '<span style="color:#5b4fc4">En stand-by — non envoyé, non compté au porte-document</span>';
         if (q.sent_at) meta += '<span>Envoyé le ' + esc(q.sent_at) + '</span>';
         if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(q.signed_at) + '</span>';
+        if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + esc(q.refused_at) + '</span>';
         if (meta) html += '<div class="quote-meta">' + meta + '</div>';
         html += dotsHtml;
         html += filesHtml;
@@ -304,7 +307,13 @@
         html += '<div class="quote-actions">';
         html += badge;
         if (canEdit()) {
-          if (q.on_hold) html += '<button class="btn btn-primary btn-sm" onclick="sendDevis(\'' + q.id + '\')">Envoyer au client</button>';
+          if (q.on_hold) {
+            html += '<button class="btn btn-primary btn-sm" onclick="sendDevis(\'' + q.id + '\')">Envoyer au client</button>';
+          } else if (q.status === 'devis_refuse') {
+            html += '<button class="btn btn-ghost btn-sm" onclick="reopenQuote(\'' + q.id + '\')">Réouvrir</button>';
+          } else if (!isSigned) {
+            html += '<button class="btn btn-danger btn-sm" onclick="refuseQuote(\'' + q.id + '\')">Refusé</button>';
+          }
           html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
           html += '<button class="btn btn-danger btn-sm" onclick="deleteDevis(\'' + q.id + '\')" title="Supprimer">×</button>';
         }
@@ -433,6 +442,27 @@
     const r = await fetch('/api/quotes/' + id + '/send', { method:'POST' });
     if (!r.ok) { const d = await r.json(); return showAlert(d.error || 'Erreur.', 'error'); }
     showAlert('Devis envoyé au client.');
+    await loadQuotes();
+  }
+
+  async function refuseQuote(id) {
+    if (!confirm('Marquer ce devis comme refusé ? Les relances automatiques seront arrêtées. Le devis reste dans l\'historique.')) return;
+    const r = await fetch('/api/quotes/' + id, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ status:'devis_refuse' })
+    });
+    if (!r.ok) { showAlert('Erreur.', 'error'); return; }
+    showAlert('Devis marqué comme refusé. Plus de relances automatiques.');
+    await loadQuotes();
+  }
+
+  async function reopenQuote(id) {
+    if (!confirm('Remettre ce devis en statut "Envoyé" ?')) return;
+    const r = await fetch('/api/quotes/' + id, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ status:'devis_envoye' })
+    });
+    if (!r.ok) { showAlert('Erreur.', 'error'); return; }
     await loadQuotes();
   }
 

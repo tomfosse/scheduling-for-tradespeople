@@ -378,7 +378,7 @@ app.get('/api/public/quotes/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
   const rawQuotes = db.prepare(`
-    SELECT id, title, description, file_url, files, status, sent_at, signed_at
+    SELECT id, title, description, file_url, files, status, sent_at, signed_at, refused_at
     FROM quotes WHERE client_id = ? AND on_hold = 0 ORDER BY created_at DESC
   `).all(req.params.clientId);
   const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
@@ -4166,6 +4166,7 @@ app.get('/mes-devis/:clientId', (req, res) => {
     }
     .badge-pending { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
     .badge-signed  { background: var(--green-light); color: var(--green-dark); border: 1px solid #86efac; }
+    .badge-refused { background: #fdecea; color: #c0392b; border: 1px solid #f5b7b1; }
     .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
     .devis-body { padding: 0 24px 20px; }
@@ -4230,9 +4231,12 @@ function esc(s) {
 }
 function buildCard(q) {
   var isSigned = q.status === 'devis_signe';
+  var isRefused = q.status === 'devis_refuse';
   var badge = isSigned
     ? '<span class="badge badge-signed"><span class="badge-dot"><\/span>Signé<\/span>'
-    : '<span class="badge badge-pending"><span class="badge-dot"><\/span>En attente de signature<\/span>';
+    : isRefused
+      ? '<span class="badge badge-refused"><span class="badge-dot"><\/span>Refusé<\/span>'
+      : '<span class="badge badge-pending"><span class="badge-dot"><\/span>En attente de signature<\/span>';
   var fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{url:q.file_url}] : []);
   var pdfHtml = '';
   if (fileList.length) {
@@ -4254,6 +4258,7 @@ function buildCard(q) {
   var meta = '';
   if (q.sent_at)   meta += '<span>Envoyé le ' + fmtDate(q.sent_at) + '<\/span>';
   if (q.signed_at) meta += '<span style="color:#1a6b3c">Signé le ' + fmtDate(q.signed_at) + '<\/span>';
+  if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + fmtDate(q.refused_at) + '<\/span>';
   return '<div class="devis-card' + (isSigned ? ' signed' : '') + '">'
     + '<div class="devis-top"><div>'
     + '<div class="devis-title">' + esc(q.title) + '<\/div>'
@@ -4413,24 +4418,35 @@ app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
     filesJson = JSON.stringify(parsedFiles);
   }
 
-  // Si files est fourni, recalculer le statut automatiquement
+  // Si files est fourni, recalculer le statut automatiquement à partir des PDF signés —
+  // mais sans jamais écraser silencieusement un statut "refusé" (ex: simple modification du titre/montant).
   let effectiveStatus;
   if (parsedFiles !== null) {
-    effectiveStatus = parsedFiles.some(f => f.signed) ? 'devis_signe' : 'devis_envoye';
+    if (parsedFiles.some(f => f.signed)) {
+      effectiveStatus = 'devis_signe';
+    } else if (status !== undefined) {
+      effectiveStatus = status;
+    } else {
+      effectiveStatus = quote.status === 'devis_signe' ? 'devis_envoye' : quote.status;
+    }
   } else {
     effectiveStatus = status ?? quote.status;
   }
 
   let signed_at = quote.signed_at;
   if (effectiveStatus === 'devis_signe' && !signed_at) signed_at = getTodayParis();
-  if (effectiveStatus === 'devis_envoye') signed_at = '';
+  if (effectiveStatus !== 'devis_signe') signed_at = '';
+
+  let refused_at = quote.refused_at || '';
+  if (effectiveStatus === 'devis_refuse' && !refused_at) refused_at = getTodayParis();
+  if (effectiveStatus !== 'devis_refuse') refused_at = '';
 
   db.prepare(`
-    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=?, company_name=? WHERE id=?
+    UPDATE quotes SET title=?, description=?, amount=?, file_url=?, files=?, status=?, signed_at=?, refused_at=?, company_name=? WHERE id=?
   `).run(
     title ?? quote.title, description ?? quote.description,
     amount ?? quote.amount, file_url ?? quote.file_url,
-    filesJson, effectiveStatus, signed_at,
+    filesJson, effectiveStatus, signed_at, refused_at,
     company_name ?? quote.company_name ?? '', req.params.id
   );
   syncClientRevenue(quote.client_id);
