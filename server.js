@@ -2895,7 +2895,14 @@ function civToTitle(civility) {
   if (c === 'Mme') return 'Madame';
   if (c === 'M. et Mme') return 'Monsieur, Madame';
   if (c === 'M.') return 'Monsieur';
-  return c; // civilité libre (agence, entreprise, société…) : utilisée telle quelle
+  return `Chère ${c}`; // civilité libre (agence, entreprise, société…)
+}
+
+// Variante avec "Bonjour" devant, pour les templates qui préfixent la civilité —
+// évite un "Bonjour Chère X" redondant pour les civilités libres (agences).
+function bonjourGreeting(civility) {
+  const title = civToTitle(civility);
+  return title.startsWith('Chère ') ? title : `Bonjour ${title}`;
 }
 
 function formatDateTimeFR(date, time) {
@@ -2904,7 +2911,7 @@ function formatDateTimeFR(date, time) {
 }
 
 function buildRdvReminderBody(appt, client, appUrl) {
-  const firstName = civToTitle(client.civility);
+  const firstName = bonjourGreeting(client.civility);
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
@@ -2912,7 +2919,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est demain</h2>
     <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
 
-    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${firstName},</p>
+    <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${firstName},</p>
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
       Je me permets de vous envoyer ce petit rappel : nous nous retrouvons <strong>demain</strong> pour échanger sur votre projet. Je suis impatient de vous rencontrer et d'avancer ensemble.
     </p>
@@ -3586,10 +3593,14 @@ async function deleteCalendarEvent(eventId) {
 
 function buildVisioEmailBody(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = (client.civility || 'M.') + ' ' + esc(client.name || '');
+  const knownCivilities = ['M.', 'Mme', 'M. et Mme'];
+  const isCustomCivility = client.civility && !knownCivilities.includes(client.civility);
+  const greeting = isCustomCivility
+    ? `Chère ${esc(client.civility)}`
+    : `Bonjour ${(client.civility || 'M.')} ${esc(client.name || '')}`;
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
   return `
-<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">Bonjour ${firstName},</p>
+<p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">${greeting},</p>
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50;line-height:1.6">
   Nous avons le plaisir de vous confirmer votre rendez-vous avec notre équipe et vous adressons dès maintenant
   votre lien de visioconférence afin que vous puissiez le rejoindre facilement le <strong>${dateFR}</strong>.
@@ -4798,7 +4809,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
   db.prepare('UPDATE quotes SET signature_token=?, signature_requested_at=?, signature_audit=?, sig_x=?, sig_y=?, sig_file_url=? WHERE id=?')
     .run(token, now, JSON.stringify(audit), sig_x ?? null, sig_y ?? null, sig_file_url || null, quote.id);
 
-  const civility = civToTitle(quote.civility);
+  const civility = bonjourGreeting(quote.civility);
   const transport = getMailTransport();
   try {
     if (transport) {
@@ -4806,7 +4817,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
         <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis à signer</h2>
         <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
 
-        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${esc(civility)},</p>
+        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${esc(civility)},</p>
         <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
           Nous avons le plaisir de vous soumettre votre devis <strong>${esc(quote.title)}</strong> pour validation.
         </p>
@@ -5136,7 +5147,7 @@ app.post('/api/sign/:token', async (req, res) => {
   // Emails de confirmation
   const clientEmails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
   const clientEmail = clientEmails[0];
-  const civility = civToTitle(quote.civility);
+  const civility = bonjourGreeting(quote.civility);
   const transport = getMailTransport();
 
   try {
@@ -5145,7 +5156,7 @@ app.post('/api/sign/:token', async (req, res) => {
         <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre signature a bien été enregistrée</h2>
         <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
 
-        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour ${esc(civility)},</p>
+        <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${esc(civility)},</p>
         <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
           Nous vous confirmons que votre signature électronique pour le devis <strong>${esc(quote.title)}</strong> a bien été enregistrée. Nous vous remercions pour votre confiance.
         </p>
