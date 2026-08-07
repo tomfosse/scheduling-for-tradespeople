@@ -4078,7 +4078,7 @@ async function processQuoteReminders() {
   for (const quote of quotes) {
     const sentMs = new Date(quote.sent_at).getTime();
     const daysDiff = Math.floor((todayMs - sentMs) / 86400000);
-    const client = { name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility };
+    const client = { id: quote.client_id, name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility };
 
     if (daysDiff >= 7  && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
     if (daysDiff >= 14 && !quote.reminder_w2_sent) await sendQuoteReminder(quote, client, 2);
