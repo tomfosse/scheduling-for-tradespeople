@@ -2898,7 +2898,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
               <td align="left">
                 <table cellpadding="0" cellspacing="0" role="presentation"><tr>
                   ${logoHtml ? `<td style="vertical-align:middle;padding-right:10px">${logoHtml}</td>` : ''}
-                  <td style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:1rem;font-weight:700;color:#2a2a2a;letter-spacing:-.2px;line-height:100%;mso-line-height-rule:exactly">Assist Renov</td>
+                  <td style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:1rem;font-weight:700;color:#2a2a2a;letter-spacing:-.2px;line-height:16px;mso-line-height-rule:exactly">Assist Renov</td>
                 </tr></table>
               </td>
               <td align="right" style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.75rem;color:#aaa;letter-spacing:.05em">${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</td>
@@ -2997,17 +2997,17 @@ function buildRdvReminderBody(appt, client, appUrl) {
       <tr>
         ${appt.visio_link ? `<td style="padding-right:8px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#1a6b3c;border-radius:8px;padding:12px 24px" bgcolor="#1a6b3c">
-            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
+            <a href="${(/^https?:\/\//i.test(appt.visio_link)?appt.visio_link:'https://'+appt.visio_link)}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
           </td></tr></table>
         </td>` : ''}
         <td style="padding-right:8px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">📅 Google Agenda</a>
+            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">📅 Google Agenda</a>
           </td></tr></table>
         </td>
         <td>
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:8px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">📥 Outlook / Apple</a>
+            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.88rem;font-weight:600;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">📥 Outlook / Apple</a>
           </td></tr></table>
         </td>
       </tr>
@@ -3071,17 +3071,17 @@ async function sendAppointmentConfirmation(appt, client) {
       <tr>
         ${appt.visio_link ? `<td style="padding-right:10px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#1a6b3c;border-radius:7px;padding:11px 20px" bgcolor="#1a6b3c">
-            <a href="${visioUrl}" style="display:block;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
+            <a href="${visioUrl}" style="display:block;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
           </td></tr></table>
         </td>` : ''}
         <td style="padding-right:8px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">📅 Google Agenda</a>
+            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">📅 Google Agenda</a>
           </td></tr></table>
         </td>
         <td>
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">🗓 Outlook / Apple</a>
+            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">🗓 Outlook / Apple</a>
           </td></tr></table>
         </td>
       </tr>
@@ -3140,7 +3140,7 @@ async function sendRdvNotificationInternal(appt, client) {
     </table>
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
       <tr><td style="background:#1a6b3c;border-radius:8px;padding:11px 22px" bgcolor="#1a6b3c">
-        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
+        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
       </td></tr>
     </table>`;
 
@@ -3264,17 +3264,17 @@ async function sendAppointmentModificationConfirmation(appt, client, oldDate, ol
       <tr>
         ${appt.visio_link ? `<td style="padding-right:10px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#1a6b3c;border-radius:7px;padding:11px 20px" bgcolor="#1a6b3c">
-            <a href="${visioUrl}" style="display:block;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
+            <a href="${visioUrl}" style="display:block;color:#fff;font-size:.88rem;font-weight:700;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">Rejoindre la réunion →</a>
           </td></tr></table>
         </td>` : ''}
         <td style="padding-right:8px">
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">📅 Google Agenda</a>
+            <a href="${gcalUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">📅 Google Agenda</a>
           </td></tr></table>
         </td>
         <td>
           <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#f0faf4;border:1.5px solid #b8e8cc;border-radius:7px;padding:10px 18px" bgcolor="#f0faf4">
-            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:100%;mso-line-height-rule:exactly">🗓 Outlook / Apple</a>
+            <a href="${icsUrl}" style="display:block;color:#1a6b3c;font-size:.85rem;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;line-height:14px;mso-line-height-rule:exactly">🗓 Outlook / Apple</a>
           </td></tr></table>
         </td>
       </tr>
@@ -3335,7 +3335,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     </table>
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
       <tr><td style="background:#1a6b3c;border-radius:8px;padding:11px 22px" bgcolor="#1a6b3c">
-        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
+        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
       </td></tr>
     </table>`;
 
@@ -3466,7 +3466,7 @@ async function sendRdvReminder24hInternal(appt) {
     </table>
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 16px">
       <tr><td style="background:#1a6b3c;border-radius:8px;padding:11px 22px" bgcolor="#1a6b3c">
-        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
+        <a href="${rdvUrl}" style="display:block;color:#fff;font-size:.9rem;font-weight:700;text-decoration:none;line-height:14px;mso-line-height-rule:exactly">Voir le rendez-vous →</a>
       </td></tr>
     </table>`;
 
@@ -3651,7 +3651,7 @@ function buildVisioEmailBody(appt, client) {
 <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
   <tr><td align="center">
     <table cellpadding="0" cellspacing="0" role="presentation"><tr><td style="background:#1a6b3c;border-radius:8px;padding:16px 40px" bgcolor="#1a6b3c">
-      <a href="${visioUrl}" style="display:block;color:#fff;text-decoration:none;font-size:1.05rem;font-weight:700;letter-spacing:.3px;line-height:100%;mso-line-height-rule:exactly">Rejoindre la visioconférence</a>
+      <a href="${visioUrl}" style="display:block;color:#fff;text-decoration:none;font-size:1.05rem;font-weight:700;letter-spacing:.3px;line-height:17px;mso-line-height-rule:exactly">Rejoindre la visioconférence</a>
     </td></tr></table>
   </td></tr>
 </table>
@@ -3993,7 +3993,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
   const ctaBtn = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
       <tr><td style="background:#2c5f2e;border-radius:3px;padding:13px 30px" bgcolor="#2c5f2e">
-        <a href="${esc(dossierUrl)}" style="display:block;color:#fff;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.9rem;font-weight:600;text-decoration:none;letter-spacing:.02em;line-height:100%;mso-line-height-rule:exactly">Consulter mes devis →</a>
+        <a href="${esc(dossierUrl)}" style="display:block;color:#fff;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.9rem;font-weight:600;text-decoration:none;letter-spacing:.02em;line-height:14px;mso-line-height-rule:exactly">Consulter mes devis →</a>
       </td></tr>
     </table>` : '';
 
@@ -4863,7 +4863,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
 
         <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
           <tr><td style="background:#1a6b3c;border-radius:8px;padding:14px 32px" bgcolor="#1a6b3c">
-            <a href="${sigUrl}" style="display:block;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">✍️ Signer mon devis</a>
+            <a href="${sigUrl}" style="display:block;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;line-height:16px;mso-line-height-rule:exactly">✍️ Signer mon devis</a>
           </td></tr>
         </table>
 
@@ -5408,7 +5408,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
       <p style="margin:0 0 24px;font-size:1rem;color:#344;line-height:1.6">Cliquez sur le bouton ci-dessous pour consulter votre devis et apposer votre signature électronique :</p>
       <table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 28px">
         <tr><td style="background:#1a6b3c;border-radius:8px;padding:14px 32px" bgcolor="#1a6b3c">
-          <a href="${sigUrl}" style="display:block;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;line-height:100%;mso-line-height-rule:exactly">✍️ Signer mon devis</a>
+          <a href="${sigUrl}" style="display:block;color:#fff;font-size:1rem;font-weight:700;text-decoration:none;line-height:16px;mso-line-height-rule:exactly">✍️ Signer mon devis</a>
         </td></tr>
       </table>
       <p style="margin:0 0 28px;font-size:.85rem;color:#8899aa;line-height:1.5">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.</p>
