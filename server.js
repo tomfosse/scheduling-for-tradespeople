@@ -5294,7 +5294,7 @@ app.get('/devis', requireAuth, (req, res) => {
 // ── Test emails ───────────────────────────────────────────────────
 
 app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
-  const { to } = req.body;
+  const { to, real } = req.body;
   if (!to) return res.status(400).json({ error: 'Paramètre "to" requis' });
 
   const transport = getMailTransport();
@@ -5313,8 +5313,22 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   }
 
   // Fake data pour les previews
-  const fakeClient = { id: 'test', name: 'Client Test', civility: 'M.', emails: JSON.stringify([to]), phones: JSON.stringify([{ label: 'Mobile', value: '06 00 00 00 00' }]) };
-  const fakeQuote = { id: 'test', title: 'Devis de test', amount: 1500, file_url: '', sig_x: 0.1, sig_y: 0.8, sig_file_url: null, signature_token: 'TOKEN_TEST' };
+  let fakeClient = { id: 'test', name: 'Client Test', civility: 'M.', emails: JSON.stringify([to]), phones: JSON.stringify([{ label: 'Mobile', value: '06 00 00 00 00' }]) };
+  let fakeQuote = { id: 'test', title: 'Devis de test', amount: 1500, file_url: '', sig_x: 0.1, sig_y: 0.8, sig_file_url: null, signature_token: 'TOKEN_TEST' };
+  let usedRealClient = null;
+
+  // Si real=true, on pioche un client existant au hasard (et son devis le plus récent s'il en a un)
+  // pour tester avec un vrai lien de porte-document — l'email part quand même uniquement vers "to".
+  if (real) {
+    const randomClient = db.prepare('SELECT * FROM clients ORDER BY RANDOM() LIMIT 1').get();
+    if (randomClient) {
+      fakeClient = { ...fakeClient, id: randomClient.id, name: randomClient.name, civility: randomClient.civility };
+      usedRealClient = { id: randomClient.id, name: randomClient.name };
+      const realQuote = db.prepare("SELECT * FROM quotes WHERE client_id=? AND on_hold=0 ORDER BY created_at DESC LIMIT 1").get(randomClient.id);
+      if (realQuote) fakeQuote = { ...fakeQuote, id: realQuote.id, title: realQuote.title, amount: realQuote.amount };
+    }
+  }
+
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = tomorrow.toISOString().slice(0, 10);
   const fakeAppt = { id: 'test', date: tomorrowStr, time: '10:00', duration_minutes: 60, notes: 'Notes de test', visio_link: '', status: 'scheduled' };
@@ -5395,7 +5409,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
     await send('[TEST] Confirmation signature client', html, attachments);
   }
 
-  res.json({ to, sent: results.length, results });
+  res.json({ to, usedRealClient, dossierUrl, sent: results.length, results });
 });
 
 // ── Start ──────────────────────────────────────────────────────────
