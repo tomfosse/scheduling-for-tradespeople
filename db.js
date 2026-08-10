@@ -120,6 +120,8 @@ try { db.prepare("ALTER TABLE quotes ADD COLUMN sig_page INTEGER DEFAULT NULL").
 try { db.prepare("ALTER TABLE quotes ADD COLUMN on_hold INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 // ── Migrations quotes (statut refusé) ──────────────────────────────
 try { db.prepare("ALTER TABLE quotes ADD COLUMN refused_at TEXT NOT NULL DEFAULT ''").run(); } catch {}
+// ── Migrations quotes (devis temporaire / estimation budgétaire) ──
+try { db.prepare("ALTER TABLE quotes ADD COLUMN is_temporary INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
@@ -230,7 +232,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS quotes (
   reminder_w3_sent INTEGER NOT NULL DEFAULT 0,
   reminder_w4_sent INTEGER NOT NULL DEFAULT 0,
   on_hold INTEGER NOT NULL DEFAULT 0,
-  refused_at TEXT NOT NULL DEFAULT ''
+  refused_at TEXT NOT NULL DEFAULT '',
+  is_temporary INTEGER NOT NULL DEFAULT 0
 )`);
 
 // ── Seed default admin ────────────────────────────────────────────

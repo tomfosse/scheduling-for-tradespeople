@@ -3986,9 +3986,9 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 
 // ── Emails Devis ──────────────────────────────────────────────────
 
-function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
+function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '', isTemporary = false } = {}) {
   const civTitle = civToTitle(client.civility);
-  
+
 
   const ctaBtn = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
@@ -4007,6 +4007,17 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     </p>`;
 
   const p = (txt, extra = '') => `<p style="margin:0 0 20px;font-size:1rem;color:#2a2a2a;line-height:1.8${extra ? ';' + extra : ''}">${txt}</p>`;
+
+  if (!isReminder && isTemporary) {
+    return `
+    ${p(`${civTitle},`, 'font-size:1.05rem')}
+    ${p(`Suite à notre échange, je vous transmets une estimation budgétaire provisoire de votre projet, désormais disponible dans votre porte-document.`)}
+    ${p(`Il s'agit d'un ordre de grandeur établi avant la consultation des entreprises, pour vous donner une première visibilité sur le budget. Les montants définitifs seront précisés une fois les devis des artisans reçus.`)}
+    ${p(`N'hésitez pas à me faire part de vos questions ou remarques&nbsp;: je reste à votre disposition pour en discuter.`)}
+    ${ctaBtn}
+    ${p(`Au plaisir d'échanger avec vous prochainement.`)}
+    ${sig}`;
+  }
 
   if (!isReminder) {
     return `
@@ -4052,14 +4063,15 @@ async function sendQuoteNotification(quote, client) {
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
+  const isTemporary = !!quote.is_temporary;
 
-  const body = buildQuoteEmailBody(quote, client, { dossierUrl });
+  const body = buildQuoteEmailBody(quote, client, { dossierUrl, isTemporary });
   const { html, attachments } = buildPersonalEmail({
-    title: `Vos devis sont prêts — Assist Renov`,
-    preheader: `Pascal d'Assist Renov vous a préparé vos devis.`,
+    title: isTemporary ? `Votre estimation budgétaire — Assist Renov` : `Vos devis sont prêts — Assist Renov`,
+    preheader: isTemporary ? `Pascal d'Assist Renov vous a préparé une estimation budgétaire.` : `Pascal d'Assist Renov vous a préparé vos devis.`,
     bodyHtml: body,
   });
-  const subject = `📄 Votre devis — ${quote.title}`;
+  const subject = isTemporary ? `📄 Estimation budgétaire (temporaire) — ${quote.title}` : `📄 Votre devis — ${quote.title}`;
 
   try {
     if (clientEmails.length) {
@@ -4422,6 +4434,242 @@ function createClientNasFolder(clientName) {
     writeLog('CLIENT-ERREUR', `Dossier NAS échoué : ${e.message}`);
   }
 }
+
+// Copie le PDF d'une estimation budgétaire (devis temporaire) dans DOSSIERS CLIENTS/{Client}/Temporaire sur le NAS.
+function syncTemporaryQuoteToNas(clientName, localFilePath, filename) {
+  try {
+    const { nasHost, nasUser, nasDevisBase, sshKey } = nasConfig();
+    const folderPath = `${nasDevisBase}/${sanitizeNasName(clientName)}/Temporaire`;
+    execFileSync('ssh', ['-i', sshKey, '-o', 'StrictHostKeyChecking=no', `${nasUser}@${nasHost}`, `mkdir -p "${folderPath}"`], { timeout: 15000 });
+    execFileSync('scp', ['-O', '-i', sshKey, '-o', 'StrictHostKeyChecking=no', localFilePath, `${nasUser}@${nasHost}:"${folderPath}/"`], { timeout: 30000 });
+    writeLog('DEVIS', `Estimation temporaire copiée sur NAS → ${folderPath}/${filename}`);
+  } catch(e) {
+    writeLog('DEVIS-ERREUR', `NAS sync estimation temporaire échoué : ${e.message}`);
+  }
+}
+
+// ── Génération PDF "Estimation budgétaire des travaux" (devis temporaire) ──
+// Formate un montant avec espace normal comme séparateur de milliers
+// (toLocaleString('fr-FR') utilise une espace insécable que la police PDF de base n'affiche pas correctement).
+function formatMoneyPdf(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName, rdvDate, reference, lines }) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margins: { top: 40, bottom: 55, left: 40, right: 40 }, size: 'A4' });
+    const chunks = [];
+    doc.on('data', c => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const BLUE  = '#2c4a5e';
+    const GREEN = '#2e9e44';
+    const GRAY  = '#6b7f8e';
+    const BORDER = '#dde3ec';
+    const ROWALT = '#f7f9fc';
+    const AMBER_BG = '#fffbeb';
+    const AMBER_BORDER = '#fde68a';
+    const AMBER_TEXT = '#b45309';
+
+    // ── En-tête ──
+    doc.roundedRect(40, 40, 515, 150, 8).fill('#f7f8fa');
+    doc.rect(40, 40, 6, 150).fill(GREEN);
+
+    const faviconPath = path.join(__dirname, 'public', 'favicon.png');
+    if (fs.existsSync(faviconPath)) {
+      try { doc.image(faviconPath, 65, 62, { width: 68, height: 68 }); } catch {}
+    }
+
+    doc.fillColor('#1a2733').font('Helvetica-Bold').fontSize(21)
+      .text('ESTIMATION BUDGÉTAIRE', 150, 62, { width: 280 })
+      .text('DES TRAVAUX', 150, 87, { width: 280 });
+    doc.fillColor(GRAY).font('Helvetica').fontSize(10)
+      .text("Document d'estimation avant consultation des entreprises", 150, 117, { width: 280 });
+
+    doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(13)
+      .text(ASSIST_RENOV_CONTACT.phone.replace(/\./g, ' '), 350, 65, { width: 165, align: 'right' });
+    doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(10)
+      .text(ASSIST_RENOV_CONTACT.email, 350, 85, { width: 165, align: 'right' });
+
+    doc.moveTo(150, 162).lineTo(515, 162).strokeColor(GREEN).lineWidth(1.5).stroke();
+
+    // ── Informations du projet ──
+    let y = 212;
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('INFORMATIONS DU PROJET', 40, y);
+    y += 22;
+
+    const infoTop = y;
+    const infoRowH = 34;
+    const infoRows = [
+      ['Client :', clientName || '—', 'Coordinateur :', coordinatorName || '—'],
+      ['Adresse du projet :', projectAddress || '—', 'Date du rendez-vous :', rdvDate || '—'],
+      ['Référence dossier :', reference || '—', 'Type de mission :', 'Estimation / AAMO'],
+    ];
+    doc.roundedRect(40, infoTop, 515, infoRowH * 3, 6).strokeColor(BORDER).lineWidth(1).stroke();
+    infoRows.forEach((row, i) => {
+      const ry = infoTop + i * infoRowH;
+      if (i > 0) doc.moveTo(40, ry).lineTo(555, ry).strokeColor(BORDER).lineWidth(0.75).stroke();
+      doc.moveTo(297, ry).lineTo(297, ry + infoRowH).strokeColor(BORDER).lineWidth(0.75).stroke();
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733').text(row[0], 55, ry + 12, { width: 110 });
+      doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[1], 165, ry + 12, { width: 122, ellipsis: true });
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733').text(row[2], 312, ry + 12, { width: 110 });
+      doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[3], 425, ry + 12, { width: 120, ellipsis: true });
+    });
+    y = infoTop + infoRowH * 3 + 26;
+
+    // ── Table des travaux ──
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('ESTIMATION DES TRAVAUX ENVISAGÉS', 40, y);
+    y += 20;
+
+    const col = { metier: 40, detail: 180, prix: 470 };
+    const colW = { metier: 135, detail: 285, prix: 85 };
+
+    function drawTableHeader(yy) {
+      doc.rect(40, yy, 515, 24).fill(BLUE);
+      doc.fillColor('#fff').font('Helvetica-Bold').fontSize(9);
+      doc.text('CORPS DE MÉTIER', col.metier + 8, yy + 8, { width: colW.metier - 10 });
+      doc.text('NATURE / DESCRIPTION DES TRAVAUX', col.detail + 8, yy + 8, { width: colW.detail - 10 });
+      doc.text('ESTIMATION TTC', col.prix, yy + 8, { width: colW.prix - 8, align: 'right' });
+      return yy + 24;
+    }
+
+    function ensureSpace(yy, needed) {
+      if (yy + needed > 725) {
+        doc.addPage();
+        return drawTableHeader(40);
+      }
+      return yy;
+    }
+
+    function ensureRoom(yy, needed) {
+      if (yy + needed > 725) {
+        doc.addPage();
+        return 40;
+      }
+      return yy;
+    }
+
+    y = drawTableHeader(y);
+
+    const allRows = [
+      { metier: 'AAMO', detail: 'Assistance / coordination de projet', prix: null },
+      ...lines.map(l => ({ metier: l.corpsMetier, detail: l.detail, prix: l.prixEstime })),
+    ];
+
+    let total = 0;
+    allRows.forEach((row, i) => {
+      const detailHeight = doc.font('Helvetica').fontSize(9.5).heightOfString(row.detail || '', { width: colW.detail - 16 });
+      const rowH = Math.max(24, detailHeight + 12);
+      y = ensureSpace(y, rowH);
+      const bg = i % 2 === 0 ? '#ffffff' : ROWALT;
+      doc.rect(40, y, 515, rowH).fill(bg);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733')
+        .text(row.metier || '—', col.metier + 8, y + 9, { width: colW.metier - 10 });
+      doc.font('Helvetica').fontSize(9.5).fillColor('#333')
+        .text(row.detail || '', col.detail + 8, y + 9, { width: colW.detail - 16 });
+      if (row.prix != null && row.prix !== '') {
+        const num = Number(row.prix) || 0;
+        total += num;
+        doc.font('Helvetica-Bold').fontSize(9.5).fillColor(GREEN)
+          .text(`${formatMoneyPdf(num)} €`, col.prix, y + 9, { width: colW.prix - 8, align: 'right' });
+      }
+      y += rowH;
+    });
+
+    y = ensureRoom(y, 28);
+    doc.rect(40, y, 515, 28).fill('#eef3f7');
+    doc.moveTo(40, y).lineTo(555, y).strokeColor(BLUE).lineWidth(1.5).stroke();
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#1a2733')
+      .text('ESTIMATION GLOBALE DES TRAVAUX', col.metier + 8, y + 8, { width: 380 });
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(GREEN)
+      .text(`${formatMoneyPdf(total)} € TTC`, col.prix, y + 7, { width: colW.prix - 8, align: 'right' });
+    y += 28 + 18;
+
+    // ── Observations + avertissement (gardés ensemble) ──
+    y = ensureRoom(y, 16 + 45 + 14 + 60);
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('OBSERVATIONS / POINTS À PRÉCISER', 40, y);
+    y += 16;
+    doc.roundedRect(40, y, 515, 45, 6).strokeColor(BORDER).lineWidth(1).stroke();
+    y += 45 + 14;
+
+    // ── Avertissement ──
+    doc.roundedRect(40, y, 515, 60, 6).fill(AMBER_BG);
+    doc.roundedRect(40, y, 515, 60, 6).strokeColor(AMBER_BORDER).lineWidth(1).stroke();
+    doc.fillColor(AMBER_TEXT).font('Helvetica-Bold').fontSize(10)
+      .text('ESTIMATION INDICATIVE ET NON CONTRACTUELLE', 55, y + 11, { width: 485 });
+    doc.fillColor('#5a4a2a').font('Helvetica').fontSize(8.5)
+      .text("Les montants sont communiqués à titre budgétaire, selon les éléments disponibles lors du rendez-vous. Ils ne constituent pas des devis. Les prix définitifs seront établis après étude technique, métrés et consultation des entreprises.", 55, y + 28, { width: 485, lineGap: 2 });
+
+    // ── Pied de page ──
+    doc.moveTo(40, 745).lineTo(555, 745).strokeColor(BORDER).lineWidth(0.75).stroke();
+    doc.fillColor(GRAY).font('Helvetica-Bold').fontSize(8.5)
+      .text("ASSIST' RÉNOV — Estimation • organisation • coordination de travaux", 40, 753, { width: 300 });
+    doc.fillColor(GRAY).font('Helvetica').fontSize(8.5)
+      .text('Presqu\'île de Guérande - Saint-Nazaire', 300, 753, { width: 215, align: 'right' });
+
+    doc.end();
+  });
+}
+
+// Devis temporaire (estimation budgétaire) : génère un PDF à partir des lignes saisies, l'envoie au client
+// et le classe dans un dossier "Temporaire" séparé sur le NAS.
+app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res) => {
+  const { client_id, project_address = '', coordinator_name = '', rdv_date = '', reference = '', lines = [] } = req.body;
+  if (!client_id) return res.status(400).json({ error: 'client_id requis.' });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  const cleanLines = (Array.isArray(lines) ? lines : [])
+    .map(l => ({
+      corpsMetier: String(l.corpsMetier || l.corps_metier || '').trim(),
+      detail: String(l.detail || '').trim(),
+      prixEstime: l.prixEstime ?? l.prix_estime,
+    }))
+    .filter(l => l.corpsMetier || l.detail);
+  if (!cleanLines.length) return res.status(400).json({ error: 'Au moins une ligne de travaux (corps de métier ou détail) est requise.' });
+
+  let pdfBuffer;
+  try {
+    pdfBuffer = await generateTemporaryQuotePDF({
+      clientName: client.name,
+      projectAddress: project_address,
+      coordinatorName: coordinator_name,
+      rdvDate: rdv_date,
+      reference,
+      lines: cleanLines,
+    });
+  } catch (e) {
+    return res.status(500).json({ error: `Échec génération du PDF : ${e.message}` });
+  }
+
+  const filename = `devis-${uid()}.pdf`;
+  const localPath = path.join(DEVIS_PDF_DIR, filename);
+  fs.writeFileSync(localPath, pdfBuffer);
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const pdfUrl = `${appUrl}/devis-pdf/${filename}`;
+
+  const total = cleanLines.reduce((s, l) => s + (Number(l.prixEstime) || 0), 0);
+  const id = uid();
+  const now = new Date().toISOString();
+  const today = getTodayParis();
+  const title = 'Estimation budgétaire des travaux';
+  const filesJson = JSON.stringify([{ url: pdfUrl, name: 'Estimation budgétaire.pdf' }]);
+
+  db.prepare(`
+    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at, is_temporary)
+    VALUES (?, ?, '', ?, '', ?, '', ?, 'devis_envoye', ?, ?, 1)
+  `).run(id, client_id, title, total, filesJson, now, today);
+
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
+  writeLog('DEVIS', `Estimation budgétaire temporaire créée pour ${client.name}`, req.session.username);
+
+  await sendQuoteNotification(quote, client);
+
+  setImmediate(() => syncTemporaryQuoteToNas(client.name, localPath, filename));
+
+  res.json({ ...quote, files: (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })() });
+});
 
 app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   const { client_id, company_name = '', title, description, amount, file_url, files = [], on_hold = false } = req.body;

@@ -17,6 +17,7 @@
     .status-devis_signe  { background:#e8f5ee; color:#1a7a45; }
     .status-devis_refuse  { background:#fdecea; color:#c0392b; }
     .status-standby       { background:#eeecfb; color:#5b4fc4; }
+    .status-temporary     { background:#fef0e6; color:#c2661a; }
 
     .devis-toolbar {
       display:flex; align-items:center; justify-content:space-between;
@@ -99,6 +100,7 @@
         <option value="devis_refuse">Refusé</option>
       </select>
       <button class="btn btn-success" onclick="openDevisModal()" id="btnNewDevis">+ Nouveau devis</button>
+      <button class="btn btn-ghost" onclick="openTempModal()" id="btnNewTempDevis">Créer un devis temporaire</button>
     </div>
   </div>
 
@@ -161,6 +163,54 @@
   </div>
 </div>
 
+<!-- Modal formulaire devis temporaire -->
+<div class="modal-overlay" id="tempModal">
+  <div class="modal" style="max-width:680px">
+    <h3>Créer un devis temporaire</h3>
+    <div class="alert" id="tempModalAlert"></div>
+    <form id="tempForm" style="margin-top:14px">
+      <div class="modal-section">
+        <label>Client *</label>
+        <select id="tempClientId" required>
+          <option value="">— Choisir un client —</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="modal-section">
+          <label>Adresse du projet</label>
+          <input type="text" id="tempAddress" placeholder="Adresse des travaux">
+        </div>
+        <div class="modal-section">
+          <label>Coordinateur</label>
+          <select id="tempCoordinator">
+            <option value="">— Non renseigné —</option>
+          </select>
+        </div>
+        <div class="modal-section">
+          <label>Date du rendez-vous</label>
+          <input type="text" id="tempRdvDate" placeholder="Ex : 15/08/2026">
+        </div>
+        <div class="modal-section">
+          <label>Référence dossier</label>
+          <input type="text" id="tempReference" placeholder="Ex : EST-2026-0142">
+        </div>
+      </div>
+      <div class="modal-section">
+        <label>Lignes de travaux *</label>
+        <div id="tempLines" style="display:flex;flex-direction:column;gap:8px"></div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="addTempLine()" style="margin-top:8px">+ Ajouter une ligne</button>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-success" id="tempSubmitBtn">Générer et envoyer au client</button>
+        <button type="button" class="btn btn-ghost" onclick="closeTempModal()">Annuler</button>
+      </div>
+    </form>
+    <p style="margin-top:10px;font-size:.77rem;color:var(--muted)">
+      Un PDF d'estimation budgétaire sera généré, envoyé au client par email (porte-document) et enregistré sur le NAS dans le dossier "Temporaire" du client.
+    </p>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -200,12 +250,117 @@
     if (e.target === e.currentTarget) closeDevisModal();
   });
 
+  // ── Devis temporaire (estimation budgétaire) ────────────────────────
+  let _staff = [];
+  let _tempLineSeq = 0;
+
+  function openTempModal() {
+    document.getElementById('tempModalAlert').className = 'alert';
+    if (!document.getElementById('tempLines').children.length) {
+      addTempLine(); addTempLine(); addTempLine();
+    }
+    document.getElementById('tempModal').classList.add('open');
+  }
+  function closeTempModal() {
+    document.getElementById('tempModal').classList.remove('open');
+    resetTempForm();
+  }
+  document.getElementById('tempModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) closeTempModal();
+  });
+
+  function resetTempForm() {
+    document.getElementById('tempForm').reset();
+    document.getElementById('tempLines').innerHTML = '';
+    document.getElementById('tempSubmitBtn').disabled = false;
+    document.getElementById('tempSubmitBtn').textContent = 'Générer et envoyer au client';
+  }
+
+  function addTempLine() {
+    const id = ++_tempLineSeq;
+    const wrap = document.getElementById('tempLines');
+    const row = document.createElement('div');
+    row.className = 'temp-line-row';
+    row.dataset.lineId = id;
+    row.style.cssText = 'display:grid;grid-template-columns:1fr 2fr 120px 32px;gap:8px;align-items:center';
+    row.innerHTML =
+      '<input type="text" class="temp-line-metier" placeholder="Corps de métier" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<input type="text" class="temp-line-detail" placeholder="Détail du travail" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<input type="number" class="temp-line-prix" placeholder="Prix (€)" min="0" step="1" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<button type="button" onclick="removeTempLine(' + id + ')" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1.2rem;line-height:1" title="Retirer">×</button>';
+    wrap.appendChild(row);
+  }
+
+  function removeTempLine(id) {
+    const row = document.querySelector('.temp-line-row[data-line-id="' + id + '"]');
+    if (row) row.remove();
+  }
+
+  function collectTempLines() {
+    return Array.from(document.querySelectorAll('.temp-line-row')).map(function(row) {
+      return {
+        corpsMetier: row.querySelector('.temp-line-metier').value.trim(),
+        detail: row.querySelector('.temp-line-detail').value.trim(),
+        prixEstime: parseFloat(row.querySelector('.temp-line-prix').value) || 0,
+      };
+    }).filter(function(l) { return l.corpsMetier || l.detail; });
+  }
+
+  document.getElementById('tempForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const alertEl = document.getElementById('tempModalAlert');
+    alertEl.className = 'alert';
+    const clientId = document.getElementById('tempClientId').value;
+    const lines = collectTempLines();
+    if (!clientId) { alertEl.textContent = 'Client requis.'; alertEl.className = 'alert alert-error show'; return; }
+    if (!lines.length) { alertEl.textContent = 'Au moins une ligne de travaux est requise.'; alertEl.className = 'alert alert-error show'; return; }
+
+    const coordSelect = document.getElementById('tempCoordinator');
+    const coordinatorName = coordSelect.value
+      ? (coordSelect.options[coordSelect.selectedIndex].textContent || '')
+      : '';
+
+    const payload = {
+      client_id: clientId,
+      project_address: document.getElementById('tempAddress').value.trim(),
+      coordinator_name: coordinatorName,
+      rdv_date: document.getElementById('tempRdvDate').value.trim(),
+      reference: document.getElementById('tempReference').value.trim(),
+      lines: lines,
+    };
+
+    const btn = document.getElementById('tempSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Génération en cours…';
+    try {
+      const r = await fetch('/api/quotes/temporary', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Erreur lors de la création du devis temporaire.');
+      closeTempModal();
+      showAlert('Devis temporaire généré et envoyé au client.');
+      await loadQuotes();
+    } catch (err) {
+      alertEl.textContent = err.message;
+      alertEl.className = 'alert alert-error show';
+      btn.disabled = false;
+      btn.textContent = 'Générer et envoyer au client';
+    }
+  });
+
   async function init() {
-    [_clients, _companies] = await Promise.all([DB.getClients(), DB.getCompanies()]);
+    [_clients, _companies, _staff] = await Promise.all([DB.getClients(), DB.getCompanies(), fetch('/api/users/staff').then(function(r){ return r.json(); })]);
     const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('devisClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
+    document.getElementById('tempClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
     const coOpts = _companies.map(function(c) { return '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('devisCompanyName').innerHTML = '<option value="">— Choisir une entreprise —</option>' + coOpts;
+    const staffOpts = _staff.map(function(u) {
+      const name = (u.first_name || u.last_name) ? ((u.first_name || '') + ' ' + (u.last_name || '')).trim() : u.username;
+      return '<option value="' + u.id + '">' + esc(name) + '</option>';
+    }).join('');
+    document.getElementById('tempCoordinator').innerHTML = '<option value="">— Non renseigné —</option>' + staffOpts;
     await loadQuotes();
   }
 
@@ -293,7 +448,7 @@
 
         html += '<div class="quote-row" data-quote-id="' + q.id + '">';
         html += '<div class="quote-main">';
-        html += '<div class="quote-title">' + esc(q.title) + '</div>';
+        html += '<div class="quote-title">' + esc(q.title) + (q.is_temporary ? ' <span class="status-badge status-temporary" style="vertical-align:middle"><span class="badge-dot"></span>Temporaire</span>' : '') + '</div>';
         if (q.company_name) html += '<div class="quote-company">' + esc(q.company_name) + '</div>';
         let meta = '';
         if (q.on_hold) meta += '<span style="color:#5b4fc4">En stand-by — non envoyé, non compté au porte-document</span>';
@@ -314,7 +469,7 @@
           } else if (!isSigned) {
             html += '<button class="btn btn-danger btn-sm" onclick="refuseQuote(\'' + q.id + '\')">Refusé</button>';
           }
-          html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
+          if (!q.is_temporary) html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
           html += '<button class="btn btn-danger btn-sm" onclick="deleteDevis(\'' + q.id + '\')" title="Supprimer">×</button>';
         }
         html += '</div></div>';

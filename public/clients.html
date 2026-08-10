@@ -298,7 +298,8 @@
         const fileLinks = fileList.map((f, i) =>
           `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄${fileList.length > 1 ? ` Doc ${i+1}` : ''}</a>`
         ).join('');
-        const titleCell = `<a href="/mes-devis/${id}" target="_blank" style="color:#3498db;text-decoration:underline;font-weight:600">${esc(q.title)}</a>${fileLinks}`;
+        const tempBadge = q.is_temporary ? `<span style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;font-size:.72rem;font-weight:700;background:#fef0e6;color:#c2661a">Temporaire</span>` : '';
+        const titleCell = `<a href="/mes-devis/${id}" target="_blank" style="color:#3498db;text-decoration:underline;font-weight:600">${esc(q.title)}</a>${tempBadge}${fileLinks}`;
         devisPanel += `<tr>
           <td>${titleCell}</td>
           <td style="color:#27ae60;font-weight:600">${amount}</td>
