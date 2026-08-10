@@ -201,12 +201,12 @@
         <button type="button" class="btn btn-ghost btn-sm" onclick="addTempLine()" style="margin-top:8px">+ Ajouter une ligne</button>
       </div>
       <div class="modal-actions">
-        <button type="submit" class="btn btn-success" id="tempSubmitBtn">Générer et envoyer au client</button>
+        <button type="submit" class="btn btn-success" id="tempSubmitBtn">Générer le devis temporaire</button>
         <button type="button" class="btn btn-ghost" onclick="closeTempModal()">Annuler</button>
       </div>
     </form>
     <p style="margin-top:10px;font-size:.77rem;color:var(--muted)">
-      Un PDF d'estimation budgétaire sera généré, envoyé au client par email (porte-document) et enregistré sur le NAS dans le dossier "Temporaire" du client.
+      Un PDF d'estimation budgétaire sera généré et enregistré sur le NAS dans le dossier "Temporaire" du client. Il reste à usage interne&nbsp;: il n'est pas envoyé au client et n'apparaît pas dans son porte-document.
     </p>
   </div>
 </div>
@@ -273,7 +273,7 @@
     document.getElementById('tempForm').reset();
     document.getElementById('tempLines').innerHTML = '';
     document.getElementById('tempSubmitBtn').disabled = false;
-    document.getElementById('tempSubmitBtn').textContent = 'Générer et envoyer au client';
+    document.getElementById('tempSubmitBtn').textContent = 'Générer le devis temporaire';
   }
 
   function addTempLine() {
@@ -339,13 +339,13 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Erreur lors de la création du devis temporaire.');
       closeTempModal();
-      showAlert('Devis temporaire généré et envoyé au client.');
+      showAlert('Devis temporaire généré (usage interne, non envoyé au client).');
       await loadQuotes();
     } catch (err) {
       alertEl.textContent = err.message;
       alertEl.className = 'alert alert-error show';
       btn.disabled = false;
-      btn.textContent = 'Générer et envoyer au client';
+      btn.textContent = 'Générer le devis temporaire';
     }
   });
 
@@ -410,7 +410,9 @@
       for (var qi = 0; qi < group.quotes.length; qi++) {
         const q = group.quotes[qi];
         const isSigned = q.status === 'devis_signe';
-        const badge = q.on_hold
+        const badge = q.is_temporary
+          ? '<span class="status-badge status-temporary"><span class="badge-dot"></span>Usage interne</span>'
+          : q.on_hold
           ? '<span class="status-badge status-standby"><span class="badge-dot"></span>Stand-by</span>'
           : '<span class="status-badge ' + (DEVIS_CLASS[q.status] || '') + '"><span class="badge-dot"></span>' + (DEVIS_STATUS[q.status] || esc(q.status)) + '</span>';
 
@@ -436,9 +438,9 @@
           filesHtml += '</div>';
         }
 
-        // Reminder dots (only if not signed, not refused and not on hold)
+        // Reminder dots (only if not signed, not refused, not on hold, not internal-only)
         let dotsHtml = '';
-        if (!isSigned && q.status !== 'devis_refuse' && !q.on_hold) {
+        if (!isSigned && q.status !== 'devis_refuse' && !q.on_hold && !q.is_temporary) {
           dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+3">'
             + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="S+1"></span>'
             + '<span class="reminder-dot ' + (q.reminder_w2_sent ? 'sent' : '') + '" title="S+2"></span>'
@@ -451,8 +453,9 @@
         html += '<div class="quote-title">' + esc(q.title) + (q.is_temporary ? ' <span class="status-badge status-temporary" style="vertical-align:middle"><span class="badge-dot"></span>Temporaire</span>' : '') + '</div>';
         if (q.company_name) html += '<div class="quote-company">' + esc(q.company_name) + '</div>';
         let meta = '';
-        if (q.on_hold) meta += '<span style="color:#5b4fc4">En stand-by — non envoyé, non compté au porte-document</span>';
-        if (q.sent_at) meta += '<span>Envoyé le ' + esc(q.sent_at) + '</span>';
+        if (q.is_temporary) meta += '<span style="color:#c2661a">Usage interne — non envoyé au client, non visible dans son porte-document</span>';
+        else if (q.on_hold) meta += '<span style="color:#5b4fc4">En stand-by — non envoyé, non compté au porte-document</span>';
+        if (q.sent_at) meta += '<span>' + (q.is_temporary ? 'Créé le ' : 'Envoyé le ') + esc(q.sent_at) + '</span>';
         if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(q.signed_at) + '</span>';
         if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + esc(q.refused_at) + '</span>';
         if (meta) html += '<div class="quote-meta">' + meta + '</div>';
@@ -462,7 +465,9 @@
         html += '<div class="quote-actions">';
         html += badge;
         if (canEdit()) {
-          if (q.on_hold) {
+          if (q.is_temporary) {
+            // Pas d'action client (envoi, refus, signature) pour un devis temporaire : usage interne uniquement.
+          } else if (q.on_hold) {
             html += '<button class="btn btn-primary btn-sm" onclick="sendDevis(\'' + q.id + '\')">Envoyer au client</button>';
           } else if (q.status === 'devis_refuse') {
             html += '<button class="btn btn-ghost btn-sm" onclick="reopenQuote(\'' + q.id + '\')">Réouvrir</button>';

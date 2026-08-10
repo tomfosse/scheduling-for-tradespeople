@@ -379,7 +379,7 @@ app.get('/api/public/quotes/:clientId', (req, res) => {
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
   const rawQuotes = db.prepare(`
     SELECT id, title, description, file_url, files, status, sent_at, signed_at, refused_at
-    FROM quotes WHERE client_id = ? AND on_hold = 0 ORDER BY created_at DESC
+    FROM quotes WHERE client_id = ? AND on_hold = 0 AND is_temporary = 0 ORDER BY created_at DESC
   `).all(req.params.clientId);
   const quotes = rawQuotes.map(q => ({ ...q, files: (() => { try { return JSON.parse(q.files || '[]'); } catch { return []; } })() }));
   res.json({ client, quotes });
@@ -3986,9 +3986,8 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 
 // ── Emails Devis ──────────────────────────────────────────────────
 
-function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '', isTemporary = false } = {}) {
+function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
   const civTitle = civToTitle(client.civility);
-
 
   const ctaBtn = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
@@ -4007,17 +4006,6 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     </p>`;
 
   const p = (txt, extra = '') => `<p style="margin:0 0 20px;font-size:1rem;color:#2a2a2a;line-height:1.8${extra ? ';' + extra : ''}">${txt}</p>`;
-
-  if (!isReminder && isTemporary) {
-    return `
-    ${p(`${civTitle},`, 'font-size:1.05rem')}
-    ${p(`Suite à notre échange, je vous transmets une estimation budgétaire provisoire de votre projet, désormais disponible dans votre porte-document.`)}
-    ${p(`Il s'agit d'un ordre de grandeur établi avant la consultation des entreprises, pour vous donner une première visibilité sur le budget. Les montants définitifs seront précisés une fois les devis des artisans reçus.`)}
-    ${p(`N'hésitez pas à me faire part de vos questions ou remarques&nbsp;: je reste à votre disposition pour en discuter.`)}
-    ${ctaBtn}
-    ${p(`Au plaisir d'échanger avec vous prochainement.`)}
-    ${sig}`;
-  }
 
   if (!isReminder) {
     return `
@@ -4063,15 +4051,14 @@ async function sendQuoteNotification(quote, client) {
   const fromEmail = process.env.SMTP_USER || '';
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const dossierUrl = `${appUrl}/mes-devis/${client.id}`;
-  const isTemporary = !!quote.is_temporary;
 
-  const body = buildQuoteEmailBody(quote, client, { dossierUrl, isTemporary });
+  const body = buildQuoteEmailBody(quote, client, { dossierUrl });
   const { html, attachments } = buildPersonalEmail({
-    title: isTemporary ? `Votre estimation budgétaire — Assist Renov` : `Vos devis sont prêts — Assist Renov`,
-    preheader: isTemporary ? `Pascal d'Assist Renov vous a préparé une estimation budgétaire.` : `Pascal d'Assist Renov vous a préparé vos devis.`,
+    title: `Vos devis sont prêts — Assist Renov`,
+    preheader: `Pascal d'Assist Renov vous a préparé vos devis.`,
     bodyHtml: body,
   });
-  const subject = isTemporary ? `📄 Estimation budgétaire (temporaire) — ${quote.title}` : `📄 Votre devis — ${quote.title}`;
+  const subject = `📄 Votre devis — ${quote.title}`;
 
   try {
     if (clientEmails.length) {
@@ -4120,7 +4107,7 @@ async function processQuoteReminders() {
   const quotes = db.prepare(`
     SELECT q.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
     FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
-    WHERE q.status = 'devis_envoye' AND q.sent_at != ''
+    WHERE q.status = 'devis_envoye' AND q.sent_at != '' AND q.is_temporary = 0
   `).all();
 
   for (const quote of quotes) {
@@ -4662,9 +4649,7 @@ app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res)
   `).run(id, client_id, title, total, filesJson, now, today);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
-  writeLog('DEVIS', `Estimation budgétaire temporaire créée pour ${client.name}`, req.session.username);
-
-  await sendQuoteNotification(quote, client);
+  writeLog('DEVIS', `Estimation budgétaire temporaire créée pour ${client.name} (usage interne, non envoyée au client)`, req.session.username);
 
   setImmediate(() => syncTemporaryQuoteToNas(client.name, localPath, filename));
 
@@ -4834,6 +4819,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
     SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility
     FROM quotes q
     JOIN clients c ON c.id = q.client_id
+    WHERE q.is_temporary = 0
     ORDER BY q.created_at DESC
   `).all().map(q => ({
     ...q,
