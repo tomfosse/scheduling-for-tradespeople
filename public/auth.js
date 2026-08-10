@@ -50,51 +50,26 @@
     const isPlanneur = window._userRole === 'planneur';
 
     // Masquer les liens non autorisés
-    // Dropdown Interactions
-    const isInteractionsPage = location.pathname === '/interactions';
-    const interactionsWrapper = document.createElement('div');
-    interactionsWrapper.className = 'nav-dropdown-wrapper';
-
-    const interactionsToggle = document.createElement('button');
-    interactionsToggle.className = 'nav-dropdown-toggle btn btn-ghost btn-sm';
-    interactionsToggle.style.cssText = 'border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.85);padding:6px 10px;gap:4px;display:inline-flex;align-items:center' + (isInteractionsPage ? ';background:rgba(255,255,255,.15)' : '');
-    interactionsToggle.innerHTML = `Interactions <span style="font-size:.7rem;opacity:.7">▾</span>`;
-
-    const interactionsDropdown = document.createElement('div');
-    interactionsDropdown.className = 'nav-submenu';
-    interactionsDropdown.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:150px;z-index:999;overflow:hidden';
-
-    [{ href: '/rdv', label: '📅 Rendez-vous' }, { href: '/devis', label: '📄 Devis' }].forEach(({ href, label }) => {
+    // Onglets Rendez-vous / Devis, juste après "Clients"
+    const clientsLink = nav.querySelector('a[href="/clients"]');
+    const rdvDevisLinks = [{ href: '/rdv', label: 'Rendez-vous' }, { href: '/devis', label: 'Devis' }].map(({ href, label }) => {
       const a = document.createElement('a');
       a.href = href;
       a.textContent = label;
-      a.style.cssText = 'display:block;padding:10px 16px;color:#333;text-decoration:none;font-size:.88rem;border-bottom:1px solid #f0f0f0';
-      a.onmouseenter = () => { a.style.background = '#f8f8f8'; };
-      a.onmouseleave = () => { a.style.background = ''; };
-      interactionsDropdown.appendChild(a);
+      if (curPath === href) a.classList.add('active');
+      return a;
     });
-
-    interactionsToggle.onclick = (e) => {
-      e.stopPropagation();
-      const open = interactionsDropdown.style.display === 'block';
-      interactionsDropdown.style.display = open ? 'none' : 'block';
-    };
-    document.addEventListener('click', () => { interactionsDropdown.style.display = 'none'; });
-
-    interactionsWrapper.appendChild(interactionsToggle);
-    interactionsWrapper.appendChild(interactionsDropdown);
+    let insertAfter = clientsLink;
+    rdvDevisLinks.forEach(a => {
+      if (insertAfter) { insertAfter.after(a); insertAfter = a; }
+      else nav.appendChild(a);
+    });
 
     const addItemLink = nav.querySelector('a[href="/add-item"]');
     if (addItemLink) addItemLink.remove();
 
-    // Insert before search bar if present, otherwise append
-    const searchEl = nav.querySelector('.nav-search');
-    if (searchEl) nav.insertBefore(interactionsWrapper, searchEl);
-    else nav.appendChild(interactionsWrapper);
-
     if (isViewer || isArtisan) {
-      nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/interactions"]').forEach(a => a.remove());
-      interactionsWrapper.remove();
+      nav.querySelectorAll('a[href="/societes"], a[href="/clients"], a[href="/add-item"], a[href="/rdv"], a[href="/devis"]').forEach(a => a.remove());
     }
     if (isPlanneur) {
       nav.querySelectorAll('a[href="/societes"], a[href="/clients"]').forEach(a => a.remove());
