@@ -4623,7 +4623,7 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
 // Devis temporaire (estimation budgétaire) : génère un PDF à partir des lignes saisies, l'envoie au client
 // et le classe dans un dossier "Temporaire" séparé sur le NAS.
 app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res) => {
-  const { client_id, project_address = '', coordinator_name = '', rdv_date = '', reference = '', lines = [] } = req.body;
+  const { client_id, project_address = '', coordinator_name = '', rdv_date = '', lines = [] } = req.body;
   if (!client_id) return res.status(400).json({ error: 'client_id requis.' });
   const client = db.prepare('SELECT * FROM clients WHERE id=?').get(client_id);
   if (!client) return res.status(404).json({ error: 'Client introuvable.' });
@@ -4636,6 +4636,11 @@ app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res)
     }))
     .filter(l => l.corpsMetier || l.detail);
   if (!cleanLines.length) return res.status(400).json({ error: 'Au moins une ligne de travaux (corps de métier ou détail) est requise.' });
+
+  const today = getTodayParis();
+  const [yy, mm, dd] = today.split('-');
+  const countToday = db.prepare("SELECT COUNT(*) n FROM quotes WHERE is_temporary=1 AND substr(created_at,1,10)=?").get(today).n;
+  const reference = `AR-${dd}${mm}${yy}-${countToday + 1}`;
 
   let pdfBuffer;
   try {
@@ -4660,7 +4665,6 @@ app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res)
   const total = cleanLines.reduce((s, l) => s + (Number(l.prixEstime) || 0), 0);
   const id = uid();
   const now = new Date().toISOString();
-  const today = getTodayParis();
   const title = 'Estimation budgétaire des travaux';
   const filesJson = JSON.stringify([{ url: pdfUrl, name: 'Estimation budgétaire.pdf' }]);
 

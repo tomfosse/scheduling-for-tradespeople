@@ -171,7 +171,7 @@
     <form id="tempForm" style="margin-top:14px">
       <div class="modal-section">
         <label>Client *</label>
-        <select id="tempClientId" required>
+        <select id="tempClientId" required onchange="onTempClientChange()">
           <option value="">— Choisir un client —</option>
         </select>
       </div>
@@ -192,7 +192,7 @@
         </div>
         <div class="modal-section">
           <label>Référence dossier</label>
-          <input type="text" id="tempReference" placeholder="Ex : EST-2026-0142">
+          <input type="text" id="tempReference" readonly style="background:var(--bg);color:var(--muted);cursor:not-allowed">
         </div>
       </div>
       <div class="modal-section">
@@ -252,13 +252,35 @@
 
   // ── Devis temporaire (estimation budgétaire) ────────────────────────
   let _staff = [];
+  let _me = null;
   let _tempLineSeq = 0;
+
+  function onTempClientChange() {
+    const clientId = document.getElementById('tempClientId').value;
+    const client = _clients.find(function(c) { return c.id === clientId; });
+    document.getElementById('tempAddress').value = client ? (client.address || '') : '';
+  }
+
+  function computeTempReference() {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const todayKey = now.getFullYear() + '-' + mm + '-' + dd;
+    const countToday = _quotes.filter(function(q) { return q.is_temporary && (q.created_at || '').slice(0, 10) === todayKey; }).length;
+    return 'AR-' + dd + mm + yyyy + '-' + (countToday + 1);
+  }
 
   function openTempModal() {
     document.getElementById('tempModalAlert').className = 'alert';
     if (!document.getElementById('tempLines').children.length) {
       addTempLine(); addTempLine(); addTempLine();
     }
+    if (_me && _me.username) {
+      const mine = _staff.find(function(u) { return u.username === _me.username; });
+      if (mine) document.getElementById('tempCoordinator').value = mine.id;
+    }
+    document.getElementById('tempReference').value = computeTempReference();
     document.getElementById('tempModal').classList.add('open');
   }
   function closeTempModal() {
@@ -325,7 +347,6 @@
       project_address: document.getElementById('tempAddress').value.trim(),
       coordinator_name: coordinatorName,
       rdv_date: document.getElementById('tempRdvDate').value.trim(),
-      reference: document.getElementById('tempReference').value.trim(),
       lines: lines,
     };
 
@@ -350,7 +371,11 @@
   });
 
   async function init() {
-    [_clients, _companies, _staff] = await Promise.all([DB.getClients(), DB.getCompanies(), fetch('/api/users/staff').then(function(r){ return r.json(); })]);
+    [_clients, _companies, _staff, _me] = await Promise.all([
+      DB.getClients(), DB.getCompanies(),
+      fetch('/api/users/staff').then(function(r){ return r.json(); }),
+      fetch('/api/me').then(function(r){ return r.json(); }).catch(function(){ return null; }),
+    ]);
     const opts = _clients.map(function(c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     document.getElementById('devisClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
     document.getElementById('tempClientId').innerHTML = '<option value="">— Choisir un client —</option>' + opts;
