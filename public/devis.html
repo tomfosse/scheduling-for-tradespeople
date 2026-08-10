@@ -411,7 +411,7 @@
         const q = group.quotes[qi];
         const isSigned = q.status === 'devis_signe';
         const badge = q.is_temporary
-          ? '<span class="status-badge status-temporary"><span class="badge-dot"></span>Usage interne</span>'
+          ? '<span class="status-badge status-temporary"><span class="badge-dot"></span>Devis Temporaire</span>'
           : q.on_hold
           ? '<span class="status-badge status-standby"><span class="badge-dot"></span>Stand-by</span>'
           : '<span class="status-badge ' + (DEVIS_CLASS[q.status] || '') + '"><span class="badge-dot"></span>' + (DEVIS_STATUS[q.status] || esc(q.status)) + '</span>';

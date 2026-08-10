@@ -293,7 +293,7 @@
         const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
         const sc = q.is_temporary ? '#c2661a' : q.on_hold ? '#5b4fc4' : (QCOLOR[q.status]||'#666');
         const bg = q.is_temporary ? '#fef0e6' : q.on_hold ? '#eeecfb' : (QBG[q.status]||'#eee');
-        const sl = q.is_temporary ? 'Usage interne' : q.on_hold ? 'Stand-by' : (QSTATUS[q.status]||q.status);
+        const sl = q.is_temporary ? 'Devis Temporaire' : q.on_hold ? 'Stand-by' : (QSTATUS[q.status]||q.status);
         const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const fileLinks = fileList.map((f, i) =>
           `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄${fileList.length > 1 ? ` Doc ${i+1}` : ''}</a>`
