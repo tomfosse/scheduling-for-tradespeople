@@ -172,7 +172,9 @@ app.get('/api/me', (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Non authentifié.' });
   if (maintenanceMode && req.session.role !== 'admin')
     return res.status(503).json({ error: 'maintenance' });
-  res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin', company_id: req.session.company_id || null });
+  const row = db.prepare('SELECT initials FROM users WHERE id=?').get(req.session.userId);
+  const initials = getUserInitials(req.session.username, row?.initials);
+  res.json({ username: req.session.username, role: req.session.role, isAdmin: req.session.role === 'admin', company_id: req.session.company_id || null, initials });
 });
 
 // ── Users (admin only) ───────────────────────────────────────────

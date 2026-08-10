@@ -3,7 +3,7 @@
   const r = await fetch('/api/me');
   if (r.status === 503) { location.replace('/maintenance'); return; }
   if (!r.ok) { location.replace('/login'); return; }
-  const { username, isAdmin, role, company_id } = await r.json();
+  const { username, isAdmin, role, company_id, initials: userInitials } = await r.json();
 
   window._userRole         = role || (isAdmin ? 'admin' : 'modifier');
   window._artisanCompanyId = company_id || null;
@@ -154,7 +154,7 @@
     const userWrapper = document.createElement('div');
     userWrapper.style.cssText = 'position:relative;display:inline-flex;align-items:center;margin-left:8px';
 
-    const initials = username.slice(0,2).toUpperCase();
+    const initials = userInitials || username.slice(0,2).toUpperCase();
     const userToggle = document.createElement('button');
     userToggle.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.2);border-radius:20px;padding:4px 12px 4px 4px;cursor:pointer;color:#fff;font-size:.85rem;transition:background .15s';
     userToggle.innerHTML = '<span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.25);display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0">' + initials + '</span><span>' + username + '</span><span style="font-size:.65rem;opacity:.7">▾</span>';
