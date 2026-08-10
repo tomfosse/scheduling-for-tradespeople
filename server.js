@@ -4559,10 +4559,7 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
 
     y = drawTableHeader(y);
 
-    const allRows = [
-      { metier: 'AAMO', detail: 'Assistance / coordination de projet', prix: null },
-      ...lines.map(l => ({ metier: l.corpsMetier, detail: l.detail, prix: l.prixEstime })),
-    ];
+    const allRows = lines.map(l => ({ metier: l.corpsMetier, detail: l.detail, prix: l.prixEstime }));
 
     let total = 0;
     allRows.forEach((row, i) => {
