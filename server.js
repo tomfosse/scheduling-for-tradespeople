@@ -4477,7 +4477,7 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
 
     const logoPath = path.join(__dirname, 'public', 'logo_etoiles.png');
     if (fs.existsSync(logoPath)) {
-      try { doc.image(logoPath, 53, 34, { width: 94, height: 95 }); } catch {}
+      try { doc.image(logoPath, 53, 34, { width: 94 }); } catch {}
     }
 
     doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(18)
