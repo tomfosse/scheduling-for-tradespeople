@@ -4444,81 +4444,101 @@ function formatMoneyPdf(n) {
 
 function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName, rdvDate, reference, lines }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margins: { top: 40, bottom: 55, left: 40, right: 40 }, size: 'A4' });
+    const doc = new PDFDocument({ margins: { top: 40, bottom: 55, left: 34, right: 34 }, size: 'A4' });
     const chunks = [];
     doc.on('data', c => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    const BLUE  = '#2c4a5e';
-    const GREEN = '#2e9e44';
-    const GRAY  = '#6b7f8e';
-    const BORDER = '#dde3ec';
-    const ROWALT = '#f7f9fc';
-    const AMBER_BG = '#fffbeb';
-    const AMBER_BORDER = '#fde68a';
-    const AMBER_TEXT = '#b45309';
+    // Palette mesurée pixel par pixel sur le PDF de référence "estimation_budgetaire_assist_renov".
+    const BLUE   = '#38566E'; // titres, bordures de tableau, texte de marque
+    const GREEN  = '#66A82C'; // barre d'accent, téléphone, montants
+    const AMBER  = '#F1B83F'; // filet sous l'en-tête, bordure de l'encart d'avertissement
+    const AMBER_BG = '#FFF9EC';
+    const BORDER = '#D5DEE5'; // filets légers (grille infos, tableau, séparateurs)
+    const CARD_BG = '#F3F6F8'; // fond de l'en-tête et de la ligne de total
+    const ROWALT = '#FAFBFC'; // alternance de fond des lignes du tableau
+    const DOTS   = '#9AA5AB'; // pointillés des champs non renseignés
+    const GRAY   = '#63758A'; // sous-titre, texte de pied de page (colonne droite)
 
-    // ── En-tête ──
-    doc.roundedRect(40, 40, 515, 150, 8).fill('#f7f8fa');
-    doc.rect(40, 40, 6, 150).fill(GREEN);
+    const LEFT = 34, WIDTH = 528, RIGHT = LEFT + WIDTH; // = 562
 
-    const faviconPath = path.join(__dirname, 'public', 'favicon.png');
-    if (fs.existsSync(faviconPath)) {
-      try { doc.image(faviconPath, 65, 62, { width: 68, height: 68 }); } catch {}
+    function dotLeader(x, y, width, size = 9.5) {
+      doc.font('Helvetica').fontSize(size).fillColor(DOTS);
+      const unit = doc.widthOfString('.');
+      const count = Math.max(0, Math.floor(width / unit));
+      doc.text('.'.repeat(count), x, y, { width, lineBreak: false });
     }
 
-    doc.fillColor('#1a2733').font('Helvetica-Bold').fontSize(21)
-      .text('ESTIMATION BUDGÉTAIRE', 150, 62, { width: 280 })
-      .text('DES TRAVAUX', 150, 87, { width: 280 });
+    // ── En-tête ──
+    doc.roundedRect(LEFT, 29, WIDTH, 103, 8).fill(CARD_BG);
+    doc.roundedRect(LEFT, 29, 12, 103, 4).fill(GREEN);
+    doc.rect(LEFT + 6, 29, 6, 103).fill(GREEN);
+
+    const logoPath = path.join(__dirname, 'public', 'logo_etoiles.png');
+    if (fs.existsSync(logoPath)) {
+      try { doc.image(logoPath, 53, 34, { width: 94, height: 95 }); } catch {}
+    }
+
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(18)
+      .text('ESTIMATION BUDGÉTAIRE', 174, 41, { width: 290 })
+      .text('DES TRAVAUX', 174, 64, { width: 290 });
     doc.fillColor(GRAY).font('Helvetica').fontSize(10)
-      .text("Document d'estimation avant consultation des entreprises", 150, 117, { width: 280 });
+      .text("Document d'estimation avant consultation des entreprises", 174, 90, { width: 290 });
 
     doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(13)
-      .text(ASSIST_RENOV_CONTACT.phone.replace(/\./g, ' '), 350, 65, { width: 165, align: 'right' });
-    doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(10)
-      .text(ASSIST_RENOV_CONTACT.email, 350, 85, { width: 165, align: 'right' });
+      .text(ASSIST_RENOV_CONTACT.phone.replace(/\./g, ' '), 350, 44, { width: 199, align: 'right' });
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(10.5)
+      .text(ASSIST_RENOV_CONTACT.email, 350, 66, { width: 199, align: 'right' });
 
-    doc.moveTo(150, 162).lineTo(515, 162).strokeColor(GREEN).lineWidth(1.5).stroke();
+    doc.moveTo(174, 116).lineTo(549, 116).strokeColor(AMBER).lineWidth(1.5).stroke();
 
     // ── Informations du projet ──
-    let y = 212;
-    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('INFORMATIONS DU PROJET', 40, y);
-    y += 22;
+    let y = 146;
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('INFORMATIONS DU PROJET', LEFT, y);
+    y = 168;
 
     const infoTop = y;
-    const infoRowH = 34;
+    const infoRowH = 24.67;
+    const infoDivider = LEFT + 306; // 340
     const infoRows = [
-      ['Client :', clientName || '—', 'Coordinateur :', coordinatorName || '—'],
-      ['Adresse du projet :', projectAddress || '—', 'Date du rendez-vous :', rdvDate || '—'],
-      ['Référence dossier :', reference || '—', 'Type de mission :', 'Estimation / AAMO'],
+      ['Client :', clientName, 'Coordinateur :', coordinatorName],
+      ['Adresse du projet :', projectAddress, 'Date du rendez-vous :', rdvDate],
+      ['Référence dossier :', reference, 'Type de mission :', 'Estimation / AAMO'],
     ];
-    doc.roundedRect(40, infoTop, 515, infoRowH * 3, 6).strokeColor(BORDER).lineWidth(1).stroke();
+    doc.roundedRect(LEFT, infoTop, WIDTH, infoRowH * 3, 6).strokeColor(BORDER).lineWidth(1).stroke();
     infoRows.forEach((row, i) => {
       const ry = infoTop + i * infoRowH;
-      if (i > 0) doc.moveTo(40, ry).lineTo(555, ry).strokeColor(BORDER).lineWidth(0.75).stroke();
-      doc.moveTo(297, ry).lineTo(297, ry + infoRowH).strokeColor(BORDER).lineWidth(0.75).stroke();
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733').text(row[0], 55, ry + 12, { width: 110 });
-      doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[1], 165, ry + 12, { width: 122, ellipsis: true });
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733').text(row[2], 312, ry + 12, { width: 110 });
-      doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[3], 425, ry + 12, { width: 120, ellipsis: true });
+      if (i > 0) doc.moveTo(LEFT, ry).lineTo(RIGHT, ry).strokeColor(BORDER).lineWidth(0.75).stroke();
+      doc.moveTo(infoDivider, ry).lineTo(infoDivider, ry + infoRowH).strokeColor(BORDER).lineWidth(0.75).stroke();
+
+      const ty = ry + 8;
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(BLUE).text(row[0], LEFT + 12, ty, { width: 90, lineBreak: false });
+      const v1x = LEFT + 12 + doc.widthOfString(row[0]) + 5;
+      if (row[1]) doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[1], v1x, ty, { width: infoDivider - 12 - v1x, height: 12, ellipsis: true });
+      else dotLeader(v1x, ty, infoDivider - 12 - v1x);
+
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(BLUE).text(row[2], infoDivider + 12, ty, { width: 100, lineBreak: false });
+      const v2x = infoDivider + 12 + doc.widthOfString(row[2]) + 5;
+      if (row[3]) doc.font('Helvetica').fontSize(9.5).fillColor('#333').text(row[3], v2x, ty, { width: RIGHT - 12 - v2x, height: 12, ellipsis: true });
+      else dotLeader(v2x, ty, RIGHT - 12 - v2x);
     });
-    y = infoTop + infoRowH * 3 + 26;
+    y = infoTop + infoRowH * 3 + 15;
 
     // ── Table des travaux ──
-    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('ESTIMATION DES TRAVAUX ENVISAGÉS', 40, y);
-    y += 20;
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('ESTIMATION DES TRAVAUX ENVISAGÉS', LEFT, y);
+    y += 22;
 
-    const col = { metier: 40, detail: 180, prix: 470 };
-    const colW = { metier: 135, detail: 285, prix: 85 };
+    const col = { metier: LEFT, detail: LEFT + 99, prix: LEFT + 439 };
+    const colW = { metier: 99, detail: 340, prix: 89 };
 
     function drawTableHeader(yy) {
-      doc.rect(40, yy, 515, 24).fill(BLUE);
+      doc.rect(LEFT, yy, WIDTH, 26).fill(BLUE);
       doc.fillColor('#fff').font('Helvetica-Bold').fontSize(9);
-      doc.text('CORPS DE MÉTIER', col.metier + 8, yy + 8, { width: colW.metier - 10 });
-      doc.text('NATURE / DESCRIPTION DES TRAVAUX', col.detail + 8, yy + 8, { width: colW.detail - 10 });
-      doc.text('ESTIMATION TTC', col.prix, yy + 8, { width: colW.prix - 8, align: 'right' });
-      return yy + 24;
+      doc.text('CORPS DE MÉTIER', col.metier + 8, yy + 9, { width: colW.metier - 10 });
+      doc.text('NATURE / DESCRIPTION DES TRAVAUX', col.detail + 8, yy + 9, { width: colW.detail - 10 });
+      doc.text('ESTIMATION TTC', col.prix, yy + 9, { width: colW.prix - 8, align: 'right' });
+      return yy + 26;
     }
 
     function ensureSpace(yy, needed) {
@@ -4547,53 +4567,57 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
     let total = 0;
     allRows.forEach((row, i) => {
       const detailHeight = doc.font('Helvetica').fontSize(9.5).heightOfString(row.detail || '', { width: colW.detail - 16 });
-      const rowH = Math.max(24, detailHeight + 12);
+      const metierHeight = doc.font('Helvetica-Bold').fontSize(9.5).heightOfString(row.metier || '', { width: colW.metier - 10 });
+      const rowH = Math.max(23, detailHeight + 11, metierHeight + 11);
       y = ensureSpace(y, rowH);
       const bg = i % 2 === 0 ? '#ffffff' : ROWALT;
-      doc.rect(40, y, 515, rowH).fill(bg);
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1a2733')
-        .text(row.metier || '—', col.metier + 8, y + 9, { width: colW.metier - 10 });
+      doc.rect(LEFT, y, WIDTH, rowH).fill(bg);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(BLUE)
+        .text(row.metier || '—', col.metier + 8, y + 8, { width: colW.metier - 10 });
       doc.font('Helvetica').fontSize(9.5).fillColor('#333')
-        .text(row.detail || '', col.detail + 8, y + 9, { width: colW.detail - 16 });
+        .text(row.detail || '', col.detail + 8, y + 8, { width: colW.detail - 16 });
       if (row.prix != null && row.prix !== '') {
         const num = Number(row.prix) || 0;
         total += num;
         doc.font('Helvetica-Bold').fontSize(9.5).fillColor(GREEN)
-          .text(`${formatMoneyPdf(num)} €`, col.prix, y + 9, { width: colW.prix - 8, align: 'right' });
+          .text(`${formatMoneyPdf(num)} €`, col.prix, y + 8, { width: colW.prix - 8, align: 'right' });
       }
       y += rowH;
     });
 
     y = ensureRoom(y, 28);
-    doc.rect(40, y, 515, 28).fill('#eef3f7');
-    doc.moveTo(40, y).lineTo(555, y).strokeColor(BLUE).lineWidth(1.5).stroke();
-    doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#1a2733')
-      .text('ESTIMATION GLOBALE DES TRAVAUX', col.metier + 8, y + 8, { width: 380 });
+    doc.rect(LEFT, y, WIDTH, 28).fill(CARD_BG);
+    doc.moveTo(LEFT, y).lineTo(RIGHT, y).strokeColor(BLUE).lineWidth(1.5).stroke();
+    doc.moveTo(LEFT, y + 28).lineTo(RIGHT, y + 28).strokeColor(BLUE).lineWidth(1.5).stroke();
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(BLUE)
+      .text('ESTIMATION GLOBALE DES TRAVAUX', col.metier + 8, y + 9, { width: 380 });
     doc.font('Helvetica-Bold').fontSize(11).fillColor(GREEN)
-      .text(`${formatMoneyPdf(total)} € TTC`, col.prix, y + 7, { width: colW.prix - 8, align: 'right' });
-    y += 28 + 18;
+      .text(`${formatMoneyPdf(total)} € TTC`, col.prix, y + 8, { width: colW.prix - 8, align: 'right' });
+    y += 28 + 11;
 
     // ── Observations + avertissement (gardés ensemble) ──
-    y = ensureRoom(y, 16 + 45 + 14 + 60);
-    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('OBSERVATIONS / POINTS À PRÉCISER', 40, y);
+    y = ensureRoom(y, 16 + 60 + 19 + 80);
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(12).text('OBSERVATIONS / POINTS À PRÉCISER', LEFT, y);
     y += 16;
-    doc.roundedRect(40, y, 515, 45, 6).strokeColor(BORDER).lineWidth(1).stroke();
-    y += 45 + 14;
+    doc.roundedRect(LEFT, y, WIDTH, 60, 6).strokeColor(BORDER).lineWidth(1).stroke();
+    doc.moveTo(LEFT + 10, y + 20).lineTo(RIGHT - 10, y + 20).strokeColor(BORDER).lineWidth(0.75).stroke();
+    doc.moveTo(LEFT + 10, y + 40).lineTo(RIGHT - 10, y + 40).strokeColor(BORDER).lineWidth(0.75).stroke();
+    y += 60 + 19;
 
     // ── Avertissement ──
-    doc.roundedRect(40, y, 515, 60, 6).fill(AMBER_BG);
-    doc.roundedRect(40, y, 515, 60, 6).strokeColor(AMBER_BORDER).lineWidth(1).stroke();
-    doc.fillColor(AMBER_TEXT).font('Helvetica-Bold').fontSize(10)
-      .text('ESTIMATION INDICATIVE ET NON CONTRACTUELLE', 55, y + 11, { width: 485 });
-    doc.fillColor('#5a4a2a').font('Helvetica').fontSize(8.5)
-      .text("Les montants sont communiqués à titre budgétaire, selon les éléments disponibles lors du rendez-vous. Ils ne constituent pas des devis. Les prix définitifs seront établis après étude technique, métrés et consultation des entreprises.", 55, y + 28, { width: 485, lineGap: 2 });
+    doc.roundedRect(LEFT, y, WIDTH, 80, 6).fill(AMBER_BG);
+    doc.roundedRect(LEFT, y, WIDTH, 80, 6).strokeColor(AMBER).lineWidth(1).stroke();
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(10)
+      .text('ESTIMATION INDICATIVE ET NON CONTRACTUELLE', LEFT + 15, y + 14, { width: WIDTH - 30 });
+    doc.fillColor('#333').font('Helvetica').fontSize(8.5)
+      .text("Les montants sont communiqués à titre budgétaire, selon les éléments disponibles lors du rendez-vous. Ils ne constituent pas des devis. Les prix définitifs seront établis après étude technique, métrés et consultation des entreprises.", LEFT + 15, y + 32, { width: WIDTH - 30, lineGap: 2 });
 
     // ── Pied de page ──
-    doc.moveTo(40, 745).lineTo(555, 745).strokeColor(BORDER).lineWidth(0.75).stroke();
-    doc.fillColor(GRAY).font('Helvetica-Bold').fontSize(8.5)
-      .text("ASSIST' RÉNOV — Estimation • organisation • coordination de travaux", 40, 753, { width: 300 });
+    doc.moveTo(LEFT, 745).lineTo(RIGHT, 745).strokeColor(BORDER).lineWidth(0.75).stroke();
+    doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(8.5)
+      .text("ASSIST' RÉNOV — Estimation • organisation • coordination de travaux", LEFT, 753, { width: 300 });
     doc.fillColor(GRAY).font('Helvetica').fontSize(8.5)
-      .text('Presqu\'île de Guérande - Saint-Nazaire', 300, 753, { width: 215, align: 'right' });
+      .text('Presqu\'île de Guérande - Saint-Nazaire', LEFT + 260, 753, { width: RIGHT - LEFT - 260, align: 'right' });
 
     doc.end();
   });
