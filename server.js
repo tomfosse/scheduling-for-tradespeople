@@ -4669,14 +4669,70 @@ app.post('/api/quotes/temporary', requireAuth, requireModifier, async (req, res)
   const now = new Date().toISOString();
   const title = 'Estimation budgétaire des travaux';
   const filesJson = JSON.stringify([{ url: pdfUrl, name: 'Estimation budgétaire.pdf' }]);
+  const tempData = JSON.stringify({ project_address, coordinator_name, rdv_date, lines: cleanLines });
 
   db.prepare(`
-    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at, is_temporary)
-    VALUES (?, ?, '', ?, '', ?, '', ?, 'devis_envoye', ?, ?, 1)
-  `).run(id, client_id, title, total, filesJson, now, today);
+    INSERT INTO quotes (id, client_id, company_name, title, description, amount, file_url, files, status, created_at, sent_at, is_temporary, reference, temp_data)
+    VALUES (?, ?, '', ?, '', ?, '', ?, 'devis_envoye', ?, ?, 1, ?, ?)
+  `).run(id, client_id, title, total, filesJson, now, today, reference, tempData);
 
   const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(id);
   writeLog('DEVIS', `Estimation budgétaire temporaire créée pour ${client.name} (usage interne, non envoyée au client)`, req.session.username);
+
+  setImmediate(() => syncTemporaryQuoteToNas(client.name, localPath, filename));
+
+  res.json({ ...quote, files: (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })() });
+});
+
+// Modifier un devis temporaire existant : régénère le PDF (même fichier, même référence)
+// et le resynchronise sur le NAS.
+app.put('/api/quotes/temporary/:id', requireAuth, requireModifier, async (req, res) => {
+  const { project_address = '', coordinator_name = '', rdv_date = '', lines = [] } = req.body;
+  const existing = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  if (!existing || !existing.is_temporary) return res.status(404).json({ error: 'Devis temporaire introuvable.' });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(existing.client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+
+  const cleanLines = (Array.isArray(lines) ? lines : [])
+    .map(l => ({
+      corpsMetier: String(l.corpsMetier || l.corps_metier || '').trim(),
+      detail: String(l.detail || '').trim(),
+      prixEstime: l.prixEstime ?? l.prix_estime,
+    }))
+    .filter(l => l.corpsMetier || l.detail);
+  if (!cleanLines.length) return res.status(400).json({ error: 'Au moins une ligne de travaux (corps de métier ou détail) est requise.' });
+
+  let pdfBuffer;
+  try {
+    pdfBuffer = await generateTemporaryQuotePDF({
+      clientName: client.name,
+      projectAddress: project_address,
+      coordinatorName: coordinator_name,
+      rdvDate: rdv_date,
+      reference: existing.reference,
+      lines: cleanLines,
+    });
+  } catch (e) {
+    return res.status(500).json({ error: `Échec génération du PDF : ${e.message}` });
+  }
+
+  const existingFiles = (() => { try { return JSON.parse(existing.files || '[]'); } catch { return []; } })();
+  const match = existingFiles[0]?.url && existingFiles[0].url.match(/\/devis-pdf\/(devis-[a-f0-9]+\.pdf)$/);
+  const filename = match ? match[1] : `devis-${uid()}.pdf`;
+  const localPath = path.join(DEVIS_PDF_DIR, filename);
+  fs.writeFileSync(localPath, pdfBuffer);
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const pdfUrl = `${appUrl}/devis-pdf/${filename}`;
+
+  const total = cleanLines.reduce((s, l) => s + (Number(l.prixEstime) || 0), 0);
+  const filesJson = JSON.stringify([{ url: pdfUrl, name: 'Estimation budgétaire.pdf' }]);
+  const tempData = JSON.stringify({ project_address, coordinator_name, rdv_date, lines: cleanLines });
+
+  db.prepare('UPDATE quotes SET amount=?, files=?, temp_data=? WHERE id=?')
+    .run(total, filesJson, tempData, req.params.id);
+
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  writeLog('DEVIS', `Estimation budgétaire temporaire modifiée pour ${client.name}`, req.session.username);
 
   setImmediate(() => syncTemporaryQuoteToNas(client.name, localPath, filename));
 

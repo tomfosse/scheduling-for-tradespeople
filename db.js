@@ -122,6 +122,8 @@ try { db.prepare("ALTER TABLE quotes ADD COLUMN on_hold INTEGER NOT NULL DEFAULT
 try { db.prepare("ALTER TABLE quotes ADD COLUMN refused_at TEXT NOT NULL DEFAULT ''").run(); } catch {}
 // ── Migrations quotes (devis temporaire / estimation budgétaire) ──
 try { db.prepare("ALTER TABLE quotes ADD COLUMN is_temporary INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN reference TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN temp_data TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Migrations items (depends_on) ─────────────────────────────────
 try { db.prepare("ALTER TABLE items ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
@@ -233,7 +235,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS quotes (
   reminder_w4_sent INTEGER NOT NULL DEFAULT 0,
   on_hold INTEGER NOT NULL DEFAULT 0,
   refused_at TEXT NOT NULL DEFAULT '',
-  is_temporary INTEGER NOT NULL DEFAULT 0
+  is_temporary INTEGER NOT NULL DEFAULT 0,
+  reference TEXT NOT NULL DEFAULT '',
+  temp_data TEXT NOT NULL DEFAULT ''
 )`);
 
 // ── Seed default admin ────────────────────────────────────────────

@@ -166,9 +166,10 @@
 <!-- Modal formulaire devis temporaire -->
 <div class="modal-overlay" id="tempModal">
   <div class="modal" style="max-width:680px">
-    <h3>Créer un devis temporaire</h3>
+    <h3 id="tempModalTitle">Créer un devis temporaire</h3>
     <div class="alert" id="tempModalAlert"></div>
     <form id="tempForm" style="margin-top:14px">
+      <input type="hidden" id="tempEditId">
       <div class="modal-section">
         <label>Client *</label>
         <select id="tempClientId" required onchange="onTempClientChange()">
@@ -271,16 +272,46 @@
     return 'AR-' + dd + mm + yyyy + '-' + (countToday + 1);
   }
 
-  function openTempModal() {
+  function openTempModal(editId) {
     document.getElementById('tempModalAlert').className = 'alert';
-    if (!document.getElementById('tempLines').children.length) {
+    document.getElementById('tempEditId').value = editId || '';
+    document.getElementById('tempLines').innerHTML = '';
+    const clientSelect = document.getElementById('tempClientId');
+
+    if (editId) {
+      const q = _quotes.find(function(x) { return x.id === editId; });
+      if (!q) return;
+      let data = {};
+      try { data = JSON.parse(q.temp_data || '{}'); } catch {}
+      clientSelect.value = q.client_id;
+      clientSelect.disabled = true;
+      document.getElementById('tempAddress').value = data.project_address || '';
+      document.getElementById('tempRdvDate').value = data.rdv_date || '';
+      document.getElementById('tempReference').value = q.reference || '';
+      const coordSelect = document.getElementById('tempCoordinator');
+      coordSelect.value = '';
+      if (data.coordinator_name) {
+        for (var i = 0; i < coordSelect.options.length; i++) {
+          if (coordSelect.options[i].textContent === data.coordinator_name) { coordSelect.value = coordSelect.options[i].value; break; }
+        }
+      }
+      (data.lines && data.lines.length ? data.lines : [{}]).forEach(function(l) { addTempLine(l); });
+      document.getElementById('tempModalTitle').textContent = 'Modifier le devis temporaire';
+      document.getElementById('tempSubmitBtn').textContent = 'Mettre à jour';
+    } else {
+      clientSelect.value = '';
+      clientSelect.disabled = false;
+      document.getElementById('tempAddress').value = '';
+      document.getElementById('tempRdvDate').value = '';
+      if (_me && _me.username) {
+        const mine = _staff.find(function(u) { return u.username === _me.username; });
+        if (mine) document.getElementById('tempCoordinator').value = mine.id;
+      }
+      document.getElementById('tempReference').value = computeTempReference();
       addTempLine(); addTempLine(); addTempLine();
+      document.getElementById('tempModalTitle').textContent = 'Créer un devis temporaire';
+      document.getElementById('tempSubmitBtn').textContent = 'Générer le devis temporaire';
     }
-    if (_me && _me.username) {
-      const mine = _staff.find(function(u) { return u.username === _me.username; });
-      if (mine) document.getElementById('tempCoordinator').value = mine.id;
-    }
-    document.getElementById('tempReference').value = computeTempReference();
     document.getElementById('tempModal').classList.add('open');
   }
   function closeTempModal() {
@@ -294,11 +325,15 @@
   function resetTempForm() {
     document.getElementById('tempForm').reset();
     document.getElementById('tempLines').innerHTML = '';
+    document.getElementById('tempEditId').value = '';
+    document.getElementById('tempClientId').disabled = false;
     document.getElementById('tempSubmitBtn').disabled = false;
     document.getElementById('tempSubmitBtn').textContent = 'Générer le devis temporaire';
+    document.getElementById('tempModalTitle').textContent = 'Créer un devis temporaire';
   }
 
-  function addTempLine() {
+  function addTempLine(prefill) {
+    prefill = prefill || {};
     const id = ++_tempLineSeq;
     const wrap = document.getElementById('tempLines');
     const row = document.createElement('div');
@@ -306,9 +341,9 @@
     row.dataset.lineId = id;
     row.style.cssText = 'display:grid;grid-template-columns:1fr 2fr 120px 32px;gap:8px;align-items:center';
     row.innerHTML =
-      '<input type="text" class="temp-line-metier" placeholder="Corps de métier" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
-      '<input type="text" class="temp-line-detail" placeholder="Détail du travail" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
-      '<input type="number" class="temp-line-prix" placeholder="Prix (€)" min="0" step="1" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<input type="text" class="temp-line-metier" placeholder="Corps de métier" value="' + esc(prefill.corpsMetier || '') + '" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<input type="text" class="temp-line-detail" placeholder="Détail du travail" value="' + esc(prefill.detail || '') + '" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
+      '<input type="number" class="temp-line-prix" placeholder="Prix (€)" min="0" step="1" value="' + esc(prefill.prixEstime || '') + '" style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:.85rem">' +
       '<button type="button" onclick="removeTempLine(' + id + ')" style="border:none;background:none;cursor:pointer;color:var(--danger);font-size:1.2rem;line-height:1" title="Retirer">×</button>';
     wrap.appendChild(row);
   }
@@ -342,6 +377,7 @@
       ? (coordSelect.options[coordSelect.selectedIndex].textContent || '')
       : '';
 
+    const editId = document.getElementById('tempEditId').value;
     const payload = {
       client_id: clientId,
       project_address: document.getElementById('tempAddress').value.trim(),
@@ -352,21 +388,22 @@
 
     const btn = document.getElementById('tempSubmitBtn');
     btn.disabled = true;
-    btn.textContent = 'Génération en cours…';
+    btn.textContent = editId ? 'Mise à jour en cours…' : 'Génération en cours…';
     try {
-      const r = await fetch('/api/quotes/temporary', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      const url = editId ? '/api/quotes/temporary/' + editId : '/api/quotes/temporary';
+      const r = await fetch(url, {
+        method: editId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Erreur lors de la création du devis temporaire.');
+      if (!r.ok) throw new Error(d.error || 'Erreur lors de l\'enregistrement du devis temporaire.');
       closeTempModal();
-      showAlert('Devis temporaire généré (usage interne, non envoyé au client).');
+      showAlert(editId ? 'Devis temporaire mis à jour. Le PDF a été remplacé sur le serveur et le NAS.' : 'Devis temporaire généré (usage interne, non envoyé au client).');
       await loadQuotes();
     } catch (err) {
       alertEl.textContent = err.message;
       alertEl.className = 'alert alert-error show';
       btn.disabled = false;
-      btn.textContent = 'Générer le devis temporaire';
+      btn.textContent = editId ? 'Mettre à jour' : 'Générer le devis temporaire';
     }
   });
 
@@ -499,7 +536,8 @@
           } else if (!isSigned) {
             html += '<button class="btn btn-danger btn-sm" onclick="refuseQuote(\'' + q.id + '\')">Refusé</button>';
           }
-          if (!q.is_temporary) html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
+          if (q.is_temporary) html += '<button class="btn btn-ghost btn-sm" onclick="openTempModal(\'' + q.id + '\')">Modifier</button>';
+          else html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
           html += '<button class="btn btn-danger btn-sm" onclick="deleteDevis(\'' + q.id + '\')" title="Supprimer">×</button>';
         }
         html += '</div></div>';
