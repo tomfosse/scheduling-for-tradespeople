@@ -295,7 +295,14 @@
           if (coordSelect.options[i].textContent === data.coordinator_name) { coordSelect.value = coordSelect.options[i].value; break; }
         }
       }
-      (data.lines && data.lines.length ? data.lines : [{}]).forEach(function(l) { addTempLine(l); });
+      const hasStoredLines = !!(data.lines && data.lines.length);
+      (hasStoredLines ? data.lines : [{}]).forEach(function(l) { addTempLine(l); });
+      if (!hasStoredLines) {
+        const pdfUrl = q.files && q.files[0] && q.files[0].url;
+        const alertEl = document.getElementById('tempModalAlert');
+        alertEl.innerHTML = 'Ce devis a été créé avant l\'activation de la modification en ligne&nbsp;: ses lignes de travaux d\'origine n\'ont pas été conservées et ne peuvent pas être réaffichées automatiquement. Ressaisissez-les ci-dessous en vous basant sur le PDF existant' + (pdfUrl ? ' (<a href="' + esc(pdfUrl) + '" target="_blank">l\'ouvrir</a>)' : '') + '. Une fois enregistrées, elles seront conservées pour les prochaines modifications.';
+        alertEl.className = 'alert alert-error show';
+      }
       document.getElementById('tempModalTitle').textContent = 'Modifier le devis temporaire';
       document.getElementById('tempSubmitBtn').textContent = 'Mettre à jour';
     } else {
