@@ -49,7 +49,7 @@
 </main>
 
 <!-- Tooltip vue annuelle -->
-<div id="yearTooltip" style="display:none;position:fixed;z-index:9999;background:var(--card,#fff);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:10px 14px;font-size:.82rem;line-height:1.7;max-width:320px;white-space:pre-wrap;pointer-events:none"></div>
+<div id="yearTooltip" style="display:none;position:fixed;z-index:9999;background:var(--card,#fff);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:10px 14px;font-size:.82rem;line-height:1.4;max-width:300px;pointer-events:none"></div>
 
 <!-- Detail modal -->
 <div class="modal-overlay" id="detailModal">
@@ -561,16 +561,8 @@
           const detail = _ganttType === 'client' ? (co ? co.name : '?') : (cl ? cl.name : '?');
           const fmt = d => d ? `${d.slice(8)}/${d.slice(5,7)}` : '?';
           const isLast = it === monthItems[monthItems.length - 1];
-          return `<div style="${isLast ? '' : 'border-bottom:1px solid var(--border);margin-bottom:7px;padding-bottom:7px'}">
-            <div style="font-weight:600;font-size:.88rem;margin-bottom:2px">${esc(name)}</div>
-            <div style="font-size:.8rem;color:var(--muted);margin-bottom:4px">${esc(detail)}</div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-size:.78rem;color:var(--muted)">${fmt(it.start)} → ${fmt(it.end)}</span>
-              <span style="display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:10px;font-size:.72rem;font-weight:600;background:${sc}22;color:${sc}">
-                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${sc}"></span>${esc(sl)}
-              </span>
-            </div>
-          </div>`;
+          const sep = isLast ? '' : 'border-bottom:1px solid var(--border);margin-bottom:6px;padding-bottom:6px';
+          return `<div style="${sep}"><div style="font-weight:600;font-size:.86rem">${esc(name)}</div><div style="font-size:.78rem;color:var(--muted);margin:1px 0 3px">${esc(detail)}</div><div style="display:flex;align-items:center;gap:5px"><span style="font-size:.76rem;color:var(--muted)">${fmt(it.start)} → ${fmt(it.end)}</span><span style="display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:10px;font-size:.7rem;font-weight:600;background:${sc}22;color:${sc}"><span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:${sc}"></span>${esc(sl)}</span></div></div>`;
         }).join('');
 
         tooltip.innerHTML = rows;
