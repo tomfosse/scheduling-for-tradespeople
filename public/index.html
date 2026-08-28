@@ -28,7 +28,7 @@
     <button class="btn btn-ghost btn-sm" id="toggleViewBtn">Vue par client</button>
     <button class="btn btn-ghost btn-sm" id="toggleYearBtn">Vue par année</button>
     <button class="btn btn-ghost btn-sm" id="editGanttSelectionBtn" style="display:none">Modifier la sélection</button>
-    <button class="btn btn-ghost btn-sm" id="exportPdfBtn">Export PDF</button>
+    <button class="btn btn-ghost btn-sm" id="clientFilterSearchBtn">Filtrer</button>
     <div id="clientFilterBadge" style="display:none;align-items:center;gap:6px;background:#3498db18;border:1px solid #3498db55;border-radius:6px;padding:3px 10px;font-size:.82rem">
       <span style="color:#2980b9">👤 <span id="clientFilterName"></span></span>
       <button id="clearClientFilter" title="Supprimer le filtre" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:1rem;padding:0;line-height:1">×</button>
@@ -47,6 +47,9 @@
 
   <div class="legend" id="legend"></div>
 </main>
+
+<!-- Tooltip vue annuelle -->
+<div id="yearTooltip" style="display:none;position:fixed;z-index:9999;background:var(--card,#fff);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:10px 14px;font-size:.82rem;line-height:1.7;max-width:320px;white-space:pre-wrap;pointer-events:none"></div>
 
 <!-- Detail modal -->
 <div class="modal-overlay" id="detailModal">
@@ -151,7 +154,30 @@
   </div>
 </div>
 
-<!-- Sélecteur client(s) / société(s) : vue annuelle + export PDF -->
+<!-- Filtrage planning (multi-clients + sociétés) -->
+<div class="modal-overlay" id="clientSearchModal" style="z-index:1200">
+  <div class="modal" style="max-width:400px">
+    <h3>Filtrer le planning</h3>
+    <div class="tabs" style="margin-bottom:10px">
+      <button type="button" class="tab-btn active" id="filterTabClientsBtn">Clients</button>
+      <button type="button" class="tab-btn" id="filterTabCompaniesBtn">Sociétés</button>
+    </div>
+    <input type="text" id="clientSearchInput" placeholder="Rechercher…" style="width:100%;border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-size:.9rem;margin-bottom:8px;box-sizing:border-box">
+    <div style="display:flex;gap:10px;margin-bottom:8px;font-size:.82rem">
+      <a href="#" id="filterSelectAll">Tout sélectionner</a>
+      <span style="color:var(--muted)">·</span>
+      <a href="#" id="filterSelectNone">Tout désélectionner</a>
+    </div>
+    <div id="clientSearchList" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" id="filterClearAll" style="margin-right:auto">Effacer tout</button>
+      <button class="btn btn-success btn-sm" id="filterApply">Appliquer</button>
+      <button class="btn btn-ghost btn-sm" id="clientSearchClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sélecteur client(s) / société(s) : vue annuelle -->
 <div class="modal-overlay" id="ganttSelectorModal" style="z-index:1200">
   <div class="modal" style="max-width:420px">
     <h3 id="ganttSelectorTitle">Sélectionner</h3>
@@ -200,11 +226,11 @@
 
   let _companies = [], _clients = [], _items = [];
   let _viewByClient = false;
-  let _filteredClientId = null; // filtre client actif
+  let _filteredClientIds  = new Set(); // filtre multi-clients
+  let _filteredCompanyIds = new Set(); // filtre multi-sociétés
   let _yearView = false;
   let _ganttType = 'company'; // 'company' | 'client'
   let _ganttIds = [];
-  let _ganttModalPurpose = 'year'; // 'year' | 'pdf'
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -277,20 +303,31 @@
 
     let rows = _viewByClient ? _clients : _companies;
 
-    // Filtre client actif : n'afficher que les lignes concernant ce client
-    if (_filteredClientId) {
+    // Filtres actifs : clients et/ou sociétés
+    const hasClientFilter  = _filteredClientIds.size > 0;
+    const hasCompanyFilter = _filteredCompanyIds.size > 0;
+    if (hasClientFilter || hasCompanyFilter) {
       if (_viewByClient) {
-        rows = rows.filter(r => r.id === _filteredClientId);
+        if (hasClientFilter) rows = rows.filter(r => _filteredClientIds.has(r.id));
+        if (hasCompanyFilter) {
+          const visibleClients = new Set(
+            _items.filter(it => _filteredCompanyIds.has(it.companyId)).map(it => it.clientId)
+          );
+          rows = rows.filter(r => visibleClients.has(r.id));
+        }
       } else {
-        const activeCompanyIds = new Set(
-          _items.filter(it => it.clientId === _filteredClientId).map(it => it.companyId)
-        );
-        rows = rows.filter(r => activeCompanyIds.has(r.id));
+        if (hasCompanyFilter) rows = rows.filter(r => _filteredCompanyIds.has(r.id));
+        if (hasClientFilter) {
+          const visibleCompanies = new Set(
+            _items.filter(it => _filteredClientIds.has(it.clientId)).map(it => it.companyId)
+          );
+          rows = rows.filter(r => visibleCompanies.has(r.id));
+        }
       }
     }
 
-    // N'afficher que les sociétés ayant des chantiers ce mois (vue par société, sans filtre client)
-    if (!_filteredClientId && !_viewByClient) {
+    // N'afficher que les sociétés ayant des chantiers ce mois (vue par société, sans filtre)
+    if (!hasClientFilter && !hasCompanyFilter && !_viewByClient) {
       const activeCompanyIds = new Set(
         _items.filter(it => {
           const effEnd = it.extension_end && it.extension_end > it.end ? it.extension_end : it.end;
@@ -328,7 +365,9 @@
         .filter(it => {
           const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
           const matchRow = _viewByClient ? it.clientId === row.id : it.companyId === row.id;
-          const matchFilter = !_filteredClientId || it.clientId === _filteredClientId;
+          const matchFilter =
+            (_filteredClientIds.size === 0  || _filteredClientIds.has(it.clientId)) &&
+            (_filteredCompanyIds.size === 0 || _filteredCompanyIds.has(it.companyId));
           const matchArtisan = !isArtisan || !artisanAllowedClientIds || artisanAllowedClientIds.has(it.clientId);
           return matchRow && matchFilter && matchArtisan && it.start <= lastDay && effEnd >= firstDay;
         })
@@ -474,23 +513,77 @@
           return matchRow && it.start <= monthEnd && effEnd >= monthStart;
         });
         const statuses = [...new Set(monthItems.map(it => it.status))];
-        const dots = statuses.map(s => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${STATUS_COLORS[s] || '#999'};margin-right:2px"></span>`).join('');
+        const statusCount = monthItems.reduce((acc, it) => { acc[it.status] = (acc[it.status] || 0) + 1; return acc; }, {});
+        const topStatus = Object.entries(statusCount).sort((a,b) => b[1]-a[1])[0]?.[0] || statuses[0];
+        const topColor = STATUS_COLORS[topStatus] || '#999';
+        const dots = statuses.map(s => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${STATUS_COLORS[s] || '#999'};flex-shrink:0" title="${STATUS_LABELS[s] || s} : ${statusCount[s]}"></span>`).join('');
         const cellContent = monthItems.length
-          ? `${dots}<span style="font-size:.72rem;color:var(--muted);margin-left:2px">${monthItems.length}</span>`
+          ? `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1">
+               <span style="font-size:1rem;font-weight:700;color:var(--text)">${monthItems.length}</span>
+               <div style="display:flex;gap:3px;justify-content:center;flex-wrap:wrap">${dots}</div>
+             </div>`
           : '';
-        html += `<td class="year-cell" data-month="${m}" style="text-align:center;vertical-align:middle;cursor:${monthItems.length ? 'pointer' : 'default'};padding:8px 4px">${cellContent}</td>`;
+        const cellStyle = `text-align:center;vertical-align:middle;cursor:${monthItems.length ? 'pointer' : 'default'};padding:8px 4px;${monthItems.length ? `background:${topColor}14;border-left:3px solid ${topColor};` : ''}`;
+        html += `<td class="year-cell" data-month="${m}" data-rowid="${row.id}" style="${cellStyle}">${cellContent}</td>`;
       }
       html += '</tr>';
     }
     document.getElementById('planBody').innerHTML = html;
 
+    const tooltip = document.getElementById('yearTooltip');
     document.querySelectorAll('.year-cell[data-month]').forEach(el => {
       el.addEventListener('click', () => {
         if (!el.textContent.trim()) return;
         currentMonth = parseInt(el.dataset.month, 10);
         _yearView = false;
+        tooltip.style.display = 'none';
         render();
       });
+      el.addEventListener('mouseenter', () => {
+        const rowId = el.dataset.rowid;
+        const m = parseInt(el.dataset.month, 10);
+        if (!rowId) return;
+        const monthStart = `${currentYear}-${String(m+1).padStart(2,'0')}-01`;
+        const monthEnd   = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(new Date(currentYear, m+1, 0).getDate()).padStart(2,'0')}`;
+        const monthItems = _items.filter(it => {
+          const matchRow = _ganttType === 'client' ? it.clientId === rowId : it.companyId === rowId;
+          const effEnd = (it.extension_end && it.extension_end > it.end) ? it.extension_end : it.end;
+          return matchRow && it.start <= monthEnd && effEnd >= monthStart;
+        }).sort((a,b) => a.start.localeCompare(b.start));
+        if (!monthItems.length) return;
+
+        const rows = monthItems.map(it => {
+          const co = _companies.find(x => x.id === it.companyId);
+          const cl = _clients.find(x => x.id === it.clientId);
+          const sc = STATUS_COLORS[it.status] || '#999';
+          const sl = STATUS_LABELS[it.status] || it.status;
+          const name = it.label || (cl ? cl.name : '?');
+          const detail = _ganttType === 'client' ? (co ? co.name : '?') : (cl ? cl.name : '?');
+          const fmt = d => d ? `${d.slice(8)}/${d.slice(5,7)}` : '?';
+          const isLast = it === monthItems[monthItems.length - 1];
+          return `<div style="${isLast ? '' : 'border-bottom:1px solid var(--border);margin-bottom:7px;padding-bottom:7px'}">
+            <div style="font-weight:600;font-size:.88rem;margin-bottom:2px">${esc(name)}</div>
+            <div style="font-size:.8rem;color:var(--muted);margin-bottom:4px">${esc(detail)}</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-size:.78rem;color:var(--muted)">${fmt(it.start)} → ${fmt(it.end)}</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:10px;font-size:.72rem;font-weight:600;background:${sc}22;color:${sc}">
+                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${sc}"></span>${esc(sl)}
+              </span>
+            </div>
+          </div>`;
+        }).join('');
+
+        tooltip.innerHTML = rows;
+        tooltip.style.display = 'block';
+        const r = el.getBoundingClientRect();
+        let top = r.bottom + 8;
+        let left = r.left;
+        if (left + 300 > window.innerWidth) left = window.innerWidth - 308;
+        if (top + tooltip.offsetHeight > window.innerHeight) top = r.top - tooltip.offsetHeight - 8;
+        tooltip.style.top = top + 'px';
+        tooltip.style.left = left + 'px';
+      });
+      el.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
     });
   }
 
@@ -820,11 +913,9 @@
 
   document.getElementById('ficheFilterBtn').addEventListener('click', () => {
     if (!_ficheClientId) return;
-    const cl = _clients.find(x => x.id === _ficheClientId);
-    _filteredClientId = _ficheClientId;
-    document.getElementById('clientFilterName').textContent = cl ? cl.name : _ficheClientId;
-    document.getElementById('clientFilterBadge').style.display = 'flex';
-    // Passer en vue par client si pas déjà actif
+    _filteredClientIds  = new Set([_ficheClientId]);
+    _filteredCompanyIds = new Set();
+    updateFilterBadge();
     if (!_viewByClient) {
       _viewByClient = true;
       document.getElementById('toggleViewBtn').textContent = 'Vue par société';
@@ -835,8 +926,9 @@
   });
 
   document.getElementById('clearClientFilter').addEventListener('click', () => {
-    _filteredClientId = null;
-    document.getElementById('clientFilterBadge').style.display = 'none';
+    _filteredClientIds.clear();
+    _filteredCompanyIds.clear();
+    updateFilterBadge();
     renderCurrentBody();
   });
 
@@ -884,19 +976,135 @@
       document.getElementById('editGanttSelectionBtn').style.display = 'none';
       await render();
     } else {
-      openGanttSelector('year');
+      openGanttSelector();
     }
   });
 
   document.getElementById('editGanttSelectionBtn').addEventListener('click', () => {
-    openGanttSelector('year');
+    openGanttSelector();
   });
 
-  document.getElementById('exportPdfBtn').addEventListener('click', () => {
-    openGanttSelector('pdf');
+  // ── Filtre planning (multi-clients + sociétés) ────────────────────
+
+  let _filterTab = 'client'; // 'client' | 'company'
+  let _tempClientIds  = new Set();
+  let _tempCompanyIds = new Set();
+
+  function updateFilterBadge() {
+    const parts = [];
+    if (_filteredClientIds.size === 1) {
+      const cl = _clients.find(x => x.id === [..._filteredClientIds][0]);
+      parts.push(`👤 ${cl ? cl.name : '1 client'}`);
+    } else if (_filteredClientIds.size > 1) {
+      parts.push(`👤 ${_filteredClientIds.size} clients`);
+    }
+    if (_filteredCompanyIds.size === 1) {
+      const co = _companies.find(x => x.id === [..._filteredCompanyIds][0]);
+      parts.push(`🏢 ${co ? co.name : '1 société'}`);
+    } else if (_filteredCompanyIds.size > 1) {
+      parts.push(`🏢 ${_filteredCompanyIds.size} sociétés`);
+    }
+    const badge = document.getElementById('clientFilterBadge');
+    if (parts.length) {
+      document.getElementById('clientFilterName').textContent = parts.join(' · ');
+      badge.style.display = 'flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function renderFilterList() {
+    const q = document.getElementById('clientSearchInput').value.trim().toLowerCase();
+    const isClient = _filterTab === 'client';
+    const pool = isClient ? _clients : _companies;
+    const selected = isClient ? _tempClientIds : _tempCompanyIds;
+    const list = q ? pool.filter(e => e.name.toLowerCase().includes(q)) : pool;
+    const el = document.getElementById('clientSearchList');
+    if (!list.length) {
+      el.innerHTML = `<p style="color:var(--muted);font-size:.9rem;margin:6px">Aucun résultat.</p>`;
+      return;
+    }
+    el.innerHTML = list.map(e => `
+      <label style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:5px;cursor:pointer;font-size:.9rem">
+        <input type="checkbox" value="${e.id}" ${selected.has(e.id) ? 'checked' : ''} style="flex-shrink:0">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${e.color};flex-shrink:0"></span>
+        ${esc(e.name)}
+      </label>`).join('');
+    el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selected.add(cb.value); else selected.delete(cb.value);
+      });
+    });
+  }
+
+  function openFilterModal() {
+    _tempClientIds  = new Set(_filteredClientIds);
+    _tempCompanyIds = new Set(_filteredCompanyIds);
+    _filterTab = 'client';
+    document.getElementById('filterTabClientsBtn').classList.add('active');
+    document.getElementById('filterTabCompaniesBtn').classList.remove('active');
+    document.getElementById('clientSearchInput').value = '';
+    renderFilterList();
+    document.getElementById('clientSearchModal').classList.add('open');
+    document.getElementById('clientSearchInput').focus();
+  }
+
+  document.getElementById('filterTabClientsBtn').addEventListener('click', () => {
+    _filterTab = 'client';
+    document.getElementById('filterTabClientsBtn').classList.add('active');
+    document.getElementById('filterTabCompaniesBtn').classList.remove('active');
+    document.getElementById('clientSearchInput').value = '';
+    renderFilterList();
+  });
+  document.getElementById('filterTabCompaniesBtn').addEventListener('click', () => {
+    _filterTab = 'company';
+    document.getElementById('filterTabCompaniesBtn').classList.add('active');
+    document.getElementById('filterTabClientsBtn').classList.remove('active');
+    document.getElementById('clientSearchInput').value = '';
+    renderFilterList();
   });
 
-  // ── Sélecteur client(s) / société(s) (vue annuelle + export PDF) ──
+  document.getElementById('filterSelectAll').addEventListener('click', e => {
+    e.preventDefault();
+    const selected = _filterTab === 'client' ? _tempClientIds : _tempCompanyIds;
+    (_filterTab === 'client' ? _clients : _companies).forEach(x => selected.add(x.id));
+    renderFilterList();
+  });
+  document.getElementById('filterSelectNone').addEventListener('click', e => {
+    e.preventDefault();
+    if (_filterTab === 'client') _tempClientIds.clear(); else _tempCompanyIds.clear();
+    renderFilterList();
+  });
+
+  document.getElementById('clientFilterSearchBtn').addEventListener('click', openFilterModal);
+
+  document.getElementById('clientSearchInput').addEventListener('input', renderFilterList);
+
+  document.getElementById('filterApply').addEventListener('click', () => {
+    _filteredClientIds  = new Set(_tempClientIds);
+    _filteredCompanyIds = new Set(_tempCompanyIds);
+    updateFilterBadge();
+    renderCurrentBody();
+    document.getElementById('clientSearchModal').classList.remove('open');
+  });
+
+  document.getElementById('filterClearAll').addEventListener('click', () => {
+    _filteredClientIds.clear();
+    _filteredCompanyIds.clear();
+    _tempClientIds.clear();
+    _tempCompanyIds.clear();
+    updateFilterBadge();
+    renderCurrentBody();
+    document.getElementById('clientSearchModal').classList.remove('open');
+  });
+
+  document.getElementById('clientSearchClose').addEventListener('click', () =>
+    document.getElementById('clientSearchModal').classList.remove('open'));
+  document.getElementById('clientSearchModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+
+  // ── Sélecteur client(s) / société(s) (vue annuelle) ──────────────
 
   function isArtisanUser() {
     return window._userRole === 'artisan' && window._artisanCompanyId;
@@ -924,11 +1132,9 @@
       : `<p style="color:var(--muted);font-size:.85rem;margin:0">Aucun élément disponible.</p>`;
   }
 
-  function openGanttSelector(purpose) {
-    _ganttModalPurpose = purpose;
-    document.getElementById('ganttSelectorTitle').textContent =
-      purpose === 'pdf' ? 'Export PDF — sélectionner' : 'Vue par année — sélectionner';
-    document.getElementById('ganttSelectorConfirm').textContent = purpose === 'pdf' ? 'Exporter' : 'Afficher';
+  function openGanttSelector() {
+    document.getElementById('ganttSelectorTitle').textContent = 'Vue par année — sélectionner';
+    document.getElementById('ganttSelectorConfirm').textContent = 'Afficher';
     if (isArtisanUser()) {
       document.getElementById('ganttTypeCompanyBtn').style.display = 'none';
       _ganttType = 'client';
@@ -972,22 +1178,10 @@
     if (!ids.length) { alert('Sélectionnez au moins un élément.'); return; }
     _ganttIds = ids;
     document.getElementById('ganttSelectorModal').classList.remove('open');
-
-    if (_ganttModalPurpose === 'pdf') {
-      const params = new URLSearchParams({
-        mode: _yearView ? 'year' : 'month',
-        year: currentYear,
-        month: currentMonth + 1,
-        entityType: _ganttType,
-        entityIds: _ganttIds.join(','),
-      });
-      window.open('/api/planning/export-pdf?' + params.toString(), '_blank');
-    } else {
-      _yearView = true;
-      document.getElementById('toggleYearBtn').textContent = 'Vue par mois';
-      document.getElementById('editGanttSelectionBtn').style.display = '';
-      await render();
-    }
+    _yearView = true;
+    document.getElementById('toggleYearBtn').textContent = 'Vue par mois';
+    document.getElementById('editGanttSelectionBtn').style.display = '';
+    await render();
   });
 
   // ── Extension modal ───────────────────────────────────────────────
@@ -1070,8 +1264,22 @@
   }, 150);
 
   render().then(function() {
-    var openId = new URLSearchParams(location.search).get('open');
+    const params = new URLSearchParams(location.search);
+    const openId = params.get('open');
     if (openId) openDetail(openId);
+
+    const urlClientId = params.get('filteredClientId');
+    if (urlClientId && _clients.find(x => x.id === urlClientId)) {
+      _filteredClientIds  = new Set([urlClientId]);
+      _filteredCompanyIds = new Set();
+      updateFilterBadge();
+      if (!_viewByClient) {
+        _viewByClient = true;
+        document.getElementById('toggleViewBtn').textContent = 'Vue par société';
+        renderCurrentHeader();
+      }
+      renderCurrentBody();
+    }
   });
 </script>
 </body>

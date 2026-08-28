@@ -89,6 +89,7 @@
     <h3 id="ficheTitle">Fiche client</h3>
     <div id="ficheBody"></div>
     <div class="modal-actions">
+      <button class="btn btn-primary btn-sm" id="ficheToPlanning" style="margin-right:auto">Voir dans le planning</button>
       <button class="btn btn-ghost btn-sm" id="ficheClose">Fermer</button>
     </div>
   </div>
@@ -98,6 +99,7 @@
 <script src="auth.js"></script>
 <script>
   let _clients = [], _items = [];
+  let _currentFicheClientId = null;
 
   const STATUS_LABELS = { devis_signe: 'Devis signé', chantier_en_cours: 'En cours', chantier_termine: 'Terminé' };
   const STATUS_COLORS = { devis_signe: '#27ae60', chantier_en_cours: '#3498db', chantier_termine: '#e74c3c' };
@@ -175,6 +177,7 @@
   }
 
   async function openFiche(id) {
+    _currentFicheClientId = id;
     const cl = _clients.find(x => x.id === id);
     if (!cl) return;
     const missions = _items.filter(i => i.clientId === id);
@@ -342,6 +345,9 @@
     document.getElementById('ficheModal').classList.remove('open');
   document.getElementById('ficheModal').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('ficheToPlanning').addEventListener('click', () => {
+    if (_currentFicheClientId) window.location.href = `/?filteredClientId=${_currentFicheClientId}`;
   });
 
   window.addHistEntry = async function(clientId) {
