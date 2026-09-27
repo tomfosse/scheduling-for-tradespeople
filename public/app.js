@@ -78,7 +78,7 @@ function buildPhonesField(containerId) {
     const nameInp = document.createElement('input');
     nameInp.type = 'text';
     nameInp.value = lbl;
-    nameInp.placeholder = 'Prénom Nom';
+    nameInp.placeholder = 'Nom Prénom';
     nameInp.style.cssText = 'width:140px;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;font-size:.88rem';
 
     const telInp = document.createElement('input');

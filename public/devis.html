@@ -105,6 +105,7 @@
   </div>
 
   <div class="alert" id="devisAlert" style="margin-bottom:16px"></div>
+  <div class="alert alert-error" id="devisMailIssues" style="margin-bottom:16px"></div>
   <div id="devisList">Chargement…</div>
 </main>
 
@@ -227,6 +228,36 @@
     const el = document.getElementById('devisAlert');
     el.textContent = msg; el.className = 'alert alert-' + type + ' show';
     setTimeout(function() { el.classList.remove('show'); }, 4000);
+  }
+
+  // ── Mails de devis : adresse manquante / non délivré ──────────────
+  function clientEmailList(clientId) {
+    const c = _clients.find(function(x) { return x.id === clientId; });
+    return c && Array.isArray(c.emails) ? c.emails.map(function(e) { return typeof e === 'object' ? e.value : e; }).filter(Boolean) : [];
+  }
+  function confirmClientHasEmail(clientId) {
+    if (clientEmailList(clientId).length) return true;
+    const c = _clients.find(function(x) { return x.id === clientId; });
+    return confirm('⚠️ Aucune adresse mail n\'est référencée dans la fiche client' + (c ? ' « ' + c.name + ' »' : '') + '.\n\nLe devis sera ajouté à son porte-document mais le client NE RECEVRA PAS de mail.\nPensez à compléter la fiche client puis à renvoyer le mail.\n\nContinuer quand même ?');
+  }
+  const MAIL_ISSUE_LABEL = { failed: 'Mail non délivré', bounced: 'Mail non délivré (adresse injoignable)', no_email: 'Mail non envoyé — aucune adresse dans la fiche client' };
+  function hasMailIssue(q) { return !q.on_hold && !q.is_temporary && !!MAIL_ISSUE_LABEL[q.email_status]; }
+  function emailResultMessage(res) {
+    const r = res && res.email_result;
+    if (!r) return null;
+    if (r.status === 'no_email') return { type: 'warning', msg: 'Devis enregistré, mais aucun mail n\'a été envoyé : la fiche client ne contient pas d\'adresse mail.' };
+    if (r.status === 'failed') return { type: 'error', msg: 'Devis enregistré, mais le mail n\'a pas pu être envoyé : ' + (r.error || 'erreur inconnue') + '. Vérifiez l\'adresse du client.' };
+    return null;
+  }
+  async function resendDevisMail(id) {
+    const q = _quotes.find(function(x) { return x.id === id; });
+    if (q && !confirmClientHasEmail(q.client_id)) return;
+    const r = await fetch('/api/quotes/' + id + '/resend', { method: 'POST' });
+    const d = await r.json().catch(function() { return {}; });
+    if (!r.ok) return showAlert(d.error || 'Erreur.', 'error');
+    const w = emailResultMessage(d);
+    showAlert(w ? w.msg : 'Mail du devis renvoyé au client.', w ? w.type : 'success');
+    await loadQuotes();
   }
   function showModalAlert(msg, type) {
     type = type || 'error';
@@ -441,6 +472,14 @@
   function renderQuotes() {
     const filter = document.getElementById('devisFilterStatus').value;
     let list = _quotes;
+    const issues = _quotes.filter(hasMailIssue);
+    const issuesEl = document.getElementById('devisMailIssues');
+    if (issues.length) {
+      issuesEl.innerHTML = '<strong>⚠️ ' + issues.length + ' devis dont le mail n\'est pas arrivé chez le client :</strong> '
+        + issues.map(function(q) { return esc(q.client_name || '') + ' — « ' + esc(q.title) + ' »'; }).join(' · ')
+        + '<br><span style="font-size:.82rem">Corrigez l\'adresse dans la fiche client puis cliquez sur « Renvoyer le mail ».</span>';
+      issuesEl.classList.add('show');
+    } else issuesEl.classList.remove('show');
     if (filter === 'standby') list = _quotes.filter(function(q) { return q.on_hold; });
     else if (filter) list = _quotes.filter(function(q) { return q.status === filter && !q.on_hold; });
     const el = document.getElementById('devisList');
@@ -527,6 +566,7 @@
         if (q.sent_at) meta += '<span>' + (q.is_temporary ? 'Créé le ' : 'Envoyé le ') + esc(q.sent_at) + '</span>';
         if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(q.signed_at) + '</span>';
         if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + esc(q.refused_at) + '</span>';
+        if (hasMailIssue(q)) meta += '<span style="color:#c0392b;font-weight:600" title="' + esc(q.email_error || '') + '">⚠️ ' + MAIL_ISSUE_LABEL[q.email_status] + (q.email_error && q.email_status !== 'no_email' ? ' — ' + esc(q.email_error.slice(0, 140)) : '') + '</span>';
         if (meta) html += '<div class="quote-meta">' + meta + '</div>';
         html += dotsHtml;
         html += filesHtml;
@@ -543,6 +583,7 @@
           } else if (!isSigned) {
             html += '<button class="btn btn-danger btn-sm" onclick="refuseQuote(\'' + q.id + '\')">Refusé</button>';
           }
+          if (hasMailIssue(q)) html += '<button class="btn btn-primary btn-sm" onclick="resendDevisMail(\'' + q.id + '\')" title="Après correction de l\'adresse dans la fiche client">Renvoyer le mail</button>';
           if (q.is_temporary) html += '<button class="btn btn-ghost btn-sm" onclick="openTempModal(\'' + q.id + '\')">Modifier</button>';
           else html += '<button class="btn btn-ghost btn-sm" onclick="editDevis(\'' + q.id + '\')">Modifier</button>';
           html += '<button class="btn btn-danger btn-sm" onclick="deleteDevis(\'' + q.id + '\')" title="Supprimer">×</button>';
@@ -619,12 +660,16 @@
       on_hold: standby,
     };
     if (!payload.client_id || !payload.title || !payload.company_name) return showModalAlert('Client, entreprise et titre requis.');
+    if (!id && !standby && !confirmClientHasEmail(clientId)) return;
     const url = id ? '/api/quotes/' + id : '/api/quotes';
     const method = id ? 'PUT' : 'POST';
     const r = await fetch(url, { method: method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     if (!r.ok) { const d = await r.json(); return showModalAlert(d.error || 'Erreur'); }
+    const saved = await r.json().catch(function() { return {}; });
     closeDevisModal();
-    showAlert(id ? 'Devis mis à jour.' : (standby ? 'Devis enregistré en stand-by. Il n\'a pas été envoyé au client.' : 'Devis créé et envoyé au client.'));
+    const warn = emailResultMessage(saved);
+    if (warn) showAlert(warn.msg, warn.type);
+    else showAlert(id ? 'Devis mis à jour.' : (standby ? 'Devis enregistré en stand-by. Il n\'a pas été envoyé au client.' : 'Devis créé et envoyé au client.'));
     await loadQuotes();
   });
 
@@ -668,10 +713,14 @@
   }
 
   async function sendDevis(id) {
-    if (!confirm('Envoyer ce devis au client maintenant ? Il sera ajouté à son porte-document et les relances automatiques démarreront.')) return;
+    const q = _quotes.find(function(x) { return x.id === id; });
+    if (q && !clientEmailList(q.client_id).length) { if (!confirmClientHasEmail(q.client_id)) return; }
+    else if (!confirm('Envoyer ce devis au client maintenant ? Il sera ajouté à son porte-document et les relances automatiques démarreront.')) return;
     const r = await fetch('/api/quotes/' + id + '/send', { method:'POST' });
     if (!r.ok) { const d = await r.json(); return showAlert(d.error || 'Erreur.', 'error'); }
-    showAlert('Devis envoyé au client.');
+    const sent = await r.json().catch(function() { return {}; });
+    const warn = emailResultMessage(sent);
+    showAlert(warn ? warn.msg : 'Devis envoyé au client.', warn ? warn.type : 'success');
     await loadQuotes();
   }
 

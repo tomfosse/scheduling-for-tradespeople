@@ -149,6 +149,8 @@ try { db.prepare("ALTER TABLE appointments ADD COLUMN title TEXT NOT NULL DEFAUL
 // ── Migrations clients ─────────────────────────────────────────────
 try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 'M.'").run(); } catch {}
 try { db.prepare("ALTER TABLE clients ADD COLUMN siret TEXT NOT NULL DEFAULT ''").run(); } catch {}
+// Civilité du contact référent quand le client est une entreprise (M. / Mme / M. et Mme)
+try { db.prepare("ALTER TABLE clients ADD COLUMN contact_civility TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (
@@ -239,6 +241,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS quotes (
   reference TEXT NOT NULL DEFAULT '',
   temp_data TEXT NOT NULL DEFAULT ''
 )`);
+
+// ── Suivi de délivrabilité des mails de devis ─────────────────────
+try { db.prepare("ALTER TABLE quotes ADD COLUMN email_status TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN email_error TEXT NOT NULL DEFAULT ''").run(); } catch {}
+try { db.prepare("ALTER TABLE quotes ADD COLUMN email_failed_at TEXT NOT NULL DEFAULT ''").run(); } catch {}
 
 // ── Seed default admin ────────────────────────────────────────────
 const userCount = db.prepare('SELECT COUNT(*) as n FROM users').get().n;

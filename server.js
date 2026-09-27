@@ -8,6 +8,7 @@ const crypto     = require('crypto');
 const fs         = require('fs');
 const cron       = require('node-cron');
 const nodemailer = require('nodemailer');
+const { createInboxWatcher } = require('./mail-inbox');
 const PDFDocument = require('pdfkit');
 let PdfLib, rgb, StandardFonts;
 try { ({ PDFDocument: PdfLib, rgb, StandardFonts } = require('pdf-lib')); } catch { console.warn('pdf-lib non disponible — tampon PDF désactivé'); }
@@ -85,6 +86,13 @@ function serializeCompany(row) {
     phones: parseArr(row.phones),
     emails: parseArr(row.emails),
   };
+}
+
+// Civilité du contact référent : uniquement pour les entreprises (civilité libre)
+const PERSON_CIVILITIES = ['M.', 'Mme', 'M. et Mme'];
+function normalizeContactCivility(civility, contactCivility) {
+  if (PERSON_CIVILITIES.includes(civility || 'M.')) return '';
+  return PERSON_CIVILITIES.includes(contactCivility) ? contactCivility : '';
 }
 
 function serializeClient(row) {
@@ -479,21 +487,21 @@ app.get('/api/clients', (req, res) => {
 });
 
 app.post('/api/clients', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '' } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '', contact_civility = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
   const id = uid();
-  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility, siret) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim());
+  db.prepare('INSERT INTO clients (id, name, color, address, notes, revenue, phones, emails, civility, siret, contact_civility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, name.trim(), randomColor(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim(), normalizeContactCivility(civility, contact_civility));
   writeLog('CLIENT', `Créé : "${name.trim()}"`, req.session.username);
   setImmediate(() => createClientNasFolder(name.trim()));
   res.status(201).json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
 });
 
 app.put('/api/clients/:id', requireModifier, (req, res) => {
-  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '' } = req.body;
+  const { name, address = '', notes = '', revenue = 0, phones = [], emails = [], civility = 'M.', siret = '', contact_civility = '' } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Le nom est requis.' });
-  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=?, civility=?, siret=? WHERE id=?')
-    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim(), req.params.id);
+  const info = db.prepare('UPDATE clients SET name=?, address=?, notes=?, revenue=?, phones=?, emails=?, civility=?, siret=?, contact_civility=? WHERE id=?')
+    .run(name.trim(), address.trim(), notes.trim(), parseFloat(revenue) || 0, JSON.stringify(parseArr(phones)), JSON.stringify(parseArr(emails)), civility || 'M.', (siret || '').trim(), normalizeContactCivility(civility, contact_civility), req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Client introuvable.' });
   writeLog('CLIENT', `Modifié : "${name.trim()}"`, req.session.username);
   res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
@@ -2937,19 +2945,27 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
   return { html, attachments };
 }
 
-function civToTitle(civility) {
-  const c = civility || 'M.';
+// Formule d'appel. Accepte un client ({ civility, contact_civility, name }) ou une civilité seule.
+// Particulier : "Monsieur" / "Madame" / "Monsieur, Madame".
+// Entreprise (civilité libre = nom de la société) : on s'adresse au contact référent,
+// "Monsieur Nom Prénom" / "Madame Nom Prénom", selon sa civilité renseignée dans la fiche.
+function civToTitle(clientOrCivility) {
+  const cl = clientOrCivility && typeof clientOrCivility === 'object' ? clientOrCivility : { civility: clientOrCivility };
+  const c = cl.civility || 'M.';
   if (c === 'Mme') return 'Madame';
   if (c === 'M. et Mme') return 'Monsieur, Madame';
   if (c === 'M.') return 'Monsieur';
-  return `Chère ${c}`; // civilité libre (agence, entreprise, société…)
+  const name = (cl.name || '').trim();
+  if (cl.contact_civility === 'Mme') return `Madame ${name}`.trim();
+  if (cl.contact_civility === 'M. et Mme') return `Monsieur et Madame ${name}`.trim();
+  if (cl.contact_civility === 'M.') return `Monsieur ${name}`.trim();
+  return name ? `Bonjour ${name}` : 'Bonjour';
 }
 
-// Variante avec "Bonjour" devant, pour les templates qui préfixent la civilité —
-// évite un "Bonjour Chère X" redondant pour les civilités libres (agences).
-function bonjourGreeting(civility) {
-  const title = civToTitle(civility);
-  return title.startsWith('Chère ') ? title : `Bonjour ${title}`;
+// Variante avec "Bonjour" devant, pour les templates qui préfixent la civilité.
+function bonjourGreeting(clientOrCivility) {
+  const title = civToTitle(clientOrCivility);
+  return title.startsWith('Bonjour') ? title : `Bonjour ${title}`;
 }
 
 function formatDateTimeFR(date, time) {
@@ -2958,7 +2974,7 @@ function formatDateTimeFR(date, time) {
 }
 
 function buildRdvReminderBody(appt, client, appUrl) {
-  const firstName = bonjourGreeting(client.civility);
+  const firstName = bonjourGreeting(client);
   const dateFR    = formatDateTimeFR(appt.date, appt.time);
   const icsUrl    = `${(appUrl||'').replace(/\/$/,'')}/rdv-ics/${appt.id}.ics`;
   const gcalUrl   = buildGoogleCalendarLink(appt);
@@ -3029,7 +3045,7 @@ async function sendAppointmentConfirmation(appt, client) {
   if (!emails.length) { writeLog('EMAIL', `RDV confirmation ignorée — client ${client.name} sans email`); return; }
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const firstName = civToTitle(client.civility);
+  const firstName = civToTitle(client);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
@@ -3222,7 +3238,7 @@ async function sendAppointmentModificationConfirmation(appt, client, oldDate, ol
 
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const oldDateFR = formatDateTimeFR(oldDate, oldTime);
-  const firstName = civToTitle(client.civility);
+  const firstName = civToTitle(client);
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const icsUrl = `${appUrl}/rdv-ics/${appt.id}.ics`;
   const gcalUrl = buildGoogleCalendarLink(appt);
@@ -3516,13 +3532,13 @@ async function processAppointmentEmails() {
 
   // Reminders 24h before
   const toRemind = db.prepare(`
-    SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
+    SELECT a.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility, c.contact_civility AS client_contact_civility
     FROM appointments a
     LEFT JOIN clients c ON c.id = a.client_id
     WHERE a.date = ? AND a.status = 'scheduled' AND a.reminder_24h_sent = 0
   `).all(tomorrowStr);
   for (const appt of toRemind) {
-    const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility };
+    const client = { name: appt.client_name, emails: appt.client_emails, civility: appt.client_civility, contact_civility: appt.client_contact_civility };
     await sendAppointmentReminder24h(appt, client);
     await sendRdvReminder24hInternal(appt);
   }
@@ -3634,11 +3650,7 @@ async function deleteCalendarEvent(eventId) {
 
 function buildVisioEmailBody(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
-  const knownCivilities = ['M.', 'Mme', 'M. et Mme'];
-  const isCustomCivility = client.civility && !knownCivilities.includes(client.civility);
-  const greeting = isCustomCivility
-    ? `Chère ${esc(client.civility)}`
-    : `Bonjour ${(client.civility || 'M.')} ${esc(client.name || '')}`;
+  const greeting = esc(bonjourGreeting(client));
   const visioUrl = appt.visio_link && !/^https?:\/\//i.test(appt.visio_link) ? 'https://' + appt.visio_link : appt.visio_link;
   return `
 <p style="margin:0 0 16px;font-size:1rem;color:#2c3e50">${greeting},</p>
@@ -3856,7 +3868,7 @@ app.post('/api/appointments/:id/send-visio', requireAuth, requirePlannerOrAbove,
 // ── Email de remerciement manuel ──────────────────────────────────
 
 function buildFollowupEmailBody(appt, client, coordinatorName) {
-  const civTitle = civToTitle(client.civility);
+  const civTitle = civToTitle(client);
   
   const coord = coordinatorName || 'notre équipe';
 
@@ -3878,12 +3890,12 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
 }
 
 app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, async (req, res) => {
-  const appt = db.prepare('SELECT a.*, c.name as client_name, c.emails as client_emails, c.civility as client_civility FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE a.id=?').get(req.params.id);
+  const appt = db.prepare('SELECT a.*, c.name as client_name, c.emails as client_emails, c.civility as client_civility, c.contact_civility as client_contact_civility FROM appointments a LEFT JOIN clients c ON c.id = a.client_id WHERE a.id=?').get(req.params.id);
   if (!appt) return res.status(404).json({ error: 'RDV introuvable.' });
   if (appt.followup_72h_sent) return res.status(409).json({ error: 'Remerciement déjà envoyé.' });
   const emails = parseEmails(appt.client_emails);
   if (!emails.length) return res.status(400).json({ error: 'Aucun email pour ce client.' });
-  const client = { name: appt.client_name, civility: appt.client_civility };
+  const client = { name: appt.client_name, civility: appt.client_civility, contact_civility: appt.client_contact_civility };
   const userIds = parseArr(appt.user_ids);
   let coordinatorName = '';
   if (userIds.length) {
@@ -3989,7 +4001,7 @@ app.get('/api/users/staff', requireAuth, (req, res) => {
 // ── Emails Devis ──────────────────────────────────────────────────
 
 function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, dossierUrl = '' } = {}) {
-  const civTitle = civToTitle(client.civility);
+  const civTitle = civToTitle(client);
 
   const ctaBtn = dossierUrl ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="margin:32px 0">
@@ -4062,14 +4074,67 @@ async function sendQuoteNotification(quote, client) {
   });
   const subject = `📄 Votre devis — ${quote.title}`;
 
-  try {
-    if (clientEmails.length) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
-    } else if (DEVIS_EMAIL) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
+  if (!clientEmails.length) {
+    setQuoteEmailStatus(quote.id, 'no_email', 'Aucune adresse mail dans la fiche client');
+    if (DEVIS_EMAIL) {
+      try { await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments }); } catch {}
     }
+    writeLog('EMAIL-ERREUR', `Devis "${quote.title}" non envoyé — client ${client.name} sans adresse mail`);
+    return { status: 'no_email', error: 'Aucune adresse mail dans la fiche client.' };
+  }
+
+  try {
+    const info = await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+    const rejected = rejectedClientEmails(info, clientEmails);
+    if (rejected.length) {
+      const error = `Adresse(s) refusée(s) par le serveur : ${rejected.join(', ')}`;
+      setQuoteEmailStatus(quote.id, 'failed', error);
+      await sendQuoteFailureAlert(quote, client, error);
+      writeLog('EMAIL-ERREUR', `Devis "${quote.title}" — ${client.name} : ${error}`);
+      return { status: 'failed', error };
+    }
+    setQuoteEmailStatus(quote.id, 'sent', '');
     writeLog('EMAIL', `Devis envoyé à ${client.name} (${clientEmails.join(', ')})`);
-  } catch(e) { writeLog('EMAIL-ERREUR', `Devis envoi échoué : ${e.message}`); }
+    return { status: 'sent', to: clientEmails };
+  } catch(e) {
+    setQuoteEmailStatus(quote.id, 'failed', e.message);
+    await sendQuoteFailureAlert(quote, client, e.message);
+    writeLog('EMAIL-ERREUR', `Devis envoi échoué : ${e.message}`);
+    return { status: 'failed', error: e.message };
+  }
+}
+
+// ── Suivi de délivrabilité des mails de devis ─────────────────────
+// email_status : '' (inconnu) | sent | no_email | failed (refus immédiat du serveur) | bounced (retour d'erreur reçu)
+function setQuoteEmailStatus(quoteId, status, error) {
+  const failed = status === 'failed' || status === 'bounced' || status === 'no_email';
+  db.prepare('UPDATE quotes SET email_status=?, email_error=?, email_failed_at=? WHERE id=?')
+    .run(status, error || '', failed ? new Date().toISOString() : '', quoteId);
+}
+
+function rejectedClientEmails(info, clientEmails) {
+  const rejected = (info && info.rejected ? info.rejected : []).map(a => String(a.address || a).toLowerCase());
+  return clientEmails.filter(e => rejected.includes(e.toLowerCase()));
+}
+
+async function sendQuoteFailureAlert(quote, client, error) {
+  const transport = getMailTransport();
+  const to = process.env.MAIL_ALERT_TO || process.env.RECAP_EMAIL || 'devis@assist-renov.com';
+  if (!transport || !IS_PROD) return;
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  try {
+    await transport.sendMail({
+      from: `"Planning Assist Renov" <${getMailFrom()}>`,
+      to,
+      subject: `⚠️ Mail de devis non délivré — ${client.name}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.5">
+        <p style="font-size:16px;color:#c0392b"><strong>⚠️ Le mail du devis « ${esc(quote.title)} » n'a pas pu être envoyé à ${esc(client.name)}.</strong></p>
+        <p><strong>Adresse(s) :</strong> ${esc(parseEmails(client.emails).join(', ') || 'aucune')}</p>
+        <p><strong>Motif :</strong> ${esc(error)}</p>
+        <p>Vérifiez l'adresse mail dans la fiche client puis renvoyez le devis.${appUrl ? ` <a href="${appUrl}/devis.html">Ouvrir les devis</a>` : ''}</p>
+      </div>`,
+    });
+  } catch (e) { writeLog('EMAIL-ERREUR', `Alerte de non-délivrance non envoyée : ${e.message}`); }
 }
 
 async function sendQuoteReminder(quote, client, weekNum) {
@@ -4098,7 +4163,13 @@ async function sendQuoteReminder(quote, client, weekNum) {
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
     writeLog('EMAIL', `Devis relance S${weekNum} envoyée — ${client.name} "${quote.title}"`);
-  } catch(e) { writeLog('EMAIL-ERREUR', `Devis relance S${weekNum} échouée : ${e.message}`); }
+  } catch(e) {
+    writeLog('EMAIL-ERREUR', `Devis relance S${weekNum} échouée : ${e.message}`);
+    if (clientEmails.length) {
+      setQuoteEmailStatus(quote.id, 'failed', `Relance S${weekNum} : ${e.message}`);
+      await sendQuoteFailureAlert(quote, client, `Relance S${weekNum} : ${e.message}`);
+    }
+  }
 }
 
 async function processQuoteReminders() {
@@ -4107,7 +4178,7 @@ async function processQuoteReminders() {
   const todayMs = new Date(y, m - 1, d).getTime();
 
   const quotes = db.prepare(`
-    SELECT q.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility
+    SELECT q.*, c.name AS client_name, c.emails AS client_emails, c.civility AS client_civility, c.contact_civility AS client_contact_civility
     FROM quotes q LEFT JOIN clients c ON c.id = q.client_id
     WHERE q.status = 'devis_envoye' AND q.sent_at != '' AND q.is_temporary = 0
   `).all();
@@ -4115,7 +4186,7 @@ async function processQuoteReminders() {
   for (const quote of quotes) {
     const sentMs = new Date(quote.sent_at).getTime();
     const daysDiff = Math.floor((todayMs - sentMs) / 86400000);
-    const client = { id: quote.client_id, name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility };
+    const client = { id: quote.client_id, name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility, contact_civility: quote.client_contact_civility };
 
     if (daysDiff >= 7  && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
     if (daysDiff >= 14 && !quote.reminder_w2_sent) await sendQuoteReminder(quote, client, 2);
@@ -4759,7 +4830,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
   syncClientRevenue(client_id);
   writeLog('DEVIS', `Devis "${title}" créé pour ${client.name}${standby ? ' (stand-by)' : ''}`, req.session.username);
 
-  if (!standby) await sendQuoteNotification(quote, client);
+  const emailResult = standby ? null : await sendQuoteNotification(quote, client);
 
   // Créer le dossier DOSSIERS CLIENTS/{Client}/{Entreprise} sur le NAS et y copier les PDFs (async, y compris en stand-by)
   setImmediate(() => {
@@ -4767,7 +4838,7 @@ app.post('/api/quotes', requireAuth, requireModifier, async (req, res) => {
     syncQuoteFilesToNas(client.name, company_name, allFiles, file_url);
   });
 
-  res.json(quote);
+  res.json({ ...db.prepare('SELECT * FROM quotes WHERE id=?').get(id), email_result: emailResult });
 });
 
 app.put('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
@@ -4846,9 +4917,23 @@ app.post('/api/quotes/:id/send', requireAuth, requireModifier, async (req, res) 
     syncQuoteFilesToNas(client.name, updated.company_name, files, updated.file_url);
   });
 
-  await sendQuoteNotification(updated, client);
+  const emailResult = await sendQuoteNotification(updated, client);
+  const final = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
 
-  res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })() });
+  res.json({ ...final, files: (() => { try { return JSON.parse(final.files || '[]'); } catch { return []; } })(), email_result: emailResult });
+});
+
+app.post('/api/quotes/:id/resend', requireAuth, requireModifier, async (req, res) => {
+  const quote = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
+  if (quote.on_hold || quote.is_temporary) return res.status(400).json({ error: "Ce devis n'est pas envoyé au client." });
+  const client = db.prepare('SELECT * FROM clients WHERE id=?').get(quote.client_id);
+  if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+  if (!parseEmails(client.emails).length) return res.status(400).json({ error: "Aucune adresse mail dans la fiche client. Ajoutez-en une avant de renvoyer le devis." });
+  const emailResult = await sendQuoteNotification(quote, client);
+  writeLog('DEVIS', `Mail du devis "${quote.title}" renvoyé à ${client.name}`, req.session.username);
+  const updated = db.prepare('SELECT * FROM quotes WHERE id=?').get(req.params.id);
+  res.json({ ...updated, files: (() => { try { return JSON.parse(updated.files || '[]'); } catch { return []; } })(), email_result: emailResult });
 });
 
 app.delete('/api/quotes/:id', requireAuth, requireModifier, (req, res) => {
@@ -4899,7 +4984,7 @@ app.get('/devis-pdf/:filename', (req, res) => {
 // Page admin : liste des devis pour envoi de demande de signature
 app.get('/signature', requireAuth, requireAdmin, (req, res) => {
   const quotes = db.prepare(`
-    SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility
+    SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility, c.contact_civility
     FROM quotes q
     JOIN clients c ON c.id = q.client_id
     WHERE q.is_temporary = 0
@@ -5135,7 +5220,7 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
 
 // API : envoyer une demande de signature
 app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, async (req, res) => {
-  const quote = db.prepare('SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.id=?').get(req.params.id);
+  const quote = db.prepare('SELECT q.*, c.name as client_name, c.emails as client_emails, c.civility, c.contact_civility FROM quotes q JOIN clients c ON c.id = q.client_id WHERE q.id=?').get(req.params.id);
   if (!quote) return res.status(404).json({ error: 'Devis introuvable.' });
 
   const emails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
@@ -5162,7 +5247,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
   db.prepare('UPDATE quotes SET signature_token=?, signature_requested_at=?, signature_audit=?, sig_x=?, sig_y=?, sig_file_url=? WHERE id=?')
     .run(token, now, JSON.stringify(audit), sig_x ?? null, sig_y ?? null, sig_file_url || null, quote.id);
 
-  const civility = bonjourGreeting(quote.civility);
+  const civility = bonjourGreeting({ civility: quote.civility, contact_civility: quote.contact_civility, name: quote.client_name });
   const transport = getMailTransport();
   try {
     if (transport) {
@@ -5213,7 +5298,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
 // Page publique de signature (pas d'auth requise)
 app.get('/signer/:token', (req, res) => {
   const quote = db.prepare(`
-    SELECT q.*, c.name as client_name, c.civility, c.emails as client_emails
+    SELECT q.*, c.name as client_name, c.civility, c.contact_civility, c.emails as client_emails
     FROM quotes q JOIN clients c ON c.id = q.client_id
     WHERE q.signature_token = ?
   `).get(req.params.token);
@@ -5228,7 +5313,7 @@ app.get('/signer/:token', (req, res) => {
   const files = (() => { try { return JSON.parse(quote.files || '[]'); } catch { return []; } })();
   const fileList = files.length ? files : (quote.file_url ? [{ url: quote.file_url, label: 'Devis PDF' }] : []);
   const previewPdfUrl = (fileList[0] && fileList[0].url) ? fileList[0].url : '';
-  const civility = civToTitle(quote.civility);
+  const civility = civToTitle({ civility: quote.civility, contact_civility: quote.contact_civility, name: quote.client_name });
   const hasSigPos = quote.sig_x != null && quote.sig_y != null;
 
   res.send(`<!DOCTYPE html>
@@ -5353,7 +5438,7 @@ app.get('/signer/:token', (req, res) => {
 // API : soumettre la signature
 app.post('/api/sign/:token', async (req, res) => {
   const quote = db.prepare(`
-    SELECT q.*, c.name as client_name, c.emails as client_emails, c.phones as client_phones, c.civility
+    SELECT q.*, c.name as client_name, c.emails as client_emails, c.phones as client_phones, c.civility, c.contact_civility
     FROM quotes q JOIN clients c ON c.id = q.client_id
     WHERE q.signature_token = ?
   `).get(req.params.token);
@@ -5498,7 +5583,7 @@ app.post('/api/sign/:token', async (req, res) => {
   // Emails de confirmation
   const clientEmails = (() => { try { return JSON.parse(quote.client_emails || '[]'); } catch { return []; } })();
   const clientEmail = clientEmails[0];
-  const civility = bonjourGreeting(quote.civility);
+  const civility = bonjourGreeting({ civility: quote.civility, contact_civility: quote.contact_civility, name: quote.client_name });
   const transport = getMailTransport();
 
   try {
@@ -5673,7 +5758,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   if (real) {
     const randomClient = db.prepare('SELECT * FROM clients ORDER BY RANDOM() LIMIT 1').get();
     if (randomClient) {
-      fakeClient = { ...fakeClient, id: randomClient.id, name: randomClient.name, civility: randomClient.civility };
+      fakeClient = { ...fakeClient, id: randomClient.id, name: randomClient.name, civility: randomClient.civility, contact_civility: randomClient.contact_civility };
       usedRealClient = { id: randomClient.id, name: randomClient.name };
       const realQuote = db.prepare("SELECT * FROM quotes WHERE client_id=? AND on_hold=0 ORDER BY created_at DESC LIMIT 1").get(randomClient.id);
       if (realQuote) fakeQuote = { ...fakeQuote, id: realQuote.id, title: realQuote.title, amount: realQuote.amount };
@@ -5764,6 +5849,8 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
 });
 
 // ── Start ──────────────────────────────────────────────────────────
+
+createInboxWatcher({ db, getMailTransport, getMailFrom, writeLog, isProd: IS_PROD }).start();
 
 app.listen(PORT, () => {
   console.log(`Assist Renov démarré sur http://localhost:${PORT}`);

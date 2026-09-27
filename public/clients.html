@@ -40,9 +40,19 @@
             </select>
             <input type="text" id="civilityCustom" placeholder="Ex : Agence Dupont, Société XYZ…" style="display:none;margin-top:8px">
           </div>
+          <div class="field" id="contactCivilityField" style="display:none">
+            <label>Civilité du contact dans l'entreprise *</label>
+            <select id="contactCivility">
+              <option value="">— Choisir —</option>
+              <option value="M.">M.</option>
+              <option value="Mme">Mme</option>
+              <option value="M. et Mme">M. et Mme</option>
+            </select>
+            <small style="color:var(--muted)">Utilisée dans les mails : « Madame Nom Prénom », « Monsieur Nom Prénom ».</small>
+          </div>
           <div class="field">
-            <label>Prénom / Nom *</label>
-            <input type="text" id="name" placeholder="Ex : Tanguy, Ben…" required>
+            <label id="nameLabel">Nom / Prénom *</label>
+            <input type="text" id="name" placeholder="Ex : Dupont Marie" required>
           </div>
           <div class="field">
             <label>Numéro de SIRET</label>
@@ -124,7 +134,12 @@
   function applyCivilityToggle() {
     const isCustom = document.getElementById('civility').value === '__autre__';
     document.getElementById('civilityCustom').style.display = isCustom ? '' : 'none';
-    if (!isCustom) document.getElementById('civilityCustom').value = '';
+    document.getElementById('contactCivilityField').style.display = isCustom ? '' : 'none';
+    document.getElementById('nameLabel').textContent = isCustom ? 'Nom / Prénom du contact *' : 'Nom / Prénom *';
+    if (!isCustom) {
+      document.getElementById('civilityCustom').value = '';
+      document.getElementById('contactCivility').value = '';
+    }
   }
   document.getElementById('civility').addEventListener('change', applyCivilityToggle);
   function setCivilityValue(civility) {
@@ -186,7 +201,13 @@
       `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cl.color};margin-right:8px;vertical-align:middle"></span>${esc(cl.name)}`;
 
     let rows = '';
-    if (cl.civility) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Civilité</td><td>${esc(cl.civility)}</td></tr>`;
+    if (cl.civility && !CIVILITY_KNOWN.includes(cl.civility)) {
+      rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Entreprise</td><td>${esc(cl.civility)}</td></tr>`;
+      rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Contact</td><td>${cl.contact_civility ? esc(cl.contact_civility) + ' ' : '<span style="color:#c0392b">civilité à préciser</span> '}${esc(cl.name)}</td></tr>`;
+    } else if (cl.civility) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Civilité</td><td>${esc(cl.civility)}</td></tr>`;
+    if (!cl.emails || !cl.emails.some(e => (typeof e === 'object' ? e.value : e))) {
+      rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">Email</td><td style="color:#c0392b">⚠️ Aucune adresse mail — les devis ne pourront pas être envoyés</td></tr>`;
+    }
     if (cl.siret) rows += `<tr><td style="color:var(--muted);padding-right:20px;padding-bottom:8px">SIRET</td><td>${esc(cl.siret)}</td></tr>`;
     if (cl.phones && cl.phones.length) {
       cl.phones.forEach((p, i) => {
@@ -296,7 +317,8 @@
         const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
         const sc = q.is_temporary ? '#c2661a' : q.on_hold ? '#5b4fc4' : (QCOLOR[q.status]||'#666');
         const bg = q.is_temporary ? '#fef0e6' : q.on_hold ? '#eeecfb' : (QBG[q.status]||'#eee');
-        const sl = q.is_temporary ? 'Devis Temporaire' : q.on_hold ? 'Stand-by' : (QSTATUS[q.status]||q.status);
+        const sl = (q.is_temporary ? 'Devis Temporaire' : q.on_hold ? 'Stand-by' : (QSTATUS[q.status]||q.status))
+          + (!q.is_temporary && !q.on_hold && ['failed','bounced','no_email'].includes(q.email_status) ? ' · ⚠️ mail non délivré' : '');
         const fileList = (q.files && q.files.length) ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const fileLinks = fileList.map((f, i) =>
           `<a href="${esc(f.url)}" target="_blank" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:.8rem;color:#3498db;text-decoration:none;white-space:nowrap">📄${fileList.length > 1 ? ` Doc ${i+1}` : ''}</a>`
@@ -376,6 +398,7 @@
     if (!cl) return;
     document.getElementById('editId').value   = cl.id;
     setCivilityValue(cl.civility);
+    document.getElementById('contactCivility').value = cl.contact_civility || '';
     document.getElementById('name').value     = cl.name;
     document.getElementById('siret').value    = cl.siret || '';
     document.getElementById('address').value  = cl.address || '';
@@ -419,15 +442,22 @@
     if (document.getElementById('civility').value === '__autre__' && !civility) {
       return showAlert('Précisez le nom de l\'agence, de l\'entreprise ou de la société.', 'error');
     }
+    const contactCivility = document.getElementById('contactCivility').value;
+    if (document.getElementById('civility').value === '__autre__' && !contactCivility) {
+      return showAlert('Précisez la civilité du contact lié à l\'entreprise (M., Mme…).', 'error');
+    }
+    const emails = document.getElementById('emailsContainer')._getValues();
+    if (!emails.length && !confirm('Aucune adresse mail n\'est renseignée pour ce client : les devis ne pourront pas lui être envoyés par mail. Enregistrer quand même ?')) return;
     const cl = {
       id:       id || undefined,
       civility: civility,
+      contact_civility: contactCivility,
       name:     document.getElementById('name').value.trim(),
       siret:    document.getElementById('siret').value.trim(),
       address:  document.getElementById('address').value.trim(),
       notes:    document.getElementById('notes').value.trim(),
       phones:   document.getElementById('phonesContainer')._getValues(),
-      emails:   document.getElementById('emailsContainer')._getValues(),
+      emails:   emails,
     };
     try {
       await DB.saveClient(cl);
