@@ -45,6 +45,9 @@
     .quote-main { flex:1; min-width:0; }
     .quote-title { font-weight:700; font-size:.95rem; color:var(--text); }
     .quote-meta { font-size:.78rem; color:var(--muted); margin-top:3px; display:flex; gap:12px; flex-wrap:wrap; }
+    .devis-archive { margin-top:32px; padding-top:16px; border-top:2px dashed #cbd5e1; }
+    .devis-archive > summary { cursor:pointer; font-weight:700; font-size:1rem; color:var(--muted); margin-bottom:12px; }
+    .devis-archive .client-group { opacity:.85; }
     .quote-company { font-size:.8rem; color:var(--muted); margin-top:2px; }
 
     /* Reminder dots */
@@ -489,6 +492,22 @@
       return;
     }
 
+    // Signés et refusés (abandonnés) → section Archives tout en bas
+    const isArchived = function(q) { return !q.on_hold && !q.is_temporary && (q.status === 'devis_signe' || q.status === 'devis_refuse'); };
+    const active = list.filter(function(q) { return !isArchived(q); });
+    const archived = list.filter(isArchived);
+
+    let html = active.length ? renderQuoteGroups(active) : '';
+    if (archived.length) {
+      html += '<details class="devis-archive"' + (active.length ? '' : ' open') + '>'
+        + '<summary>Archives — devis signés et abandonnés (' + archived.length + ')</summary>'
+        + renderQuoteGroups(archived)
+        + '</details>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderQuoteGroups(list) {
     // Group by client
     const byClient = [];
     const seen = {};
@@ -592,7 +611,7 @@
       }
       html += '</div>';
     }
-    el.innerHTML = html;
+    return html;
   }
 
   document.getElementById('devisFilterStatus').addEventListener('change', renderQuotes);
