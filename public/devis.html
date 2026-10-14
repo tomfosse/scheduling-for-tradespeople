@@ -493,7 +493,7 @@
     }
 
     // Signés et refusés (abandonnés) → section Archives tout en bas
-    const isArchived = function(q) { return !q.on_hold && !q.is_temporary && (q.status === 'devis_signe' || q.status === 'devis_refuse'); };
+    const isArchived = function(q) { return q.status === 'devis_signe' || q.status === 'devis_refuse'; };
     const active = list.filter(function(q) { return !isArchived(q); });
     const archived = list.filter(isArchived);
 
