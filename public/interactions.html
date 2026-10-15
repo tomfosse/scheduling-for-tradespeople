@@ -173,7 +173,7 @@
         </form>
         <p style="margin-top:12px;font-size:.82rem;color:var(--muted)" id="devisFormHint">
           Le client recevra le devis par email (copie à devis@assist-renov.com).<br>
-          Des relances seront envoyées chaque semaine pendant 3 semaines si le devis n'est pas signé.
+          Une relance sera envoyée 10 jours après l'envoi si le devis n'est pas signé.
         </p>
       </div>
 
@@ -428,13 +428,11 @@
 
       for (const q of group.quotes) {
         const amount = q.amount ? Number(q.amount).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '—';
-        const w1 = q.reminder_w1_sent, w2 = q.reminder_w2_sent, w3 = q.reminder_w3_sent;
+        const w1 = q.reminder_w1_sent;
         const noRelances = q.status === 'devis_signe' || q.status === 'devis_refuse' || q.on_hold;
         const dots = noRelances ? '' : `
-          <div class="reminder-dots" title="Relances hebdomadaires (S+1 à S+3)">
-            <span class="reminder-dot ${w1?'sent':''}" title="S+1"></span>
-            <span class="reminder-dot ${w2?'sent':''}" title="S+2"></span>
-            <span class="reminder-dot ${w3?'sent':''}" title="S+3"></span>
+          <div class="reminder-dots" title="Relance J+10">
+            <span class="reminder-dot ${w1?'sent':''}" title="J+10"></span>
           </div>`;
         const filesList = Array.isArray(q.files) && q.files.length ? q.files : (q.file_url ? [{ url: q.file_url, name: 'PDF' }] : []);
         const linkBtn = filesList.map((f, i) =>

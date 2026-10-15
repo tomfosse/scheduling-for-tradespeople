@@ -2130,18 +2130,8 @@ ${ADMIN_NAV}
   </a>
   <a class="card" href="/api/email-preview/quote-reminder?week=1" target="_blank">
     <span class="tag orange">Relance</span>
-    <h3>Relance devis N°1 (S+1)</h3>
-    <p>Envoyée 7 jours après l'envoi si le devis n'est pas signé</p>
-  </a>
-  <a class="card" href="/api/email-preview/quote-reminder?week=2" target="_blank">
-    <span class="tag orange">Relance</span>
-    <h3>Relance devis N°2 (S+2)</h3>
-    <p>Envoyée 14 jours après l'envoi si le devis n'est pas signé</p>
-  </a>
-  <a class="card" href="/api/email-preview/quote-reminder?week=3" target="_blank">
-    <span class="tag orange">Relance</span>
-    <h3>Relance devis N°3 (S+3)</h3>
-    <p>Envoyée 21 jours après l'envoi si le devis n'est pas signé</p>
+    <h3>Relance devis (J+10)</h3>
+    <p>Envoyée 10 jours après l'envoi si le devis n'est pas signé</p>
   </a>
   <a class="card" href="/api/email-preview/rdv-reminder" target="_blank">
     <span class="tag orange">RDV</span>
@@ -4162,12 +4152,12 @@ async function sendQuoteReminder(quote, client, weekNum) {
       await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
-    writeLog('EMAIL', `Devis relance S${weekNum} envoyée — ${client.name} "${quote.title}"`);
+    writeLog('EMAIL', `Devis relance J+10 envoyée — ${client.name} "${quote.title}"`);
   } catch(e) {
-    writeLog('EMAIL-ERREUR', `Devis relance S${weekNum} échouée : ${e.message}`);
+    writeLog('EMAIL-ERREUR', `Devis relance J+10 échouée : ${e.message}`);
     if (clientEmails.length) {
-      setQuoteEmailStatus(quote.id, 'failed', `Relance S${weekNum} : ${e.message}`);
-      await sendQuoteFailureAlert(quote, client, `Relance S${weekNum} : ${e.message}`);
+      setQuoteEmailStatus(quote.id, 'failed', `Relance J+10 : ${e.message}`);
+      await sendQuoteFailureAlert(quote, client, `Relance J+10 : ${e.message}`);
     }
   }
 }
@@ -4188,9 +4178,8 @@ async function processQuoteReminders() {
     const daysDiff = Math.floor((todayMs - sentMs) / 86400000);
     const client = { id: quote.client_id, name: quote.client_name, emails: quote.client_emails, civility: quote.client_civility, contact_civility: quote.client_contact_civility };
 
-    if (daysDiff >= 7  && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
-    if (daysDiff >= 14 && !quote.reminder_w2_sent) await sendQuoteReminder(quote, client, 2);
-    if (daysDiff >= 21 && !quote.reminder_w3_sent) await sendQuoteReminder(quote, client, 3);
+    // Une seule relance, 10 jours après le premier envoi
+    if (daysDiff >= 10 && !quote.reminder_w1_sent) await sendQuoteReminder(quote, client, 1);
   }
 }
 
@@ -5776,10 +5765,10 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   // 1. Envoi devis
   { const { html, attachments } = buildPersonalEmail({ title: 'Vos devis sont prêts — Assist Renov', preheader: "Pascal d'Assist Renov vous a préparé vos devis.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: false, dossierUrl }) }); await send('[TEST] Envoi devis', html, attachments); }
 
-  // 2. Relances devis N1, N2, N3
-  for (const w of [1, 2, 3]) {
+  // 2. Relance devis (J+10)
+  for (const w of [1]) {
     const { html, attachments } = buildPersonalEmail({ title: `Un point sur vos devis — Assist Renov`, preheader: "Pascal d'Assist Renov revient vers vous.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: true, weekNum: w, dossierUrl }) });
-    await send(`[TEST] Relance devis N°${w}`, html, attachments);
+    await send(`[TEST] Relance devis J+10`, html, attachments);
   }
 
   // 3. Rappel RDV 24h

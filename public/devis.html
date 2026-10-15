@@ -568,10 +568,8 @@
         // Reminder dots (only if not signed, not refused, not on hold, not internal-only)
         let dotsHtml = '';
         if (!isSigned && q.status !== 'devis_refuse' && !q.on_hold && !q.is_temporary) {
-          dotsHtml = '<div class="reminder-dots" title="Relances S+1 à S+3">'
-            + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="S+1"></span>'
-            + '<span class="reminder-dot ' + (q.reminder_w2_sent ? 'sent' : '') + '" title="S+2"></span>'
-            + '<span class="reminder-dot ' + (q.reminder_w3_sent ? 'sent' : '') + '" title="S+3"></span>'
+          dotsHtml = '<div class="reminder-dots" title="Relance J+10">'
+            + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="J+10"></span>'
             + '</div>';
         }
 
