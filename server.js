@@ -507,6 +507,15 @@ app.put('/api/clients/:id', requireModifier, (req, res) => {
   res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
 });
 
+app.put('/api/clients/:id/archive', requireModifier, (req, res) => {
+  const archived = req.body.archived ? 1 : 0;
+  const cl = db.prepare('SELECT name FROM clients WHERE id=?').get(req.params.id);
+  if (!cl) return res.status(404).json({ error: 'Client introuvable.' });
+  db.prepare('UPDATE clients SET archived=? WHERE id=?').run(archived, req.params.id);
+  writeLog('CLIENT', `${archived ? 'Archivé' : 'Désarchivé'} : "${cl.name}"`, req.session.username);
+  res.json(serializeClient(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
+});
+
 app.delete('/api/clients/:id', requireModifier, (req, res) => {
   const cl = db.prepare('SELECT name FROM clients WHERE id=?').get(req.params.id);
   const info = db.prepare('DELETE FROM clients WHERE id = ?').run(req.params.id);

@@ -151,6 +151,8 @@ try { db.prepare("ALTER TABLE clients ADD COLUMN civility TEXT NOT NULL DEFAULT 
 try { db.prepare("ALTER TABLE clients ADD COLUMN siret TEXT NOT NULL DEFAULT ''").run(); } catch {}
 // Civilité du contact référent quand le client est une entreprise (M. / Mme / M. et Mme)
 try { db.prepare("ALTER TABLE clients ADD COLUMN contact_civility TEXT NOT NULL DEFAULT ''").run(); } catch {}
+// Clients archivés : affichés à part, en bas de la page clients
+try { db.prepare("ALTER TABLE clients ADD COLUMN archived INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
 // ── History table ─────────────────────────────────────────────────
 db.exec(`CREATE TABLE IF NOT EXISTS history (

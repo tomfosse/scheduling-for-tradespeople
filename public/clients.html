@@ -91,6 +91,14 @@
     </div>
 
   </div>
+
+  <!-- Clients archivés -->
+  <div class="card" style="padding:0;margin-top:24px">
+    <div style="padding:20px 20px 0">
+      <h2 id="archiveTitle">Clients archivés</h2>
+    </div>
+    <div class="list-wrap" id="archiveContainer">Chargement…</div>
+  </div>
 </main>
 
 <!-- Fiche client modal -->
@@ -160,15 +168,21 @@
   async function renderList() {
     [_clients, _items] = await Promise.all([DB.getClients(), DB.getItems()]);
 
-    if (!_clients.length) {
-      document.getElementById('listContainer').innerHTML =
-        '<div class="empty"><p>Aucun client enregistré.</p></div>';
-      return;
-    }
+    const active   = _clients.filter(c => !c.archived);
+    const archived = _clients.filter(c => c.archived);
+    document.getElementById('archiveTitle').textContent = `Clients archivés (${archived.length})`;
+    document.getElementById('listContainer').innerHTML = active.length
+      ? renderClientTable(active, false)
+      : '<div class="empty"><p>Aucun client enregistré.</p></div>';
+    document.getElementById('archiveContainer').innerHTML = archived.length
+      ? renderClientTable(archived, true)
+      : '<div class="empty"><p>Aucun client archivé.</p></div>';
+  }
 
+  function renderClientTable(clients, isArchive) {
     const canEdit = !window._userRole || window._userRole !== 'viewer';
     let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
-    for (const cl of _clients) {
+    for (const cl of clients) {
       const count    = _items.filter(i => i.clientId === cl.id).length;
       const firstPhone = cl.phones && cl.phones[0] ? (typeof cl.phones[0] === 'object' ? cl.phones[0].value : cl.phones[0]) : '';
       const firstTel = firstPhone;
@@ -183,12 +197,28 @@
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="openFiche('${cl.id}')">Fiche</button>
           ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
+          <button class="btn btn-ghost btn-sm" onclick="archiveClient('${cl.id}', ${isArchive ? 'false' : 'true'})">${isArchive ? 'Désarchiver' : 'Archiver'}</button>
           <button class="btn btn-danger btn-sm" onclick="deleteClient('${cl.id}')">Supprimer</button>` : ''}
         </td>
       </tr>`;
     }
     html += '</tbody></table>';
-    document.getElementById('listContainer').innerHTML = html;
+    return html;
+  }
+
+  async function archiveClient(id, archived) {
+    const cl = _clients.find(x => x.id === id);
+    if (!cl) return;
+    try {
+      const res = await fetch(`/api/clients/${id}/archive`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Erreur lors de l\'archivage.');
+      showAlert(archived ? `Client « ${cl.name} » archivé.` : `Client « ${cl.name} » désarchivé.`);
+      renderList();
+    } catch(e) { showAlert(e.message, 'error'); }
   }
 
   async function openFiche(id) {
