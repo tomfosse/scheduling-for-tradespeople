@@ -209,7 +209,7 @@ async function sendWelcomeEmail(to, username, tempPassword) {
     ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_welcome' }]
     : [];
   const logoHtml = attachments.length
-    ? `<img src="cid:favicon_welcome" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
+    ? `<img src="cid:favicon_welcome" alt="Tradespeople Manager" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
     : '';
   const siteUrl = 'https://planning.assist-renov.com';
 
@@ -223,16 +223,16 @@ async function sendWelcomeEmail(to, username, tempPassword) {
         <tr><td style="background:#3c6289;padding:20px 28px">
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
             <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
           </tr></table>
         </td></tr>
         <tr><td style="background:#819f34;padding:10px 28px">
-          <span style="color:#fff;font-size:.9rem;font-weight:600">Bienvenue sur le planning Assist Renov !</span>
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Bienvenue sur le Tradespeople Manager !</span>
         </td></tr>
         <tr><td style="padding:28px 28px 8px">
           <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour <strong>${esc(username)}</strong>,</p>
           <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
-            Un compte a été créé pour vous sur le planning Assist Renov.
+            Un compte a été créé pour vous sur le Tradespeople Manager.
             Voici vos identifiants de connexion :
           </p>
           <table width="100%" cellpadding="0" cellspacing="0"
@@ -260,7 +260,7 @@ async function sendWelcomeEmail(to, username, tempPassword) {
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">
             Pour cela, cliquez sur l'icône 🔑 dans le menu en haut de la page.
           </p>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Tradespeople Manager</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
           Ce message est envoyé automatiquement. Ne pas répondre à cet email.
@@ -272,9 +272,9 @@ async function sendWelcomeEmail(to, username, tempPassword) {
 
   try {
     await transport.sendMail({
-      from: `"Assist Renov" <${fromEmail}>`,
+      from: `"Tradespeople Manager" <${fromEmail}>`,
       to,
-      subject: `Votre accès au planning Assist Renov`,
+      subject: `Votre accès au Tradespeople Manager`,
       html, attachments,
     });
     writeLog('EMAIL', `Email de bienvenue envoyé à "${to}" pour l'utilisateur "${username}"`);
@@ -371,7 +371,7 @@ app.get('/login', (req, res) => {
 app.get('/maintenance', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maintenance — Assist Renov</title>
+<title>Maintenance — Tradespeople Manager</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="shortcut icon" href="/favicon.png">
 </head><body style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)">
@@ -562,7 +562,7 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
     const newStart = addDays(newEnd, 1);
     const transport = getMailTransport();
     const fromEmail = process.env.SMTP_USER || '';
-    const from      = `"Assist Renov" <${fromEmail}>`;
+    const from      = `"Tradespeople Manager" <${fromEmail}>`;
     const faviconPath = path.join(__dirname, 'public', 'favicon.png');
 
     for (const ci of conflicting) {
@@ -583,7 +583,7 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
       const toList = COPY_EMAIL2 ? [...emails, COPY_EMAIL2].join(', ') : emails.join(', ');
 
       const logoHtml = fs.existsSync(faviconPath)
-        ? `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
+        ? `<img src="cid:favicon_ext" alt="Tradespeople Manager" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`
         : '';
       const attachments = fs.existsSync(faviconPath)
         ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_ext' }]
@@ -601,7 +601,7 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
             <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
               <tr>
                 <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
               </tr>
             </table>
           </td>
@@ -649,12 +649,12 @@ app.post('/api/items/:id/extend', requirePlannerOrAbove, async (req, res) => {
                 </table>
               </td></tr>
             </table>
-            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
           </td>
         </tr>
         <tr>
           <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+            Ce message est envoyé automatiquement par le Tradespeople Manager. Ne pas répondre à cet email.
           </td>
         </tr>
       </table>
@@ -724,7 +724,7 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
   const attachments = fs.existsSync(faviconPath)
     ? [{ filename: 'favicon.png', path: faviconPath, cid: 'favicon_dep' }] : [];
   const logoHtml = attachments.length
-    ? `<img src="cid:favicon_dep" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">` : '';
+    ? `<img src="cid:favicon_dep" alt="Tradespeople Manager" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">` : '';
 
   const html = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"></head>
@@ -735,7 +735,7 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
         <tr><td style="background:#2c3e50;padding:20px 28px">
           <table cellpadding="0" cellspacing="0"><tr>
             <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
           </tr></table>
         </td></tr>
         <tr><td style="background:#e67e22;padding:10px 28px">
@@ -780,10 +780,10 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
               </table>
             </td></tr>
           </table>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-          Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+          Ce message est envoyé automatiquement par le Tradespeople Manager. Ne pas répondre à cet email.
         </td></tr>
       </table>
     </td></tr>
@@ -791,7 +791,7 @@ async function sendDependencyShiftEmail(shiftedItem, causeItem, oldStart, userna
 </body></html>`;
 
   await transport.sendMail({
-    from: `"Assist Renov" <${fromEmail}>`,
+    from: `"Tradespeople Manager" <${fromEmail}>`,
     to: toList, bcc,
     subject: `[Planning] Décalage automatique : ${shiftedItem.label || 'Sans nom'} — nouveau départ le ${formatDateFR(shiftedItem.start)}`,
     html, attachments,
@@ -1060,7 +1060,7 @@ function buildReminderEmail(item, daysBefore) {
   const hasFavicon  = fs.existsSync(faviconPath);
 
   const logoHtml = hasFavicon
-    ? `<img src="cid:favicon" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
+    ? `<img src="cid:favicon" alt="Tradespeople Manager" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
     : '';
 
   const html = `<!DOCTYPE html>
@@ -1077,7 +1077,7 @@ function buildReminderEmail(item, daysBefore) {
             <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
               <tr>
                 <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Tradespeople Manager</td>
               </tr>
             </table>
           </td>
@@ -1146,14 +1146,14 @@ function buildReminderEmail(item, daysBefore) {
               </tr>
             </table>
 
-            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
           </td>
         </tr>
 
         <!-- Footer -->
         <tr>
           <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+            Ce message est envoyé automatiquement par le Tradespeople Manager. Ne pas répondre à cet email.
           </td>
         </tr>
 
@@ -1223,7 +1223,7 @@ function buildChangeNotifHtml(item, action, opts = {}) {
   const faviconPath = path.join(__dirname, 'public', 'favicon.png');
   const hasFavicon  = fs.existsSync(faviconPath);
   const logoHtml    = hasFavicon
-    ? `<img src="cid:favicon_notif" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
+    ? `<img src="cid:favicon_notif" alt="Tradespeople Manager" width="40" height="40" style="width:40px;height:40px;max-width:40px;border-radius:8px;display:block">`
     : '';
 
   return `<!DOCTYPE html>
@@ -1238,7 +1238,7 @@ function buildChangeNotifHtml(item, action, opts = {}) {
             <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">
               <tr>
                 <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Assist Renov</td>
+                <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700;line-height:1">Tradespeople Manager</td>
               </tr>
             </table>
           </td>
@@ -1312,12 +1312,12 @@ function buildChangeNotifHtml(item, action, opts = {}) {
                 </tr>`).join('')}
               </tbody>
             </table>` : '<div style="margin-bottom:24px"></div>'}
-            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+            <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
           </td>
         </tr>
         <tr>
           <td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-            Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+            Ce message est envoyé automatiquement par le Tradespeople Manager. Ne pas répondre à cet email.
           </td>
         </tr>
       </table>
@@ -1357,7 +1357,7 @@ async function sendItemChangeNotification(item, action, opts = {}) {
   const fromEmail     = process.env.SMTP_USER || '';
   const companyEmails = [...new Set(parseEmails(co?.emails || '[]'))];
   await transport.sendMail({
-    from: `"Assist Renov" <${fromEmail}>`,
+    from: `"Tradespeople Manager" <${fromEmail}>`,
     to:   companyEmails.length ? companyEmails.join(', ') : (COPY_EMAIL || fromEmail),
     bcc:  companyEmails.length ? COPY_EMAIL : undefined,
     subject: `[Planning] Chantier ${action} : ${label} — ${companyName}`,
@@ -1386,7 +1386,7 @@ async function sendReminderForDays(transport, daysBefore, sentColumn) {
 
   const COPY_EMAIL   = IS_PROD ? (process.env.REMINDER_CC || 'devis@assist-renov.com') : null;
   const fromEmail    = process.env.SMTP_USER || '';
-  const from         = `"Assist Renov" <${fromEmail}>`;
+  const from         = `"Tradespeople Manager" <${fromEmail}>`;
 
   for (const item of items) {
     const companyEmails = [...new Set(parseEmails(item.company_emails))];
@@ -1815,7 +1815,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const ciEnd    = addDays(item.end, 4);
     const newStart = addDays(item.end, 3);
     const newEnd2  = addDays(item.end, 7);
-    const logoHtml = `<img src="cid:favicon_ext" alt="Assist Renov" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`;
+    const logoHtml = `<img src="cid:favicon_ext" alt="Tradespeople Manager" width="40" height="40" style="width:40px;height:40px;border-radius:8px;display:block">`;
     html = `<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -1826,7 +1826,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
         <tr><td style="background:#2c3e50;padding:20px 28px">
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
             <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
           </tr></table>
         </td></tr>
         <tr><td style="background:#e67e22;padding:10px 28px">
@@ -1867,10 +1867,10 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
               </table>
             </td></tr>
           </table>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
-          Ce message est envoyé automatiquement par le planning Assist Renov. Ne pas répondre à cet email.
+          Ce message est envoyé automatiquement par le Tradespeople Manager. Ne pas répondre à cet email.
         </td></tr>
       </table>
     </td></tr>
@@ -1894,7 +1894,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
       ? `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'public', 'favicon.png')).toString('base64')}`
       : '';
     const logoHtml = faviconB64
-      ? `<img src="${faviconB64}" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
+      ? `<img src="${faviconB64}" alt="Tradespeople Manager" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">`
       : '';
 
     let rowsHtml = '';
@@ -1927,7 +1927,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
         <tr><td style="background:#3c6289;padding:20px 28px">
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
             <td style="vertical-align:middle;padding-right:12px">${logoHtml}</td>
-            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
           </tr></table>
         </td></tr>
         <tr><td style="background:#819f34;padding:10px 28px">
@@ -1950,7 +1950,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Assist Renov</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">Tradespeople Manager</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
           Ce message est envoyé automatiquement chaque lundi matin. Ne pas répondre à cet email.
@@ -1975,8 +1975,8 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const weekNum = isReminder ? (parseInt(req.query.week) || 1) : 0;
     const body = buildQuoteEmailBody(sampleQuote, cl, { isReminder, weekNum, dossierUrl });
     const { html: qHtml, attachments: qAtt } = buildPersonalEmail({
-      title: isReminder ? `Un point sur vos devis — Assist Renov` : `Vos devis sont prêts — Assist Renov`,
-      preheader: isReminder ? "Pascal d'Assist Renov revient vers vous." : "Pascal d'Assist Renov vous a préparé vos devis.",
+      title: isReminder ? `Un point sur vos devis — Tradespeople Manager` : `Vos devis sont prêts — Tradespeople Manager`,
+      preheader: isReminder ? "Pascal d'Tradespeople Manager revient vers vous." : "Pascal d'Tradespeople Manager vous a préparé vos devis.",
       bodyHtml: body,
     });
     html = qHtml;
@@ -1987,7 +1987,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const fakeClient = cl2 || { name: 'Marie Dupont', emails: '[]' };
     const appUrl2 = (process.env.APP_URL || '').replace(/\/$/, '');
     const dateFR2 = formatDateTimeFR(sampleAppt.date, sampleAppt.time);
-    html = buildEmailBase({ title: 'Rappel rendez-vous demain — Assist Renov', preheader: `Votre rendez-vous a lieu demain, ${dateFR2}.`, accentColor: '#1a6b3c', bodyHtml: buildRdvReminderBody(sampleAppt, fakeClient, appUrl2) }).html;
+    html = buildEmailBase({ title: 'Rappel rendez-vous demain — Tradespeople Manager', preheader: `Votre rendez-vous a lieu demain, ${dateFR2}.`, accentColor: '#1a6b3c', bodyHtml: buildRdvReminderBody(sampleAppt, fakeClient, appUrl2) }).html;
   } else if (type === 'rdv-followup') {
     const sampleAppt = db.prepare("SELECT * FROM appointments ORDER BY created_at DESC LIMIT 1").get()
       || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: '', visio_link: '', user_ids: '[]' };
@@ -1996,17 +1996,17 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
     const userIds3 = (() => { try { return JSON.parse(sampleAppt.user_ids || '[]'); } catch { return []; } })();
     let coordName3 = '';
     if (userIds3.length) { const u3 = db.prepare('SELECT first_name, last_name, username FROM users WHERE id=?').get(userIds3[0]); if (u3) coordName3 = [u3.first_name, u3.last_name].filter(Boolean).join(' ') || u3.username; }
-    html = buildPersonalEmail({ title: 'Merci pour votre accueil — Assist Renov', preheader: 'Merci pour le temps que vous nous avez accordé aujourd\'hui.', bodyHtml: buildFollowupEmailBody(sampleAppt, fakeClient3, coordName3) }).html;
+    html = buildPersonalEmail({ title: 'Merci pour votre accueil — Tradespeople Manager', preheader: 'Merci pour le temps que vous nous avez accordé aujourd\'hui.', bodyHtml: buildFollowupEmailBody(sampleAppt, fakeClient3, coordName3) }).html;
   } else if (type === 'rdv-visio') {
     const sampleAppt = db.prepare("SELECT * FROM appointments WHERE visio_link != '' ORDER BY created_at DESC LIMIT 1").get()
       || { id: 'x', date: getTodayParis(), time: '14:00', duration_minutes: 60, notes: 'Visite de chantier et validation des travaux.', visio_link: 'https://meet.google.com/abc-defg-hij' };
     const cl4 = sampleAppt.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(sampleAppt.client_id) : null;
     const fakeClient4 = cl4 || { name: 'Marie Dupont', emails: '[]' };
-    html = buildEmailBase({ title: 'Votre lien de visioconférence — Assist Renov', preheader: `Votre lien pour le RDV du ${formatDateTimeFR(sampleAppt.date, sampleAppt.time)}.`, accentColor: '#1a6b3c', bodyHtml: buildVisioEmailBody(sampleAppt, fakeClient4) }).html;
+    html = buildEmailBase({ title: 'Votre lien de visioconférence — Tradespeople Manager', preheader: `Votre lien pour le RDV du ${formatDateTimeFR(sampleAppt.date, sampleAppt.time)}.`, accentColor: '#1a6b3c', bodyHtml: buildVisioEmailBody(sampleAppt, fakeClient4) }).html;
   } else if (type === 'welcome') {
     const faviconPath2 = path.join(__dirname, 'public', 'favicon.png');
     const b64w = fs.existsSync(faviconPath2) ? `data:image/png;base64,${fs.readFileSync(faviconPath2).toString('base64')}` : '';
-    const logoW = b64w ? `<img src="${b64w}" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">` : '';
+    const logoW = b64w ? `<img src="${b64w}" alt="Tradespeople Manager" width="36" height="36" style="width:36px;height:36px;border-radius:7px;display:block">` : '';
     const sampleUser = 'pierre.dupont';
     const samplePwd  = 'Xm7kP3qNjR';
     const siteUrl    = 'https://planning.assist-renov.com';
@@ -2020,16 +2020,16 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
         <tr><td style="background:#3c6289;padding:20px 28px">
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
             <td style="vertical-align:middle;padding-right:12px">${logoW}</td>
-            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Assist Renov</td>
+            <td style="vertical-align:middle;color:#fff;font-size:1.15rem;font-weight:700">Tradespeople Manager</td>
           </tr></table>
         </td></tr>
         <tr><td style="background:#819f34;padding:10px 28px">
-          <span style="color:#fff;font-size:.9rem;font-weight:600">Bienvenue sur le planning Assist Renov !</span>
+          <span style="color:#fff;font-size:.9rem;font-weight:600">Bienvenue sur le Tradespeople Manager !</span>
         </td></tr>
         <tr><td style="padding:28px 28px 8px">
           <p style="margin:0 0 20px;font-size:1rem;color:#2c3e50">Bonjour <strong>${sampleUser}</strong>,</p>
           <p style="margin:0 0 24px;font-size:1rem;color:#2c3e50">
-            Un compte a été créé pour vous sur le planning Assist Renov.
+            Un compte a été créé pour vous sur le Tradespeople Manager.
             Voici vos identifiants de connexion :
           </p>
           <table width="100%" cellpadding="0" cellspacing="0"
@@ -2057,7 +2057,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
           <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">
             Pour cela, cliquez sur l'icône 🔑 dans le menu en haut de la page.
           </p>
-          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>
+          <p style="margin:0 0 28px;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Tradespeople Manager</strong></p>
         </td></tr>
         <tr><td style="background:#f8fafd;border-top:1px solid #dde3ec;padding:12px 28px;font-size:.78rem;color:#aaa">
           Ce message est envoyé automatiquement. Ne pas répondre à cet email.
@@ -2084,7 +2084,7 @@ app.get('/api/email-preview/:type', requireAuth, requireAdmin, (req, res) => {
 });
 
 const ADMIN_NAV = `<nav style="background:#2c3e50;padding:0 24px;display:flex;gap:4px;align-items:center;height:48px">
-  <span style="color:#fff;font-weight:700;margin-right:12px;font-size:.95rem">Assist Renov</span>
+  <span style="color:#fff;font-weight:700;margin-right:12px;font-size:.95rem">Tradespeople Manager</span>
   <a href="/" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Planning</a>
   <a href="/email-previews" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Emails</a>
   <a href="/backups" style="color:#bdc3c7;text-decoration:none;padding:6px 12px;border-radius:4px;font-size:.9rem">Backups</a>
@@ -2165,7 +2165,7 @@ ${ADMIN_NAV}
 app.get('/backups', requireAuth, requireAdmin, (req, res) => {
   res.send(`<!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><title>Backups — Assist Renov</title>
+<head><meta charset="UTF-8"><title>Backups — Tradespeople Manager</title>
 <style>
   *{box-sizing:border-box}body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;margin:0}
   main{padding:32px;max-width:900px}h1{color:#2c3e50;margin-bottom:8px}
@@ -2350,7 +2350,7 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
 <html lang="fr">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Journal — Assist Renov</title>
+<title>Journal — Tradespeople Manager</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;color:#2c3e50}
@@ -2386,7 +2386,7 @@ app.get('/logs', requireAuth, requireAdmin, (req, res) => {
 </head>
 <body>
 <nav>
-  <span class="logo">Assist Renov</span>
+  <span class="logo">Tradespeople Manager</span>
   <a href="/">Planning</a>
   <a href="/email-previews">Emails</a>
   <a href="/backups">Backups</a>
@@ -2472,7 +2472,7 @@ function generateWeeklyPDF(items, companies, clients) {
       .sort((a, b) => a.start.localeCompare(b.start));
 
     // En-tête
-    doc.fontSize(20).fillColor('#3c6289').text('Assist Renov — Récap Planning', { align: 'center' });
+    doc.fontSize(20).fillColor('#3c6289').text('Tradespeople Manager — Récap Planning', { align: 'center' });
     doc.fontSize(10).fillColor('#666').text(`Généré le ${formatDateFR(today)} — ${upcoming.length} chantier(s) à venir (7 jours)`, { align: 'center' });
     doc.moveDown(1.5);
 
@@ -2542,13 +2542,13 @@ async function sendWeeklyRecap() {
     if (!RECAP_TO) return;
 
     await transport.sendMail({
-      from:    `"Assist Renov" <${fromEmail}>`,
+      from:    `"Tradespeople Manager" <${fromEmail}>`,
       to:      RECAP_TO,
       subject: `📅 Récap planning hebdomadaire — ${formatDateFR(today)}`,
       html: `<div style="font-family:sans-serif;padding:16px">
         <h2 style="color:#3c6289">Récap planning hebdomadaire</h2>
         <p>Veuillez trouver en pièce jointe le récapitulatif des chantiers à venir (7 jours).</p>
-        <p style="color:#888;font-size:.85rem">Assist Renov — envoi automatique chaque lundi</p>
+        <p style="color:#888;font-size:.85rem">Tradespeople Manager — envoi automatique chaque lundi</p>
       </div>`,
       attachments: [{ filename: `planning-${today}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
     });
@@ -2607,7 +2607,7 @@ function generateGanttPDF({ mode, year, month, entityType, entityIds, items, com
     const timelineW = pageW - marginX * 2 - labelW;
     const colW = timelineW / colCount;
 
-    doc.fontSize(18).fillColor('#3c6289').text(`Assist Renov — Planning (${entityType === 'company' ? 'Sociétés' : 'Clients'})`, marginX, marginY, { width: pageW - marginX * 2, align: 'center' });
+    doc.fontSize(18).fillColor('#3c6289').text(`Tradespeople Manager — Planning (${entityType === 'company' ? 'Sociétés' : 'Clients'})`, marginX, marginY, { width: pageW - marginX * 2, align: 'center' });
     doc.fontSize(10).fillColor('#666').text(periodLabel, { align: 'center' });
     let y = doc.y + 12;
 
@@ -2740,8 +2740,8 @@ const ASSIST_RENOV_CONTACT = {
 function buildEmailBase({ title, preheader, accentColor = '#1a6b3c', bodyHtml }) {
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   const logoHtml = appUrl
-    ? `<img src="${appUrl}/favicon.png" alt="AR" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
-    : `<div style="width:44px;height:44px;border-radius:10px;background:#1a6b3c;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1">AR</div>`;
+    ? `<img src="${appUrl}/favicon.png" alt="Tradespeople Manager" width="44" height="44" style="width:44px;height:44px;border-radius:10px;display:block;border:0">`
+    : `<div style="width:44px;height:44px;border-radius:10px;background:#1a6b3c;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1">TM</div>`;
   const attachments = [];
 
   const c = ASSIST_RENOV_CONTACT;
@@ -2783,7 +2783,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
           <table cellpadding="0" cellspacing="0" role="presentation">
             <tr>
               <td style="padding-right:10px;vertical-align:middle">${logoHtml}</td>
-              <td style="vertical-align:middle;font-size:1.3rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Assist Renov</td>
+              <td style="vertical-align:middle;font-size:1.3rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Tradespeople Manager</td>
             </tr>
           </table>
         </td>
@@ -2814,7 +2814,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
                 <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
                   <tr>
                     <td style="padding-bottom:16px">
-                      <div style="font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1a6b3c;margin-bottom:4px">Assist Renov</div>
+                      <div style="font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1a6b3c;margin-bottom:4px">Tradespeople Manager</div>
                       <div style="font-size:.8rem;color:#8899aa;line-height:1.4">Votre partenaire de confiance pour tous vos projets de rénovation</div>
                     </td>
                   </tr>
@@ -2862,7 +2862,7 @@ function buildEmailWrapper(bannerColor, bannerText, bodyHtml) {
 function buildPersonalEmail({ title, preheader, bodyHtml }) {
   const appUrl   = (process.env.APP_URL || '').replace(/\/$/, '');
   const logoHtml = appUrl
-    ? `<img src="${appUrl}/favicon.png" alt="AR" width="36" height="36" style="width:36px;height:36px;border-radius:8px;display:block;border:0">`
+    ? `<img src="${appUrl}/favicon.png" alt="Tradespeople Manager" width="36" height="36" style="width:36px;height:36px;border-radius:8px;display:block;border:0">`
     : '';
   const attachments = [];
 
@@ -2907,7 +2907,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:al
               <td align="left">
                 <table cellpadding="0" cellspacing="0" role="presentation"><tr>
                   ${logoHtml ? `<td style="vertical-align:middle;padding-right:10px">${logoHtml}</td>` : ''}
-                  <td style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:1rem;font-weight:700;color:#2a2a2a;letter-spacing:-.2px;line-height:16px;mso-line-height-rule:exactly">Assist Renov</td>
+                  <td style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:1rem;font-weight:700;color:#2a2a2a;letter-spacing:-.2px;line-height:16px;mso-line-height-rule:exactly">Tradespeople Manager</td>
                 </tr></table>
               </td>
               <td align="right" style="vertical-align:middle;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.75rem;color:#aaa;letter-spacing:.05em">${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</td>
@@ -2979,7 +2979,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
   const gcalUrl   = buildGoogleCalendarLink(appt);
   return `
     <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre rendez-vous est demain</h2>
-    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov</p>
+    <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Tradespeople Manager</p>
 
     <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${firstName},</p>
     <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
@@ -3033,7 +3033,7 @@ function buildRdvReminderBody(appt, client, appUrl) {
     <p style="margin:0 0 20px;font-size:.92rem;color:#556;line-height:1.6">
       Si vous avez la moindre question avant notre rencontre ou si vous souhaitez modifier ce rendez-vous, n'hésitez pas à me contacter directement — je reste disponible.
     </p>
-    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">À demain !<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>`;
+    <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">À demain !<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Tradespeople Manager</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>`;
 }
 
 
@@ -3105,17 +3105,17 @@ async function sendAppointmentConfirmation(appt, client) {
     </table>
 
     <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Si vous avez la moindre question ou souhaitez modifier ce rendez-vous, n'hésitez pas à nous contacter.</p>
-    <p style="margin:0;font-size:1rem;color:#344;line-height:1.6">À très bientôt,<br><strong>Pascal</strong><br>Assist Renov</p>`;
+    <p style="margin:0;font-size:1rem;color:#344;line-height:1.6">À très bientôt,<br><strong>Pascal</strong><br>Tradespeople Manager</p>`;
 
   const { html, attachments } = buildEmailBase({
-    title: 'Confirmation de rendez-vous — Assist Renov',
+    title: 'Confirmation de rendez-vous — Tradespeople Manager',
     preheader: `Votre rendez-vous du ${dateFR} est confirmé.`,
     bodyHtml,
   });
   const fromEmail = getMailFrom();
   try {
     await transport.sendMail({
-      from: `"Assist Renov" <${fromEmail}>`,
+      from: `"Tradespeople Manager" <${fromEmail}>`,
       to: emails.join(', '),
       subject: `✅ Rendez-vous confirmé — ${dateFR}`,
       html, attachments,
@@ -3174,7 +3174,7 @@ async function sendRdvNotificationInternal(appt, client) {
     });
     try {
       await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
+        from: `"Tradespeople Manager" <${fromEmail}>`,
         to: user.email,
         subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
         html,
@@ -3200,7 +3200,7 @@ async function sendRdvNotificationInternal(appt, client) {
       });
       try {
         await transport.sendMail({
-          from: `"Assist Renov" <${fromEmail}>`,
+          from: `"Tradespeople Manager" <${fromEmail}>`,
           to: artisan.email,
           subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
           html,
@@ -3219,7 +3219,7 @@ async function sendRdvNotificationInternal(appt, client) {
     });
     try {
       await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
+        from: `"Tradespeople Manager" <${fromEmail}>`,
         to: companyEmails.join(', '),
         subject: `📅 Nouveau RDV — ${subjectLabel} le ${dateFR}`,
         html,
@@ -3298,17 +3298,17 @@ async function sendAppointmentModificationConfirmation(appt, client, oldDate, ol
     </table>
 
     <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Si vous avez la moindre question, n'hésitez pas à nous contacter.</p>
-    <p style="margin:0;font-size:1rem;color:#344;line-height:1.6">À très bientôt,<br><strong>Pascal</strong><br>Assist Renov</p>`;
+    <p style="margin:0;font-size:1rem;color:#344;line-height:1.6">À très bientôt,<br><strong>Pascal</strong><br>Tradespeople Manager</p>`;
 
   const { html, attachments } = buildEmailBase({
-    title: 'Modification de rendez-vous — Assist Renov',
+    title: 'Modification de rendez-vous — Tradespeople Manager',
     preheader: `Votre rendez-vous a été déplacé au ${dateFR}.`,
     bodyHtml,
   });
   const fromEmail = getMailFrom();
   try {
     await transport.sendMail({
-      from: `"Assist Renov" <${fromEmail}>`,
+      from: `"Tradespeople Manager" <${fromEmail}>`,
       to: emails.join(', '),
       subject: `🔄 Rendez-vous modifié — ${dateFR}`,
       html, attachments,
@@ -3369,7 +3369,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     });
     try {
       await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
+        from: `"Tradespeople Manager" <${fromEmail}>`,
         to: user.email,
         subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
         html,
@@ -3394,7 +3394,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
       });
       try {
         await transport.sendMail({
-          from: `"Assist Renov" <${fromEmail}>`,
+          from: `"Tradespeople Manager" <${fromEmail}>`,
           to: artisan.email,
           subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
           html,
@@ -3413,7 +3413,7 @@ async function sendRdvModificationInternal(appt, client, oldDate, oldTime) {
     });
     try {
       await transport.sendMail({
-        from: `"Assist Renov" <${fromEmail}>`,
+        from: `"Tradespeople Manager" <${fromEmail}>`,
         to: companyEmails.join(', '),
         subject: `🔄 RDV modifié — ${subjectLabel} le ${dateFR}`,
         html,
@@ -3433,15 +3433,15 @@ async function sendAppointmentReminder24h(appt, client) {
   const dateFR = formatDateTimeFR(appt.date, appt.time);
   const body = buildRdvReminderBody(appt, client, appUrl);
   const { html, attachments } = buildEmailBase({
-    title: 'Rappel rendez-vous demain — Assist Renov',
-    preheader: `Votre rendez-vous avec Assist Renov a lieu demain, ${dateFR}.`,
+    title: 'Rappel rendez-vous demain — Tradespeople Manager',
+    preheader: `Votre rendez-vous avec Tradespeople Manager a lieu demain, ${dateFR}.`,
     accentColor: '#1a6b3c',
     bodyHtml: body,
   });
   const fromEmail = process.env.SMTP_USER || '';
   try {
     await transport.sendMail({
-      from: `"Assist Renov" <${fromEmail}>`,
+      from: `"Tradespeople Manager" <${fromEmail}>`,
       to: emails.join(', '),
       subject: `⏰ Rappel — votre rendez-vous est demain (${dateFR})`,
       html, attachments,
@@ -3496,7 +3496,7 @@ async function sendRdvReminder24hInternal(appt) {
     if (!user || !user.email) continue;
     const { html } = buildEmailBase({ title: `Rappel RDV demain — ${clientName}`, preheader: `RDV demain avec ${clientName} à ${appt.time || ''}`, accentColor: '#1a6b3c', bodyHtml: buildBody() });
     try {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: user.email, subject, html });
+      await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: user.email, subject, html });
       writeLog('EMAIL', `Rappel J-1 coordinateur envoyé à ${user.email}`);
     } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 coordinateur échoué : ${e.message}`); }
   }
@@ -3510,14 +3510,14 @@ async function sendRdvReminder24hInternal(appt) {
     const artisans = db.prepare("SELECT email FROM users WHERE role='artisan' AND company_id=? AND email!=''").all(cid);
     for (const a of artisans) {
       try {
-        await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: a.email, subject, html });
+        await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: a.email, subject, html });
         writeLog('EMAIL', `Rappel J-1 artisan envoyé à ${a.email}`);
       } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 artisan échoué : ${e.message}`); }
     }
     const coEmails = parseEmails(co.emails);
     if (!coEmails.length) continue;
     try {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
+      await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: coEmails.join(', '), subject, html });
       writeLog('EMAIL', `Rappel J-1 entreprise "${co.name}" envoyé à ${coEmails.join(', ')}`);
     } catch(e) { writeLog('EMAIL-ERREUR', `Rappel J-1 entreprise "${co.name}" échoué : ${e.message}`); }
   }
@@ -3599,7 +3599,7 @@ async function syncCalendarEvent(appt, client, userIds) {
     : [];
   const initials = users.map(u => getUserInitials(u.username, u.initials)).join(' / ');
   const label = client ? client.name : (appt.title || 'RDV interne');
-  const title = initials ? `${initials} - ${label}` : `RDV Assist Renov — ${label}`;
+  const title = initials ? `${initials} - ${label}` : `RDV Tradespeople Manager — ${label}`;
 
   const [y, m, d] = appt.date.split('-').map(Number);
   const [hh = 9, mm = 0] = (appt.time || '09:00').split(':').map(Number);
@@ -3703,7 +3703,7 @@ ${appt.notes ? `
 <p style="margin:0 0 28px;font-size:.92rem;color:#2c3e50;line-height:1.6">
   Nous vous souhaitons une excellente journée et avons hâte de vous retrouver lors de cet échange.
 </p>
-<p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Assist Renov</strong></p>`;
+<p style="margin:0;font-size:.9rem;color:#7f8c8d">Cordialement,<br><strong style="color:#2c3e50">L'équipe Tradespeople Manager</strong></p>`;
 }
 
 async function sendVisioLinkEmail(appt, client) {
@@ -3711,7 +3711,7 @@ async function sendVisioLinkEmail(appt, client) {
   try { emails = JSON.parse(client.emails || '[]'); } catch {}
   if (!emails.length) return;
   const { html, attachments } = buildEmailBase({
-    title: 'Votre lien de visioconférence — Assist Renov',
+    title: 'Votre lien de visioconférence — Tradespeople Manager',
     preheader: `Votre rendez-vous du ${formatDateTimeFR(appt.date, appt.time)} — lien visio joint.`,
     accentColor: '#1a6b3c',
     bodyHtml: buildVisioEmailBody(appt, client),
@@ -3719,7 +3719,7 @@ async function sendVisioLinkEmail(appt, client) {
   const transporter = getMailTransport();
   if (!transporter) return;
   await transporter.sendMail({
-    from: `"Assist Renov" <${getMailFrom()}>`,
+    from: `"Tradespeople Manager" <${getMailFrom()}>`,
     to: emails[0],
     subject: `Votre lien de visioconférence — RDV du ${formatDateTimeFR(appt.date, appt.time)}`,
     html,
@@ -3876,7 +3876,7 @@ function buildFollowupEmailBody(appt, client, coordinatorName) {
     <p style="margin:36px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.8;font-style:italic">Bien à vous,</p>
     <p style="margin:8px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.6">
       <strong style="font-style:normal">${esc(coord)}</strong><br>
-      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
+      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Tradespeople Manager · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
     </p>`;
 
   return `
@@ -3901,10 +3901,10 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
     const u = db.prepare('SELECT first_name, last_name, username FROM users WHERE id=?').get(userIds[0]);
     if (u) coordinatorName = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
   }
-  const subject = 'Merci pour votre confiance — Assist Renov';
+  const subject = 'Merci pour votre confiance — Tradespeople Manager';
   const body = buildFollowupEmailBody(appt, client, coordinatorName);
   const { html, attachments } = buildPersonalEmail({
-    title: 'Merci pour votre accueil — Assist Renov',
+    title: 'Merci pour votre accueil — Tradespeople Manager',
     preheader: 'Merci pour le temps que vous nous avez accordé aujourd\'hui.',
     bodyHtml: body,
   });
@@ -3912,7 +3912,7 @@ app.post('/api/appointments/:id/send-followup', requireAuth, requireModifier, as
   const transport = getMailTransport();
   if (!transport) return res.status(500).json({ error: 'SMTP non configuré.' });
   try {
-    await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: emails[0], subject, html, attachments });
+    await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: emails[0], subject, html, attachments });
     db.prepare('UPDATE appointments SET followup_72h_sent=1 WHERE id=?').run(appt.id);
     writeLog('RDV', `Email remerciement envoyé à ${appt.client_name}`);
     res.json({ ok: true, message: 'Email de remerciement envoyé.' });
@@ -4015,7 +4015,7 @@ function buildQuoteEmailBody(quote, client, { isReminder = false, weekNum = 0, d
     </p>
     <p style="margin:8px 0 0;font-size:1rem;color:#2a2a2a;line-height:1.6">
       <strong style="font-style:normal">Pascal</strong><br>
-      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Assist Renov · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
+      <span style="font-size:.88rem;color:#666;font-style:normal;font-family:'Helvetica Neue',Arial,sans-serif">Tradespeople Manager · <a href="tel:${ASSIST_RENOV_CONTACT.phone}" style="color:#2c5f2e;text-decoration:none">${ASSIST_RENOV_CONTACT.phone}</a></span>
     </p>`;
 
   const p = (txt, extra = '') => `<p style="margin:0 0 20px;font-size:1rem;color:#2a2a2a;line-height:1.8${extra ? ';' + extra : ''}">${txt}</p>`;
@@ -4067,8 +4067,8 @@ async function sendQuoteNotification(quote, client) {
 
   const body = buildQuoteEmailBody(quote, client, { dossierUrl });
   const { html, attachments } = buildPersonalEmail({
-    title: `Vos devis sont prêts — Assist Renov`,
-    preheader: `Pascal d'Assist Renov vous a préparé vos devis.`,
+    title: `Vos devis sont prêts — Tradespeople Manager`,
+    preheader: `Pascal d'Tradespeople Manager vous a préparé vos devis.`,
     bodyHtml: body,
   });
   const subject = `📄 Votre devis — ${quote.title}`;
@@ -4076,14 +4076,14 @@ async function sendQuoteNotification(quote, client) {
   if (!clientEmails.length) {
     setQuoteEmailStatus(quote.id, 'no_email', 'Aucune adresse mail dans la fiche client');
     if (DEVIS_EMAIL) {
-      try { await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments }); } catch {}
+      try { await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments }); } catch {}
     }
     writeLog('EMAIL-ERREUR', `Devis "${quote.title}" non envoyé — client ${client.name} sans adresse mail`);
     return { status: 'no_email', error: 'Aucune adresse mail dans la fiche client.' };
   }
 
   try {
-    const info = await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+    const info = await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
     const rejected = rejectedClientEmails(info, clientEmails);
     if (rejected.length) {
       const error = `Adresse(s) refusée(s) par le serveur : ${rejected.join(', ')}`;
@@ -4123,7 +4123,7 @@ async function sendQuoteFailureAlert(quote, client, error) {
   const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
   try {
     await transport.sendMail({
-      from: `"Planning Assist Renov" <${getMailFrom()}>`,
+      from: `"Tradespeople Manager" <${getMailFrom()}>`,
       to,
       subject: `⚠️ Mail de devis non délivré — ${client.name}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.5">
@@ -4147,8 +4147,8 @@ async function sendQuoteReminder(quote, client, weekNum) {
 
   const body = buildQuoteEmailBody(quote, client, { isReminder: true, weekNum, dossierUrl });
   const { html, attachments } = buildPersonalEmail({
-    title: `Un point sur vos devis — Assist Renov`,
-    preheader: `Pascal d'Assist Renov revient vers vous.`,
+    title: `Un point sur vos devis — Tradespeople Manager`,
+    preheader: `Pascal d'Tradespeople Manager revient vers vous.`,
     bodyHtml: body,
   });
   const subject = `🔔 Relance devis — ${quote.title}`;
@@ -4156,9 +4156,9 @@ async function sendQuoteReminder(quote, client, weekNum) {
 
   try {
     if (clientEmails.length) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
+      await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: clientEmails.join(', '), bcc: DEVIS_EMAIL || undefined, subject, html, attachments });
     } else if (DEVIS_EMAIL) {
-      await transport.sendMail({ from: `"Assist Renov" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
+      await transport.sendMail({ from: `"Tradespeople Manager" <${fromEmail}>`, to: DEVIS_EMAIL, subject: `[COPIE] ${subject} — ${client.name}`, html, attachments });
     }
     db.prepare(`UPDATE quotes SET ${weekCol}=1 WHERE id=?`).run(quote.id);
     writeLog('EMAIL', `Devis relance J+10 envoyée — ${client.name} "${quote.title}"`);
@@ -4199,7 +4199,7 @@ cron.schedule('0 9 * * *', processQuoteReminders, { timezone: 'Europe/Paris' });
 app.get('/mes-devis/:clientId', (req, res) => {
   const client = db.prepare('SELECT id, name FROM clients WHERE id=?').get(req.params.clientId);
   if (!client) return res.status(404).send('Dossier introuvable.');
-  const appName = 'Assist Renov';
+  const appName = 'Tradespeople Manager';
   const clientId = req.params.clientId;
   res.send(`<!DOCTYPE html>
 <html lang="fr">
@@ -4521,7 +4521,7 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // Palette mesurée pixel par pixel sur le PDF de référence "estimation_budgetaire_assist_renov".
+    // Palette mesurée pixel par pixel sur le PDF de référence "estimation budgétaire".
     const BLUE   = '#38566E'; // titres, bordures de tableau, texte de marque
     const GREEN  = '#66A82C'; // barre d'accent, téléphone, montants
     const AMBER  = '#F1B83F'; // filet sous l'en-tête, bordure de l'encart d'avertissement
@@ -4546,10 +4546,8 @@ function generateTemporaryQuotePDF({ clientName, projectAddress, coordinatorName
     doc.roundedRect(LEFT, 29, 12, 103, 4).fill(GREEN);
     doc.rect(LEFT + 6, 29, 6, 103).fill(GREEN);
 
-    const logoPath = path.join(__dirname, 'public', 'logo_etoiles.png');
-    if (fs.existsSync(logoPath)) {
-      try { doc.image(logoPath, 53, 34, { width: 94 }); } catch {}
-    }
+    doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(12)
+      .text('Tradespeople Manager', 53, 56, { width: 108, align: 'center' });
 
     doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(18)
       .text('ESTIMATION BUDGÉTAIRE', 174, 41, { width: 290 })
@@ -5029,13 +5027,13 @@ app.get('/signature', requireAuth, requireAdmin, (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Signature électronique — Assist Renov</title>
+  <title>Signature électronique — Tradespeople Manager</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="shortcut icon" href="/favicon.png" type="image/x-icon">
 </head>
 <body>
 <nav>
-  <span class="logo"><img src="/favicon.png" alt="logo" class="nav-favicon"> Planning</span>
+  <span class="logo"><img src="/favicon.png" alt="logo" class="nav-favicon"> Tradespeople Manager</span>
   <a href="/">Planning</a>
   <a href="/societes">Sociétés</a>
   <a href="/clients">Clients</a>
@@ -5251,7 +5249,7 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
     if (transport) {
       const sigBodyHtml = `
         <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis à signer</h2>
-        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
+        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Tradespeople Manager — ${esc(quote.title)}</p>
 
         <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${esc(civility)},</p>
         <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">
@@ -5272,16 +5270,16 @@ app.post('/api/quotes/:id/send-signature-request', requireAuth, requireAdmin, as
           Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.
         </p>
 
-        <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+        <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Tradespeople Manager</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
       `;
       const { html, attachments } = buildEmailBase({
         title: `Votre devis à signer — ${esc(quote.title)}`,
-        preheader: `Signez électroniquement votre devis Assist Renov.`,
+        preheader: `Signez électroniquement votre devis Tradespeople Manager.`,
         accentColor: '#8e44ad',
         bodyHtml: sigBodyHtml,
       });
       await transport.sendMail({
-        from: `"Assist Renov" <${getMailFrom()}>`,
+        from: `"Tradespeople Manager" <${getMailFrom()}>`,
         to: email,
         subject: `✍️ Signez votre devis — ${quote.title}`,
         html, attachments,
@@ -5405,7 +5403,7 @@ app.get('/signer/:token', (req, res) => {
     if (previewName) previewName.textContent = n.toUpperCase();
     if (previewMeta) {
       var now = new Date().toLocaleString('fr-FR');
-      previewMeta.textContent = nameInp.value.trim().length >= 3 ? now + '\\nAssist Renov' : 'En attente de signature…';
+      previewMeta.textContent = nameInp.value.trim().length >= 3 ? now + '\\nTradespeople Manager' : 'En attente de signature…';
     }
     updateBtn();
   });
@@ -5491,7 +5489,7 @@ app.post('/api/sign/:token', async (req, res) => {
               { text: `IP : ${displayIp2}`, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) },
               ...(clientEmail2 ? [{ text: clientEmail2, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) }] : []),
               ...(clientPhone2 ? [{ text: clientPhone2, bold: false, size: 7, color: rgb(0.3, 0.4, 0.35) }] : []),
-              { text: 'Assist Renov', bold: false, size: 7, color: rgb(0.5, 0.6, 0.55) },
+              { text: 'Tradespeople Manager', bold: false, size: 7, color: rgb(0.5, 0.6, 0.55) },
             ];
 
             const lineH = 11;
@@ -5588,7 +5586,7 @@ app.post('/api/sign/:token', async (req, res) => {
     if (transport && clientEmail) {
       const confirmBodyHtml = `
         <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre signature a bien été enregistrée</h2>
-        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — ${esc(quote.title)}</p>
+        <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Tradespeople Manager — ${esc(quote.title)}</p>
 
         <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">${esc(civility)},</p>
         <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">
@@ -5612,7 +5610,7 @@ app.post('/api/sign/:token', async (req, res) => {
           Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.
         </p>
         <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">
-          Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
+          Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Tradespeople Manager</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em>
         </p>
       `;
       const { html: sigHtml, attachments: sigAttachments } = buildEmailBase({
@@ -5622,7 +5620,7 @@ app.post('/api/sign/:token', async (req, res) => {
         bodyHtml: confirmBodyHtml,
       });
       await transport.sendMail({
-        from: `"Assist Renov" <${getMailFrom()}>`,
+        from: `"Tradespeople Manager" <${getMailFrom()}>`,
         to: clientEmail,
         subject: `✅ Signature confirmée — ${quote.title}`,
         html: sigHtml,
@@ -5666,15 +5664,15 @@ function buildICS(appt) {
   ].filter(Boolean).join('\\n');
   return [
     'BEGIN:VCALENDAR','VERSION:2.0',
-    'PRODID:-//Assist Renov//Planning//FR',
+    'PRODID:-//Tradespeople Manager//Planning//FR',
     'CALSCALE:GREGORIAN','METHOD:REQUEST',
     'BEGIN:VEVENT',
     `UID:rdv-${appt.id}@assist-renov.com`,
     `DTSTAMP:${now}`,`DTSTART:${dtStart}`,`DTEND:${dtEnd}`,
-    'SUMMARY:Rendez-vous Assist Renov',
+    'SUMMARY:Rendez-vous Tradespeople Manager',
     `DESCRIPTION:${desc}`,
     `LOCATION:${appt.visio_link || ASSIST_RENOV_CONTACT.address}`,
-    `ORGANIZER;CN=Assist Renov:mailto:${ASSIST_RENOV_CONTACT.email}`,
+    `ORGANIZER;CN=Tradespeople Manager:mailto:${ASSIST_RENOV_CONTACT.email}`,
     appt.visio_link ? `URL:${appt.visio_link}` : '',
     'END:VEVENT','END:VCALENDAR',
   ].filter(Boolean).join('\r\n');
@@ -5693,7 +5691,7 @@ function buildGoogleCalendarLink(appt) {
     `Contact : ${ASSIST_RENOV_CONTACT.phone}`,
   ].filter(Boolean).join('\n');
   const params = new URLSearchParams({
-    action: 'TEMPLATE', text: 'Rendez-vous Assist Renov',
+    action: 'TEMPLATE', text: 'Rendez-vous Tradespeople Manager',
     dates: `${start}/${end}`,
     details, location: appt.visio_link || ASSIST_RENOV_CONTACT.address,
   });
@@ -5706,7 +5704,7 @@ app.get('/rdv-ics/:id.ics', (req, res) => {
   if (!appt) return res.status(404).send('Rendez-vous introuvable.');
   const ics = buildICS(appt);
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="rdv-assist-renov.ics"');
+  res.setHeader('Content-Disposition', 'attachment; filename="rdv-tradespeople-manager.ics"');
   res.send(ics);
 });
 
@@ -5734,7 +5732,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   const transport = getMailTransport();
   if (!transport) return res.status(500).json({ error: 'SMTP non configuré' });
 
-  const from = `"Assist Renov" <${getMailFrom()}>`;
+  const from = `"Tradespeople Manager" <${getMailFrom()}>`;
   const results = [];
 
   async function send(subject, html, attachments) {
@@ -5772,19 +5770,19 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
   const dossierUrl = `${appUrl}/mes-devis/${fakeClient.id}`;
 
   // 1. Envoi devis
-  { const { html, attachments } = buildPersonalEmail({ title: 'Vos devis sont prêts — Assist Renov', preheader: "Pascal d'Assist Renov vous a préparé vos devis.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: false, dossierUrl }) }); await send('[TEST] Envoi devis', html, attachments); }
+  { const { html, attachments } = buildPersonalEmail({ title: 'Vos devis sont prêts — Tradespeople Manager', preheader: "Pascal d'Tradespeople Manager vous a préparé vos devis.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: false, dossierUrl }) }); await send('[TEST] Envoi devis', html, attachments); }
 
   // 2. Relance devis (J+10)
   for (const w of [1]) {
-    const { html, attachments } = buildPersonalEmail({ title: `Un point sur vos devis — Assist Renov`, preheader: "Pascal d'Assist Renov revient vers vous.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: true, weekNum: w, dossierUrl }) });
+    const { html, attachments } = buildPersonalEmail({ title: `Un point sur vos devis — Tradespeople Manager`, preheader: "Pascal d'Tradespeople Manager revient vers vous.", bodyHtml: buildQuoteEmailBody(fakeQuote, fakeClient, { isReminder: true, weekNum: w, dossierUrl }) });
     await send(`[TEST] Relance devis J+10`, html, attachments);
   }
 
   // 3. Rappel RDV 24h
-  { const { html, attachments } = buildEmailBase({ title: 'Rappel rendez-vous — Assist Renov', preheader: 'Rappel RDV demain', accentColor: '#2980b9', bodyHtml: buildRdvReminderBody(fakeAppt, fakeClient, appUrl) }); await send('[TEST] Rappel RDV 24h', html, attachments); }
+  { const { html, attachments } = buildEmailBase({ title: 'Rappel rendez-vous — Tradespeople Manager', preheader: 'Rappel RDV demain', accentColor: '#2980b9', bodyHtml: buildRdvReminderBody(fakeAppt, fakeClient, appUrl) }); await send('[TEST] Rappel RDV 24h', html, attachments); }
 
   // 4. Remerciement après RDV
-  { const { html, attachments } = buildPersonalEmail({ title: 'Merci pour votre accueil — Assist Renov', preheader: "Merci pour le temps que vous nous avez accordé aujourd'hui.", bodyHtml: buildFollowupEmailBody(fakeAppt, fakeClient, 'Pascal') }); await send('[TEST] Remerciement RDV', html, attachments); }
+  { const { html, attachments } = buildPersonalEmail({ title: 'Merci pour votre accueil — Tradespeople Manager', preheader: "Merci pour le temps que vous nous avez accordé aujourd'hui.", bodyHtml: buildFollowupEmailBody(fakeAppt, fakeClient, 'Pascal') }); await send('[TEST] Remerciement RDV', html, attachments); }
 
   // 4b. Confirmation RDV client
   { const fakeApptFull = { ...fakeAppt, address: '12 rue de la Paix, Paris', visio_link: '', user_ids: '[]', company_ids: '[]' };
@@ -5802,7 +5800,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
     const sigUrl = `${appUrl}/signer/TOKEN_TEST`;
     const sigBodyHtml = `
       <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre devis à signer</h2>
-      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — Devis de test</p>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Tradespeople Manager — Devis de test</p>
       <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour Monsieur,</p>
       <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Nous avons le plaisir de vous soumettre votre devis <strong>Devis de test</strong> pour validation.</p>
       <p style="margin:0 0 24px;font-size:1rem;color:#344;line-height:1.6">Cliquez sur le bouton ci-dessous pour consulter votre devis et apposer votre signature électronique :</p>
@@ -5812,9 +5810,9 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
         </td></tr>
       </table>
       <p style="margin:0 0 28px;font-size:.85rem;color:#8899aa;line-height:1.5">Ce lien est personnel et sécurisé. Il est valable 30 jours.<br>Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.</p>
-      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Tradespeople Manager</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
     `;
-    const { html, attachments } = buildEmailBase({ title: 'Votre devis à signer — Assist Renov', preheader: 'Signez électroniquement votre devis Assist Renov.', accentColor: '#8e44ad', bodyHtml: sigBodyHtml });
+    const { html, attachments } = buildEmailBase({ title: 'Votre devis à signer — Tradespeople Manager', preheader: 'Signez électroniquement votre devis Tradespeople Manager.', accentColor: '#8e44ad', bodyHtml: sigBodyHtml });
     await send('[TEST] Demande signature', html, attachments);
   }
 
@@ -5823,7 +5821,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
     const nowFrTest = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
     const confirmBodyHtml = `
       <h2 style="margin:0 0 6px;font-size:1.4rem;font-weight:800;color:#1a2733;letter-spacing:-.3px">Votre signature a bien été enregistrée</h2>
-      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Assist Renov — Devis de test</p>
+      <p style="margin:0 0 28px;font-size:.95rem;color:#8899aa">Tradespeople Manager — Devis de test</p>
       <p style="margin:0 0 16px;font-size:1rem;color:#344;line-height:1.6">Bonjour Monsieur,</p>
       <p style="margin:0 0 20px;font-size:1rem;color:#344;line-height:1.6">Nous vous confirmons que votre signature électronique pour le devis <strong>Devis de test</strong> a bien été enregistrée. Nous vous remercions pour votre confiance.</p>
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#f0faf4;border-radius:10px;border:1.5px solid #b8e8cc;margin:0 0 24px">
@@ -5837,7 +5835,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
         </td></tr>
       </table>
       <p style="margin:0 0 28px;font-size:1rem;color:#344;line-height:1.6">Nous reviendrons vers vous très prochainement pour organiser la suite. N'hésitez pas à nous contacter si vous avez des questions d'ici là.</p>
-      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Assist Renov</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
+      <p style="margin:0;font-size:.9rem;color:#344;line-height:1.6">Bien cordialement,<br><strong style="color:#1a2733">Pascal</strong><br><strong style="color:#1a2733">Tradespeople Manager</strong><br><em style="color:#8899aa">Votre partenaire de confiance pour tous vos projets de rénovation.</em></p>
     `;
     const { html, attachments } = buildEmailBase({ title: 'Signature confirmée — Devis de test', preheader: 'Votre signature électronique a bien été enregistrée.', accentColor: '#1a6b3c', bodyHtml: confirmBodyHtml });
     await send('[TEST] Confirmation signature client', html, attachments);
@@ -5851,7 +5849,7 @@ app.post('/api/admin/test-emails', requireAdmin, async (req, res) => {
 createInboxWatcher({ db, getMailTransport, getMailFrom, writeLog, isProd: IS_PROD }).start();
 
 app.listen(PORT, () => {
-  console.log(`Assist Renov démarré sur http://localhost:${PORT}`);
+  console.log(`Tradespeople Manager démarré sur http://localhost:${PORT}`);
   sendDeployNotification();
 });
 
@@ -5866,13 +5864,13 @@ async function sendDeployNotification() {
 
   try {
     await transport.sendMail({
-      from:    `"Assist Renov" <${fromEmail}>`,
+      from:    `"Tradespeople Manager" <${fromEmail}>`,
       to:      DEPLOY_RECIPIENTS.join(', '),
-      subject: '🚀 Mise à jour déployée — Assist Renov',
+      subject: '🚀 Mise à jour déployée — Tradespeople Manager',
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
           <h2 style="color:#1a5f8a;margin-bottom:8px">Mise à jour déployée</h2>
-          <p style="color:#444">Le serveur <strong>Assist Renov</strong> vient de redémarrer suite à une mise à jour.</p>
+          <p style="color:#444">Le serveur <strong>Tradespeople Manager</strong> vient de redémarrer suite à une mise à jour.</p>
           <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:.9rem">
             <tr>
               <td style="padding:8px 12px;background:#f5f7fa;color:#666;width:40%">Date</td>
@@ -5883,7 +5881,7 @@ async function sendDeployNotification() {
               <td style="padding:8px 12px">${process.env.NODE_ENV || 'production'}</td>
             </tr>
           </table>
-          <p style="color:#888;font-size:.8rem;margin-top:24px">Assist Renov — notification automatique</p>
+          <p style="color:#888;font-size:.8rem;margin-top:24px">Tradespeople Manager — notification automatique</p>
         </div>`,
     });
     writeLog('DEPLOY', `Notification de déploiement envoyée à ${DEPLOY_RECIPIENTS.join(', ')}`);

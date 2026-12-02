@@ -119,7 +119,7 @@ function createInboxWatcher({ db, getMailTransport, getMailFrom, writeLog, isPro
       </div>`;
     try {
       await transport.sendMail({
-        from: `"Planning Assist Renov" <${getMailFrom()}>`,
+        from: `"Tradespeople Manager" <${getMailFrom()}>`,
         to: alertTo,
         subject: `⚠️ Mail non délivré${clientsTxt ? ` — ${clientsTxt}` : ''}${recipients.length ? ` (${recipients.join(', ')})` : ''}`,
         html,
