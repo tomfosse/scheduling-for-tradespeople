@@ -51,7 +51,8 @@
     .quote-company { font-size:.8rem; color:var(--muted); margin-top:2px; }
 
     /* Reminder dots */
-    .reminder-dots { display:flex; gap:4px; margin-top:6px; }
+    .reminder-dots { display:flex; align-items:center; gap:6px; margin-top:6px; }
+    .reminder-label { font-size:.78rem; color:var(--muted); }
     .reminder-dot { width:8px; height:8px; border-radius:50%; border:2px solid #d0d7de; background:#fff; }
     .reminder-dot.sent { background:#27ae60; border-color:#27ae60; }
 
@@ -568,8 +569,18 @@
         // Reminder dots (only if not signed, not refused, not on hold, not internal-only)
         let dotsHtml = '';
         if (!isSigned && q.status !== 'devis_refuse' && !q.on_hold && !q.is_temporary) {
-          dotsHtml = '<div class="reminder-dots" title="Relance J+10">'
-            + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '" title="J+10"></span>'
+          let reminderText = 'Relance automatique 10 jours après l’envoi';
+          if (q.reminder_w1_sent) {
+            reminderText = 'Relance automatique envoyée';
+          } else if (/^\d{4}-\d{2}-\d{2}/.test(q.sent_at || '')) {
+            const d = new Date(q.sent_at.slice(0, 10) + 'T12:00:00');
+            d.setDate(d.getDate() + 10);
+            const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            reminderText = 'Relance automatique prévue le ' + frDate(iso);
+          }
+          dotsHtml = '<div class="reminder-dots">'
+            + '<span class="reminder-dot ' + (q.reminder_w1_sent ? 'sent' : '') + '"></span>'
+            + '<span class="reminder-label">' + esc(reminderText) + '</span>'
             + '</div>';
         }
 
@@ -580,9 +591,9 @@
         let meta = '';
         if (q.is_temporary) meta += '<span style="color:#c2661a">Usage interne — non envoyé au client, non visible dans son porte-document</span>';
         else if (q.on_hold) meta += '<span style="color:#5b4fc4">En stand-by — non envoyé, non compté au porte-document</span>';
-        if (q.sent_at) meta += '<span>' + (q.is_temporary ? 'Créé le ' : 'Envoyé le ') + esc(q.sent_at) + '</span>';
-        if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(q.signed_at) + '</span>';
-        if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + esc(q.refused_at) + '</span>';
+        if (q.sent_at) meta += '<span>' + (q.is_temporary ? 'Créé le ' : 'Envoyé le ') + esc(frDate(q.sent_at)) + '</span>';
+        if (q.signed_at) meta += '<span style="color:#1a7a45">Signé le ' + esc(frDate(q.signed_at)) + '</span>';
+        if (q.refused_at) meta += '<span style="color:#c0392b">Refusé le ' + esc(frDate(q.refused_at)) + '</span>';
         if (hasMailIssue(q)) meta += '<span style="color:#c0392b;font-weight:600" title="' + esc(q.email_error || '') + '">⚠️ ' + MAIL_ISSUE_LABEL[q.email_status] + (q.email_error && q.email_status !== 'no_email' ? ' — ' + esc(q.email_error.slice(0, 140)) : '') + '</span>';
         if (meta) html += '<div class="quote-meta">' + meta + '</div>';
         html += dotsHtml;

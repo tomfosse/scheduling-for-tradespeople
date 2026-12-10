@@ -181,19 +181,19 @@
 
   function renderClientTable(clients, isArchive) {
     const canEdit = !window._userRole || window._userRole !== 'viewer';
-    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th class="col-color"><span class="sr-only">Couleur</span></th><th>Nom</th><th>Missions</th><th></th></tr></thead><tbody>';
     for (const cl of clients) {
       const count    = _items.filter(i => i.clientId === cl.id).length;
       const firstPhone = cl.phones && cl.phones[0] ? (typeof cl.phones[0] === 'object' ? cl.phones[0].value : cl.phones[0]) : '';
       const firstTel = firstPhone;
       html += `<tr>
-        <td><span class="color-chip" style="background:${cl.color}"></span></td>
+        <td class="col-color"><span class="color-chip" style="background:${cl.color}"></span></td>
         <td>
           <strong>${esc(cl.name)}</strong>
           ${firstTel ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(firstTel)}</span>` : ''}
           ${cl.revenue ? `<br><span style="color:var(--success);font-size:.8rem;font-weight:600">${formatRevenue(cl.revenue)}</span>` : ''}
         </td>
-        <td>${count} mission${count!==1?'s':''}</td>
+        <td style="white-space:nowrap">${count} mission${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="openFiche('${cl.id}')">Fiche</button>
           ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="editClient('${cl.id}')">Modifier</button>
@@ -255,7 +255,7 @@
     if (cl.revenue) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Chiffre d'affaires</td><td><strong style="color:var(--success)">${formatRevenue(cl.revenue)}</strong></td></tr>`;
     if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
     const infosPanel = rows
-      ? `<table style="font-size:.9rem">${rows}</table>`
+      ? `<table class="detail-table" style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
     let histPanel = '';
@@ -269,8 +269,8 @@
         const sl = STATUS_LABELS[it.status] || it.status;
         histPanel += `<tr>
           <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.start)}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.end)}</td>
           <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
         </tr>`;
       }
@@ -291,7 +291,7 @@
         var rsc = RDV_STATUS_COLORS[rv.status] || '#999';
         var rsl = RDV_STATUS_LABELS[rv.status] || rv.status;
         rdvPanel += '<tr>'
-          + '<td><strong>' + esc(rv.date) + '</strong></td>'
+          + '<td style="white-space:nowrap"><strong>' + esc(frDate(rv.date)) + '</strong></td>'
           + '<td style="color:var(--muted);font-size:.85rem">' + esc(rv.time || '—') + '</td>'
           + '<td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + rsc + ';margin-right:4px"></span>' + rsl + '</td>'
           + '<td style="font-size:.85rem;color:var(--muted)">' + esc(rv.notes || '') + '</td>'
@@ -321,7 +321,7 @@
               <span style="font-size:.9rem;color:var(--text);white-space:pre-wrap;flex:1">${esc(e.text)}</span>
               ${canEditHist ? `<button class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:.8rem;color:var(--danger);flex-shrink:0" onclick="deleteHistEntry('${e.id}','${id}')">×</button>` : ''}
             </div>
-            <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${e.created_at ? e.created_at.replace('T',' ').slice(0,16) : ''}</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${frDateTime(e.created_at)}</div>
           </div>`;
           }).join('')
         : `<p style="color:var(--muted);font-size:.9rem">Aucune entrée d'historique.</p>`;
@@ -358,7 +358,7 @@
         devisPanel += `<tr>
           <td>${titleCell}</td>
           <td style="color:#27ae60;font-weight:600">${amount}</td>
-          <td style="color:var(--muted);font-size:.85rem">${q.sent_at||'—'}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${q.sent_at ? frDate(q.sent_at) : '—'}</td>
           <td><span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:.78rem;font-weight:600;background:${bg};color:${sc}">${sl}</span></td>
         </tr>`;
       }

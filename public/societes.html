@@ -120,17 +120,17 @@
     }
 
     const canEdit = !window._userRole || window._userRole !== 'viewer';
-    let html = '<table class="list-table"><thead><tr><th>Couleur</th><th>Nom</th><th>Contact</th><th>Éléments</th><th></th></tr></thead><tbody>';
+    let html = '<table class="list-table"><thead><tr><th class="col-color"><span class="sr-only">Couleur</span></th><th>Nom</th><th>Contact</th><th>Éléments</th><th></th></tr></thead><tbody>';
     for (const co of _companies) {
       const count    = _items.filter(i => i.companyId === co.id).length;
       const firstPhoneRaw = co.phones && co.phones[0] ? co.phones[0] : '';
       const firstTel = typeof firstPhoneRaw === 'object' ? firstPhoneRaw.value : firstPhoneRaw;
       const firstTelName = typeof firstPhoneRaw === 'object' ? firstPhoneRaw.label : '';
       html += `<tr>
-        <td><span class="color-chip" style="background:${co.color}"></span></td>
+        <td class="col-color"><span class="color-chip" style="background:${co.color}"></span></td>
         <td><strong>${esc(co.name)}</strong>${co.address ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(co.address)}</span>` : ''}</td>
-        <td style="color:var(--muted);font-size:.85rem">${firstTel ? `${firstTelName ? `<span style="font-size:.78rem">${esc(firstTelName)}</span><br>` : ''}<a href="tel:${esc(firstTel)}">${esc(firstTel)}</a>` : '-'}</td>
-        <td>${count} élément${count!==1?'s':''}</td>
+        <td style="color:var(--muted);font-size:.85rem">${firstTel ? `${firstTelName ? `<span style="font-size:.78rem">${esc(firstTelName)}</span><br>` : ''}<a href="tel:${esc(firstTel)}" style="white-space:nowrap">${esc(firstTel)}</a>` : '-'}</td>
+        <td style="white-space:nowrap">${count} élément${count!==1?'s':''}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-ghost btn-sm" onclick="openFiche('${co.id}')">Fiche</button>
           ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="editCompany('${co.id}')">Modifier</button>
@@ -168,7 +168,7 @@
     if (co.website) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">Site web</td><td><a href="${esc(co.website)}" target="_blank">${esc(co.website)}</a></td></tr>`;
     if (co.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(co.notes)}</td></tr>`;
     const infosPanel = rows
-      ? `<table style="font-size:.9rem">${rows}</table>`
+      ? `<table class="detail-table" style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
     let histPanel = '';
@@ -179,8 +179,8 @@
         const sl = STATUS_LABELS[it.status] || it.status;
         histPanel += `<tr>
           <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.start)}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.end)}</td>
           <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
         </tr>`;
       }

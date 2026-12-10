@@ -302,7 +302,7 @@
         ? `<a href="${esc(a.visio_link)}" target="_blank" class="btn btn-ghost btn-sm" title="Lien visio">🎥</a>`
         : '';
       html += `<tr>
-        <td><strong>${esc(a.date)}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
+        <td style="white-space:nowrap"><strong>${esc(frDate(a.date))}</strong>${a.time ? `<br><span style="color:var(--muted);font-size:.8rem">${esc(a.time)}</span>` : ''}</td>
         <td>${esc(a.client_name || '—')}</td>
         <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.notes || '—')}</td>
         <td><span class="status-badge ${RDV_CLASS[a.status]||''}">${RDV_STATUS[a.status]||a.status}</span></td>
@@ -456,7 +456,7 @@
               : `<strong>${esc(q.title)}</strong>`}
             ${q.on_hold
               ? `<br><span style="color:#5b4fc4;font-size:.75rem">En stand-by — non envoyé, non compté au porte-document</span>`
-              : (q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${q.sent_at}</span>` : '')}
+              : (q.sent_at ? `<br><span style="color:var(--muted);font-size:.75rem">Envoyé le ${esc(frDate(q.sent_at))}</span>` : '')}
             ${hasMailIssue(q) ? `<br><span style="color:#c0392b;font-size:.75rem;font-weight:600" title="${esc(q.email_error || '')}">⚠️ ${MAIL_ISSUE_LABEL[q.email_status]}</span>` : ''}
             ${dots}
           </td>

@@ -614,3 +614,14 @@ td.today-col {
   letter-spacing: .3px;
   margin-top: 40px;
 }
+
+/* Tableaux de détail (modales) : libellés sur une ligne, valeurs alignées en haut */
+.detail-table td { vertical-align: top; }
+.detail-table td:first-child { white-space: nowrap; width: 1%; padding-right: 16px; }
+
+/* Libellé d’un chantier dans le planning : tronqué avec des points de suspension */
+.plan-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Listes : la colonne couleur ne prend que la place de la pastille */
+.list-table .col-color { width: 1%; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

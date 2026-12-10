@@ -5324,7 +5324,7 @@ app.get('/signer/:token', (req, res) => {
     body { background:#f0f2f5; }
     .sig-card { max-width:780px; margin:40px auto; background:#fff; border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 24px rgba(0,0,0,.08); overflow:hidden; }
     .sig-header { background:linear-gradient(135deg,#1a4a2e,#1a6b3c); color:#fff; padding:28px 32px; }
-    .sig-header h1 { font-size:1.2rem; margin:0 0 4px; }
+    .sig-header h1 { font-size:1.2rem; margin:0 0 4px; color:#fff; }
     .sig-header p { margin:0; opacity:.8; font-size:.9rem; }
     .sig-body { padding:28px 32px; }
     .sig-section { margin-bottom:24px; }
@@ -5342,7 +5342,9 @@ app.get('/signer/:token', (req, res) => {
     .sig-success .check { font-size:4rem; margin-bottom:16px; }
     .sig-error { color:#dc2626; font-size:.85rem; margin-top:8px; display:none; }
     .pdf-preview-wrap { position:relative; border:1.5px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#f8fafc; margin-bottom:24px; }
-    .pdf-preview-wrap embed { width:100%; height:520px; display:block; border:none; pointer-events:none; }
+    /* Le cadre a les proportions d'une page A4 et le lecteur affiche la page entière, sans barre ni miniatures :
+       les positions du tampon (en % de la page) tombent ainsi au bon endroit. */
+    .pdf-preview-wrap embed { width:100%; aspect-ratio:210 / 297; height:auto; display:block; border:none; pointer-events:none; }
     .sig-stamp-preview { position:absolute; pointer-events:none; background:rgba(240,253,244,.92); border:1.5px solid #1a6b3c; border-radius:5px; padding:7px 10px; font-family:Arial,sans-serif; min-width:200px; box-shadow:0 2px 8px rgba(0,0,0,.12); }
     .sig-stamp-preview .s-title { font-size:8px; font-weight:700; color:#166534; text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
     .sig-stamp-preview .s-name { font-size:10px; font-weight:700; color:#14532d; margin-bottom:2px; }
@@ -5366,7 +5368,7 @@ app.get('/signer/:token', (req, res) => {
     <div class="sig-section">
       <label>Aperçu du document avec votre signature</label>
       <div class="pdf-preview-wrap" id="pdfWrap">
-        <embed src="${esc(previewPdfUrl)}" type="application/pdf">
+        <embed src="${esc(previewPdfUrl)}#toolbar=0&navpanes=0&view=Fit" type="application/pdf">
         ${hasSigPos ? `<div class="sig-stamp-preview" id="stampPreview" style="left:${(quote.sig_x*100).toFixed(1)}%;top:${(quote.sig_y*100).toFixed(1)}%;transform:translate(0,-100%)">
           <div class="s-title">Signé électroniquement</div>
           <div class="s-name" id="previewName">___________</div>

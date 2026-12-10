@@ -1,3 +1,31 @@
+// ── Dates au format français ──────────────────────────────────────
+// Accepte "2026-12-15" ou un ISO complet "2026-12-15T09:30:00.000Z".
+// Une date seule n'est jamais décalée par le fuseau ; un ISO complet est affiché à l'heure de Paris.
+
+function frDate(value) {
+  if (!value) return '';
+  const s = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+  const d = new Date(s);
+  if (isNaN(d)) return s;
+  return d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+}
+
+function frDateTime(value) {
+  if (!value) return '';
+  const s = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return frDate(s);
+  const d = new Date(s);
+  if (isNaN(d)) return s;
+  const time = d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  return `${frDate(s)} à ${time}`;
+}
+
+function frDateRange(start, end) {
+  if (!start && !end) return '';
+  return `du ${frDate(start) || '?'} au ${frDate(end) || '?'}`;
+}
+
 // ── API client ────────────────────────────────────────────────────
 
 const API = {

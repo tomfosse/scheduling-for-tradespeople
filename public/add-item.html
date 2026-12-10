@@ -263,7 +263,7 @@
           <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px;vertical-align:middle"></span>
           <strong>${esc(it.label || '(sans nom)')}</strong>
           <span style="color:var(--muted);font-size:.8rem"> — ${co ? esc(co.name) : '?'}</span>${badge}<br>
-          <span style="color:var(--muted)">${it.start} → ${it.end}${it.extension_end ? ` (prolongé au ${it.extension_end})` : ''}</span>
+          <span style="color:var(--muted)">${frDateRange(it.start, it.end)}${it.extension_end ? ` (prolongé au ${frDate(it.extension_end)})` : ''}</span>
         </div>
       </label>`;
     }
@@ -293,8 +293,8 @@
       html += `<tr>
         <td>${co ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${co.color};margin-right:4px;vertical-align:middle"></span>${esc(co.name)}` : '<em>?</em>'}</td>
         <td>${cl ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cl.color};margin-right:4px;vertical-align:middle"></span>${esc(cl.name)}` : '<em>?</em>'}</td>
-        <td style="color:var(--muted)">${it.start}</td>
-        <td style="color:var(--muted)">${it.end}</td>
+        <td style="color:var(--muted);white-space:nowrap">${frDate(it.start)}</td>
+        <td style="color:var(--muted);white-space:nowrap">${frDate(it.end)}</td>
         <td style="white-space:nowrap">
           <a href="/add-item?edit=${it.id}" class="btn btn-ghost btn-sm">Éditer</a>
           <button class="btn btn-danger btn-sm" onclick="removeItem('${it.id}')">×</button>

@@ -443,17 +443,17 @@
             if (item.has_ext && !segInMain && !segInExt) {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
                 <div style="display:flex;height:32px;overflow:hidden;border-radius:4px;gap:1px">
-                  <span class="plan-block${pendingCls}" style="background:${mainColor};flex:${mainWDCols};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
-                  <span data-id="${item.id}" style="background:#f0e020;flex:${extWDCols};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${item.extension_end}"></span>
+                  <span class="plan-block${pendingCls}" style="background:${mainColor};flex:${mainWDCols};min-width:0;border-radius:4px 0 0 4px;display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? `<span class="plan-label">${esc(displayName)}</span>` : ''}</span>
+                  <span data-id="${item.id}" style="background:#f0e020;flex:${extWDCols};border-radius:0 4px 4px 0;cursor:pointer;min-width:4px" title="Extension jusqu'au ${frDate(item.extension_end)}"></span>
                 </div>
               </td>`;
             } else if (item.has_ext && segInExt) {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block${pendingCls}" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${isFirstSeg ? esc(displayName) : ''}</span>
+                <span class="plan-block${pendingCls}" style="background:#f0e020;display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#333" data-id="${item.id}" title="${esc(displayName)} (extension)">${isFirstSeg ? `<span class="plan-label">${esc(displayName)}</span>` : ''}</span>
               </td>`;
             } else {
               html += `<td colspan="${segSpan}" class="day-cell" style="padding:3px">
-                <span class="plan-block${pendingCls}" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? esc(displayName) : ''}</span>
+                <span class="plan-block${pendingCls}" style="background:${mainColor};display:flex;align-items:center;justify-content:center;height:32px;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px" data-id="${item.id}" title="${esc(displayName)}">${isFirstSeg ? `<span class="plan-label">${esc(displayName)}</span>` : ''}</span>
               </td>`;
             }
             d = segEnd + 1;
@@ -609,27 +609,29 @@
         if (!dep) return null;
         const depCo = _companies.find(c => c.id === dep.companyId);
         const sc = STATUS_COLORS[dep.status] || '#999';
-        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#f0f2f5;border:1px solid #dde;border-radius:4px;padding:2px 7px;font-size:.8rem;margin:2px">
-          <span style="width:7px;height:7px;border-radius:50%;background:${sc};flex-shrink:0"></span>
-          ${esc(dep.label || '(sans nom)')}${depCo ? ` <span style="color:var(--muted)">— ${esc(depCo.name)}</span>` : ''}
-          <span style="color:var(--muted)">${dep.start}→${dep.end}</span>
-        </span>`;
+        return `<div style="display:flex;align-items:flex-start;gap:8px;background:#f5f7fa;border:1px solid var(--border);border-radius:8px;padding:7px 10px;line-height:1.35">
+          <span style="width:8px;height:8px;border-radius:50%;background:${sc};flex-shrink:0;margin-top:5px"></span>
+          <span style="min-width:0">
+            <span style="display:block;font-weight:600">${esc(dep.label || '(sans nom)')}</span>
+            <span style="display:block;font-size:.8rem;color:var(--muted)">${depCo ? `${esc(depCo.name)} · ` : ''}${frDateRange(dep.start, dep.end)}</span>
+          </span>
+        </div>`;
       }).filter(Boolean);
       if (depItems.length) {
-        depsHtml = `<tr><td style="color:var(--muted);vertical-align:top;padding-right:12px">Dépend de</td><td style="padding:4px 0"><div style="display:flex;flex-wrap:wrap;gap:2px">${depItems.join('')}</div></td></tr>`;
+        depsHtml = `<tr><td style="color:var(--muted);vertical-align:top;padding-right:12px;white-space:nowrap">Dépend de</td><td style="padding:6px 0"><div style="display:flex;flex-direction:column;gap:6px">${depItems.join('')}</div></td></tr>`;
       }
     }
 
     document.getElementById('modalBody').innerHTML = `
-      <table style="font-size:.9rem;line-height:2">
+      <table class="detail-table" style="font-size:.9rem;line-height:2;width:100%">
         ${item.label ? `<tr><td style="color:var(--muted);padding-right:12px">Nom</td><td><strong>${esc(item.label)}</strong></td></tr>` : ''}
         <tr><td style="color:var(--muted);padding-right:12px">État</td><td>
           <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${statusColor};margin-right:4px;vertical-align:middle"></span>
           <strong>${esc(statusLabel)}</strong></td></tr>
         <tr><td style="color:var(--muted)">Société</td><td><strong>${esc(co?.name||'?')}</strong></td></tr>
         <tr><td style="color:var(--muted)">Client</td><td>${cl ? `<a href="#" onclick="openFiche('${cl.id}');return false;" style="font-weight:600">${esc(cl.name)}</a>` : '?'}</td></tr>
-        <tr><td style="color:var(--muted)">Début</td><td>${item.start}</td></tr>
-        <tr><td style="color:var(--muted)">Fin</td><td>${item.end}</td></tr>
+        <tr><td style="color:var(--muted)">Début</td><td>${frDate(item.start)}</td></tr>
+        <tr><td style="color:var(--muted)">Fin</td><td>${frDate(item.end)}${item.extension_end && item.extension_end > item.end ? ` <span style="color:var(--muted)">(prolongé au ${frDate(item.extension_end)})</span>` : ''}</td></tr>
         ${item.description ? `<tr><td style="color:var(--muted);vertical-align:top">Description</td><td>${esc(item.description)}</td></tr>` : ''}
         ${item.notes ? `<tr><td style="color:var(--muted);vertical-align:top">Notes</td><td>${esc(item.notes)}</td></tr>` : ''}
         ${depsHtml}
@@ -763,7 +765,7 @@
     if (cl.revenue) rows += `<tr><td style="color:var(--muted);padding-bottom:8px">CA</td><td><strong style="color:var(--success)">${formatRevenue(cl.revenue)}</strong></td></tr>`;
     if (cl.notes)   rows += `<tr><td style="color:var(--muted);vertical-align:top;padding-bottom:8px">Notes</td><td style="white-space:pre-wrap">${esc(cl.notes)}</td></tr>`;
     const infosPanel = rows
-      ? `<table style="font-size:.9rem">${rows}</table>`
+      ? `<table class="detail-table" style="font-size:.9rem">${rows}</table>`
       : `<p style="color:var(--muted);font-size:.9rem">Aucune information renseignée.</p>`;
 
     let chantiersPanel = '';
@@ -775,8 +777,8 @@
         const sl = STATUS_LABELS[it.status] || it.status;
         chantiersPanel += `<tr>
           <td>${it.label ? `<strong>${esc(it.label)}</strong>` : '<em style="color:var(--muted)">Sans nom</em>'}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.start}</td>
-          <td style="color:var(--muted);font-size:.85rem">${it.end}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.start)}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${frDate(it.end)}</td>
           <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${sc};margin-right:4px"></span>${sl}</td>
         </tr>`;
       }
@@ -808,7 +810,7 @@
               <span style="font-size:.9rem;color:var(--text);white-space:pre-wrap;flex:1">${esc(e.text)}</span>
               ${!['viewer','artisan'].includes(window._userRole) ? `<button class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:.8rem;color:var(--danger);flex-shrink:0" onclick="deleteHistEntry('${e.id}','${clientId}')">×</button>` : ''}
             </div>
-            <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${e.created_at ? e.created_at.replace('T',' ').slice(0,16) : ''}</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:4px">${frDateTime(e.created_at)}</div>
           </div>`;
           }).join('')
         : `<p style="color:var(--muted);font-size:.9rem">Aucune entrée d'historique.</p>`;
@@ -843,7 +845,7 @@
         html += `<tr>
           <td>${titleCell}</td>
           <td style="color:#27ae60;font-weight:600">${amount}</td>
-          <td style="color:var(--muted);font-size:.85rem">${q.sent_at||'—'}</td>
+          <td style="color:var(--muted);font-size:.85rem;white-space:nowrap">${q.sent_at ? frDate(q.sent_at) : '—'}</td>
           <td><span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:.78rem;font-weight:600;background:${bg};color:${sc}">${sl}</span></td>
         </tr>`;
       }
